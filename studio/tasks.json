@@ -1,0 +1,1892 @@
+{
+ "version": 1,
+ "phases": [
+  {
+   "id": 0,
+   "title": "Infrastructure"
+  },
+  {
+   "id": 1,
+   "title": "Core"
+  },
+  {
+   "id": 2,
+   "title": "Vehicle physics and test centre"
+  },
+  {
+   "id": 3,
+   "title": "Damage"
+  },
+  {
+   "id": 4,
+   "title": "Vehicle production"
+  },
+  {
+   "id": 5,
+   "title": "First district"
+  },
+  {
+   "id": 6,
+   "title": "Living world and police"
+  },
+  {
+   "id": 7,
+   "title": "Vertical slice"
+  },
+  {
+   "id": 8,
+   "title": "Multiplayer"
+  },
+  {
+   "id": 9,
+   "title": "Economy and monetisation"
+  },
+  {
+   "id": 10,
+   "title": "UI and platforms"
+  },
+  {
+   "id": 11,
+   "title": "Map expansion"
+  },
+  {
+   "id": 12,
+   "title": "Story"
+  },
+  {
+   "id": 13,
+   "title": "Optimisation and audit"
+  },
+  {
+   "id": 14,
+   "title": "Beta and release"
+  }
+ ],
+ "gates": [
+  {
+   "id": 1,
+   "title": "Car",
+   "question": "A hero car that convinces from outside, inside and in data.",
+   "tasks": [
+    "T-04-01",
+    "T-04-03",
+    "T-04-04",
+    "T-04-05",
+    "T-04-07"
+   ]
+  },
+  {
+   "id": 2,
+   "title": "Physics",
+   "question": "Handling proven by independent tests and a measured Studio session.",
+   "tasks": [
+    "T-02-01",
+    "T-02-02",
+    "T-02-03",
+    "T-02-04",
+    "T-02-05",
+    "T-02-06",
+    "T-02-12"
+   ]
+  },
+  {
+   "id": 3,
+   "title": "Damage",
+   "question": "Crashes are deterministic, bounded and repairable.",
+   "tasks": [
+    "T-03-01",
+    "T-03-03",
+    "T-03-06",
+    "T-03-08"
+   ]
+  },
+  {
+   "id": 4,
+   "title": "World",
+   "question": "A connected district that streams at top speed.",
+   "tasks": [
+    "T-05-01",
+    "T-05-02",
+    "T-05-04",
+    "T-05-05",
+    "T-05-06"
+   ]
+  },
+  {
+   "id": 5,
+   "title": "Living world",
+   "question": "Traffic and people run for a simulated day without jams.",
+   "tasks": [
+    "T-06-01",
+    "T-06-03",
+    "T-06-04"
+   ]
+  },
+  {
+   "id": 6,
+   "title": "Police",
+   "question": "Pursuit based on perception, always escapable.",
+   "tasks": [
+    "T-06-05"
+   ]
+  },
+  {
+   "id": 7,
+   "title": "Multiplayer",
+   "question": "Smooth, server-decided and resistant to duplication.",
+   "tasks": [
+    "T-08-01",
+    "T-08-02",
+    "T-08-04"
+   ]
+  },
+  {
+   "id": 8,
+   "title": "Gameplay loop",
+   "question": "Drive, earn, repair and tune is fun for newcomers.",
+   "tasks": [
+    "T-07-01",
+    "T-07-03",
+    "T-07-05"
+   ]
+  },
+  {
+   "id": 9,
+   "title": "Story",
+   "question": "First chapter playable and consistent, free of charge.",
+   "tasks": [
+    "T-12-01",
+    "T-12-02"
+   ]
+  },
+  {
+   "id": 10,
+   "title": "Release",
+   "question": "Audited candidate with rehearsed rollback.",
+   "tasks": [
+    "T-13-02",
+    "T-13-03",
+    "T-14-02"
+   ]
+  }
+ ],
+ "tasks": [
+  {
+   "id": "T-00-01",
+   "phase": 0,
+   "title": "Pinned toolchain and one-command check",
+   "owner": "RJ-077",
+   "reviewer": "RJ-073",
+   "priority": 1,
+   "dependsOn": [],
+   "acceptance": [
+    "tools/setup.sh installs luau, luau-lsp, rojo, stylua and selene from pinned revisions.",
+    "tools/check.sh runs types, format, lint, build and specs and returns non-zero on any failure."
+   ],
+   "status": "in_review",
+   "evidence": [
+    "tools/setup.sh",
+    "tools/check.sh",
+    "commit:d946de7"
+   ],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-00-02",
+   "phase": 0,
+   "title": "Architecture contract",
+   "owner": "RJ-005",
+   "reviewer": "RJ-092",
+   "priority": 1,
+   "dependsOn": [],
+   "acceptance": [
+    "Layers, units, frames, damage channel and mesh format are defined.",
+    "Pure packages have no Roblox dependency."
+   ],
+   "status": "in_review",
+   "evidence": [
+    "ARCHITECTURE.md",
+    "commit:d946de7"
+   ],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-00-03",
+   "phase": 0,
+   "title": "Agent registry with generator and drift check",
+   "owner": "RJ-006",
+   "reviewer": "RJ-080",
+   "priority": 1,
+   "dependsOn": [],
+   "acceptance": [
+    "100 roles with specific mission, acceptance and duties.",
+    "Generated files match studio/agents.json.",
+    "Reviewer independence is validated."
+   ],
+   "status": "in_review",
+   "evidence": [
+    "studio/agents.json",
+    "tools/studio/generate_agents.py",
+    "tools/studio/tests/test_studio_tools.py"
+   ],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-00-04",
+   "phase": 0,
+   "title": "Task graph, validation and ready queue",
+   "owner": "RJ-006",
+   "reviewer": "RJ-080",
+   "priority": 1,
+   "dependsOn": [
+    "T-00-03"
+   ],
+   "acceptance": [
+    "Cycles, unknown ids and unproven acceptance are rejected.",
+    "TASK_STATUS.md is generated."
+   ],
+   "status": "in_review",
+   "evidence": [
+    "studio/tasks.json",
+    "tools/studio/tasks.py",
+    "tools/studio/tests/test_studio_tools.py"
+   ],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-00-05",
+   "phase": 0,
+   "title": "REDLINE Development Center dashboard",
+   "owner": "RJ-006",
+   "reviewer": "RJ-065",
+   "priority": 2,
+   "dependsOn": [
+    "T-00-03",
+    "T-00-04"
+   ],
+   "acceptance": [
+    "Every panel names its source.",
+    "Works offline on phone, tablet and desktop.",
+    "Progress is only a count of accepted tasks."
+   ],
+   "status": "in_review",
+   "evidence": [
+    "tools/studio/build_dashboard.py",
+    "dashboard/index.html"
+   ],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-00-06",
+   "phase": 0,
+   "title": "CI workflow on GitHub",
+   "owner": "RJ-077",
+   "reviewer": "RJ-078",
+   "priority": 1,
+   "dependsOn": [
+    "T-00-01"
+   ],
+   "acceptance": [
+    "A push triggers check, registry and task validation.",
+    "The place file is stored as artifact.",
+    "One green run on GitHub is linked."
+   ],
+   "status": "in_review",
+   "evidence": [
+    ".github/workflows/ci.yml"
+   ],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-00-07",
+   "phase": 0,
+   "title": "Dry-run capable publish workflow",
+   "owner": "RJ-079",
+   "reviewer": "RJ-064",
+   "priority": 2,
+   "dependsOn": [
+    "T-00-06"
+   ],
+   "acceptance": [
+    "Dry run uploads nothing.",
+    "Failure and timeout end with a non-zero code.",
+    "Secrets are only available in the publish job."
+   ],
+   "status": "in_review",
+   "evidence": [
+    ".github/workflows/deploy.yml",
+    "tools/studio/publish_place.py",
+    "tools/studio/tests/test_studio_tools.py"
+   ],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-00-08",
+   "phase": 0,
+   "title": "Create Roblox staging experience, API key and GitHub environments",
+   "owner": "RJ-079",
+   "reviewer": "RJ-064",
+   "priority": 2,
+   "dependsOn": [
+    "T-00-07"
+   ],
+   "acceptance": [
+    "Owner created the staging place and key.",
+    "Staging and production environments exist with owner approval on production.",
+    "A dry run and one staging publish succeeded."
+   ],
+   "status": "blocked",
+   "evidence": [],
+   "blocker": "Owner action: the stored key lacks universe:publish and no place id is set. Steps in DEPLOYMENT.md, sections 1 to 3",
+   "acceptedBy": null
+  },
+  {
+   "id": "T-00-09",
+   "phase": 0,
+   "title": "Security and permission baseline",
+   "owner": "RJ-064",
+   "reviewer": "RJ-080",
+   "priority": 2,
+   "dependsOn": [
+    "T-00-06"
+   ],
+   "acceptance": [
+    "Repository history holds no secret.",
+    "Workflow permissions are read-only by default.",
+    "Main branch protection is documented and active."
+   ],
+   "status": "ready",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-01-01",
+   "phase": 1,
+   "title": "Core runtime: signals, scheduler, services, logging, random",
+   "owner": "RJ-005",
+   "reviewer": "RJ-092",
+   "priority": 1,
+   "dependsOn": [
+    "T-00-02"
+   ],
+   "acceptance": [
+    "Service start order and failure are deterministic and tested.",
+    "Runs in the luau CLI.",
+    "Cleanup releases every connection."
+   ],
+   "status": "in_review",
+   "evidence": [
+    "docs/CORE.md",
+    "tests/core_services.spec.luau",
+    "commit:d878760"
+   ],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-01-02",
+   "phase": 1,
+   "title": "Shared units and types",
+   "owner": "RJ-005",
+   "reviewer": "RJ-092",
+   "priority": 1,
+   "dependsOn": [
+    "T-00-02"
+   ],
+   "acceptance": [
+    "One conversion point between studs and metres.",
+    "Round trips are covered by a test."
+   ],
+   "status": "in_review",
+   "evidence": [
+    "src/shared/Units.luau",
+    "src/physics/Types.luau",
+    "commit:d946de7"
+   ],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-01-03",
+   "phase": 1,
+   "title": "Versioned profile schema and migration",
+   "owner": "RJ-059",
+   "reviewer": "RJ-076",
+   "priority": 1,
+   "dependsOn": [
+    "T-01-01"
+   ],
+   "acceptance": [
+    "Every version migrates forward.",
+    "Unknown fields survive a downgrade read or are rejected clearly."
+   ],
+   "status": "ready",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-01-04",
+   "phase": 1,
+   "title": "Network protocol validation helpers",
+   "owner": "RJ-057",
+   "reviewer": "RJ-076",
+   "priority": 2,
+   "dependsOn": [
+    "T-01-01"
+   ],
+   "acceptance": [
+    "Types, ranges, rates and ownership are checked.",
+    "Fuzzed payloads never raise an error."
+   ],
+   "status": "in_progress",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-01-05",
+   "phase": 1,
+   "title": "Roblox boot path and service adapters",
+   "owner": "RJ-008",
+   "reviewer": "RJ-092",
+   "priority": 1,
+   "dependsOn": [
+    "T-01-01",
+    "T-01-02"
+   ],
+   "acceptance": [
+    "rojo build succeeds.",
+    "Client and server start without error in Studio.",
+    "Missing service stops the boot with a readable message."
+   ],
+   "status": "in_progress",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-01-06",
+   "phase": 1,
+   "title": "Localisation base with German, English, Japanese",
+   "owner": "RJ-070",
+   "reviewer": "RJ-099",
+   "priority": 3,
+   "dependsOn": [
+    "T-01-01"
+   ],
+   "acceptance": [
+    "No literal player text in code.",
+    "Missing keys fail the check."
+   ],
+   "status": "ready",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-02-01",
+   "phase": 2,
+   "title": "Vehicle physics core",
+   "owner": "RJ-009",
+   "reviewer": "RJ-083",
+   "priority": 1,
+   "dependsOn": [
+    "T-00-02",
+    "T-01-02"
+   ],
+   "acceptance": [
+    "Force summation, load transfer and energy pass hand-calculated tests.",
+    "Host rate independence within stated tolerance.",
+    "Independent equation review recorded."
+   ],
+   "status": "in_review",
+   "evidence": [
+    "PHYSICS_SPECIFICATION.md",
+    "tests/physics_vehicle.spec.luau",
+    "tests/physics_tire.spec.luau",
+    "tests/physics_drivetrain.spec.luau",
+    "commit:5796d34"
+   ],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-02-02",
+   "phase": 2,
+   "title": "Independent physics test suite",
+   "owner": "RJ-074",
+   "reviewer": "RJ-073",
+   "priority": 1,
+   "dependsOn": [
+    "T-02-01"
+   ],
+   "acceptance": [
+    "Tests derive references by hand calculation.",
+    "Launch, braking, cornering, coast-down and extreme input are covered.",
+    "One mutation per module is detected."
+   ],
+   "status": "ready",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-02-03",
+   "phase": 2,
+   "title": "Tire model review and sweep",
+   "owner": "RJ-010",
+   "reviewer": "RJ-085",
+   "priority": 1,
+   "dependsOn": [
+    "T-02-01"
+   ],
+   "acceptance": [
+    "Combined slip, load, heat, wear and water sweeps are continuous.",
+    "Surface ordering is plausible."
+   ],
+   "status": "ready",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-02-04",
+   "phase": 2,
+   "title": "Suspension model separated and verified",
+   "owner": "RJ-011",
+   "reviewer": "RJ-084",
+   "priority": 2,
+   "dependsOn": [
+    "T-02-01"
+   ],
+   "acceptance": [
+    "Corner frequency and damping match the closed form.",
+    "Roll balance reacts to anti-roll stiffness as derived."
+   ],
+   "status": "ready",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-02-05",
+   "phase": 2,
+   "title": "Engine, gearbox and differential calibration",
+   "owner": "RJ-012",
+   "reviewer": "RJ-082",
+   "priority": 1,
+   "dependsOn": [
+    "T-02-01"
+   ],
+   "acceptance": [
+    "Dyno curve, top speed and shift points match spec.",
+    "FF, FR, MR and AWD split-friction launches are stable."
+   ],
+   "status": "ready",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-02-06",
+   "phase": 2,
+   "title": "Aero, brakes and assists verification",
+   "owner": "RJ-016",
+   "reviewer": "RJ-083",
+   "priority": 2,
+   "dependsOn": [
+    "T-02-01"
+   ],
+   "acceptance": [
+    "ABS holds slip near peak.",
+    "Disabled assists have zero influence.",
+    "Drag-limited top speed matches power balance."
+   ],
+   "status": "ready",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-02-07",
+   "phase": 2,
+   "title": "Thermal model for coolant, oil and gearbox",
+   "owner": "RJ-022",
+   "reviewer": "RJ-083",
+   "priority": 3,
+   "dependsOn": [
+    "T-02-05"
+   ],
+   "acceptance": [
+    "Heat balance closes.",
+    "Cooling loss after radiator damage is plausible."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-02-08",
+   "phase": 2,
+   "title": "Virtual proving ground",
+   "owner": "RJ-009",
+   "reviewer": "RJ-074",
+   "priority": 2,
+   "dependsOn": [
+    "T-02-01"
+   ],
+   "acceptance": [
+    "Acceleration, braking, skidpad and top speed are simulated, never computed by formula.",
+    "Results carry source simulated."
+   ],
+   "status": "in_review",
+   "evidence": [
+    "src/vehicles/ProvingGround.luau",
+    "commit:d946de7"
+   ],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-02-09",
+   "phase": 2,
+   "title": "Vehicle controller and proving ground in Roblox",
+   "owner": "RJ-008",
+   "reviewer": "RJ-074",
+   "priority": 1,
+   "dependsOn": [
+    "T-01-05",
+    "T-02-01"
+   ],
+   "acceptance": [
+    "Car is drivable with keyboard, pad and touch.",
+    "Test pads for acceleration, braking, skidpad and surfaces exist.",
+    "Measured runs are compared with simulated ones."
+   ],
+   "status": "in_progress",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-02-10",
+   "phase": 2,
+   "title": "Telemetry view and in-game test centre UI",
+   "owner": "RJ-066",
+   "reviewer": "RJ-099",
+   "priority": 2,
+   "dependsOn": [
+    "T-02-09"
+   ],
+   "acceptance": [
+    "Wheel load, slip, temperature and torque are live.",
+    "A run can be recorded and repeated."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-02-11",
+   "phase": 2,
+   "title": "Input curves for touch, pad and keyboard",
+   "owner": "RJ-067",
+   "reviewer": "RJ-099",
+   "priority": 2,
+   "dependsOn": [
+    "T-02-09"
+   ],
+   "acceptance": [
+    "A beginner keeps the car on the skidpad on each device.",
+    "Bindings are changeable."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-02-12",
+   "phase": 2,
+   "title": "First Studio session with measured baseline",
+   "owner": "RJ-074",
+   "reviewer": "RJ-080",
+   "priority": 1,
+   "dependsOn": [
+    "T-02-09"
+   ],
+   "acceptance": [
+    "Server and client run without error in Studio.",
+    "Measured values are recorded with device and build."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-02-13",
+   "phase": 2,
+   "title": "Physics performance benchmark",
+   "owner": "RJ-071",
+   "reviewer": "RJ-080",
+   "priority": 2,
+   "dependsOn": [
+    "T-02-01"
+   ],
+   "acceptance": [
+    "Median and spread per vehicle step from at least five runs.",
+    "Cost for 1, 8 and 30 cars is known."
+   ],
+   "status": "ready",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-03-01",
+   "phase": 3,
+   "title": "Impact, component and wear model",
+   "owner": "RJ-017",
+   "reviewer": "RJ-086",
+   "priority": 1,
+   "dependsOn": [
+    "T-02-01"
+   ],
+   "acceptance": [
+    "Energy bound holds.",
+    "Component damage depends on location.",
+    "Condition is the only channel into physics."
+   ],
+   "status": "in_review",
+   "evidence": [
+    "DAMAGE_SPECIFICATION.md",
+    "tests/damage_model.spec.luau",
+    "commit:b115f9a"
+   ],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-03-02",
+   "phase": 3,
+   "title": "Collision adapter for Roblox contacts",
+   "owner": "RJ-017",
+   "reviewer": "RJ-086",
+   "priority": 1,
+   "dependsOn": [
+    "T-02-09",
+    "T-03-01"
+   ],
+   "acceptance": [
+    "One crash creates one impact record.",
+    "Scrape and hit are separated."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-03-03",
+   "phase": 3,
+   "title": "Deterministic body deformation",
+   "owner": "RJ-018",
+   "reviewer": "RJ-086",
+   "priority": 1,
+   "dependsOn": [
+    "T-03-01",
+    "T-04-03"
+   ],
+   "acceptance": [
+    "Same impacts give same shape on two clients.",
+    "Bounds protect cabin and wheels.",
+    "Fallback without editable mesh works."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-03-04",
+   "phase": 3,
+   "title": "Detachable parts, glass, sparks and debris",
+   "owner": "RJ-020",
+   "reviewer": "RJ-086",
+   "priority": 2,
+   "dependsOn": [
+    "T-03-02",
+    "T-04-03"
+   ],
+   "acceptance": [
+    "Debris is pooled and capped.",
+    "Loose parts do not block others."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-03-05",
+   "phase": 3,
+   "title": "Long-term wear and maintenance",
+   "owner": "RJ-021",
+   "reviewer": "RJ-074",
+   "priority": 2,
+   "dependsOn": [
+    "T-03-01",
+    "T-02-07"
+   ],
+   "acceptance": [
+    "Wear follows load and distance.",
+    "Failure is always preceded by a warning state."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-03-06",
+   "phase": 3,
+   "title": "Inspection, repair and replacement",
+   "owner": "RJ-023",
+   "reviewer": "RJ-075",
+   "priority": 2,
+   "dependsOn": [
+    "T-03-01"
+   ],
+   "acceptance": [
+    "Quote equals price.",
+    "Repair never exceeds built state."
+   ],
+   "status": "ready",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-03-07",
+   "phase": 3,
+   "title": "Damage codec and late-join sync",
+   "owner": "RJ-024",
+   "reviewer": "RJ-076",
+   "priority": 2,
+   "dependsOn": [
+    "T-01-04",
+    "T-03-01"
+   ],
+   "acceptance": [
+    "Impact stays in byte budget.",
+    "Late joiner sees the same car."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-03-08",
+   "phase": 3,
+   "title": "Crash matrix from 5 to 250 km/h",
+   "owner": "RJ-086",
+   "reviewer": "RJ-074",
+   "priority": 1,
+   "dependsOn": [
+    "T-03-02",
+    "T-03-03"
+   ],
+   "acceptance": [
+    "Wall, pole, car and kerb are covered.",
+    "No launch, tunnelling or stuck car."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-04-01",
+   "phase": 4,
+   "title": "Vehicle data schema and catalog of fictional cars",
+   "owner": "RJ-009",
+   "reviewer": "RJ-082",
+   "priority": 1,
+   "dependsOn": [
+    "T-02-01"
+   ],
+   "acceptance": [
+    "Every spec validates and drives in the proving ground.",
+    "Brands and names are fictional.",
+    "Values are plausible for class and era."
+   ],
+   "status": "in_progress",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-04-02",
+   "phase": 4,
+   "title": "Design sheets for manufacturers and hero car",
+   "owner": "RJ-025",
+   "reviewer": "RJ-004",
+   "priority": 1,
+   "dependsOn": [],
+   "acceptance": [
+    "Silhouette, lamp signature and hard points are fixed.",
+    "No unintended similarity to a real car."
+   ],
+   "status": "ready",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-04-03",
+   "phase": 4,
+   "title": "Hero car exterior model",
+   "owner": "RJ-026",
+   "reviewer": "RJ-087",
+   "priority": 1,
+   "dependsOn": [],
+   "acceptance": [
+    "Parts, pivots and materials follow the mesh contract.",
+    "At most 20 000 triangles per part.",
+    "Turntable renders pass visual inspection."
+   ],
+   "status": "in_progress",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-04-04",
+   "phase": 4,
+   "title": "Hero car interior and cockpit view",
+   "owner": "RJ-027",
+   "reviewer": "RJ-081",
+   "priority": 2,
+   "dependsOn": [
+    "T-04-03"
+   ],
+   "acceptance": [
+    "Gauges readable from the driver eye point.",
+    "Wheel and pedals pivot correctly."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-04-05",
+   "phase": 4,
+   "title": "Hero car mechanical parts and wheels",
+   "owner": "RJ-028",
+   "reviewer": "RJ-082",
+   "priority": 2,
+   "dependsOn": [
+    "T-04-03"
+   ],
+   "acceptance": [
+    "Layout matches the vehicle data.",
+    "No collision at full lock and travel."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-04-06",
+   "phase": 4,
+   "title": "Reproducible Blender export to chunked mesh modules",
+   "owner": "RJ-029",
+   "reviewer": "RJ-087",
+   "priority": 1,
+   "dependsOn": [
+    "T-00-02"
+   ],
+   "acceptance": [
+    "Repeated export is identical.",
+    "Decoded counts match the source."
+   ],
+   "status": "in_progress",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-04-07",
+   "phase": 4,
+   "title": "Paint, rubber, glass and light materials",
+   "owner": "RJ-030",
+   "reviewer": "RJ-081",
+   "priority": 2,
+   "dependsOn": [
+    "T-04-03"
+   ],
+   "acceptance": [
+    "Plausible in day, dusk and wet night.",
+    "Texture budget is met."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-04-08",
+   "phase": 4,
+   "title": "Asset validator and manifests",
+   "owner": "RJ-032",
+   "reviewer": "RJ-080",
+   "priority": 1,
+   "dependsOn": [
+    "T-04-06"
+   ],
+   "acceptance": [
+    "Broken fixtures are rejected with the matching error.",
+    "Licence entry is mandatory."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-04-09",
+   "phase": 4,
+   "title": "Tuning parts with real physics inputs",
+   "owner": "RJ-031",
+   "reviewer": "RJ-082",
+   "priority": 2,
+   "dependsOn": [
+    "T-04-01"
+   ],
+   "acceptance": [
+    "Parts change spec fields only.",
+    "Every part has a trade-off."
+   ],
+   "status": "in_progress",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-04-10",
+   "phase": 4,
+   "title": "Engine and tire sound from telemetry",
+   "owner": "RJ-055",
+   "reviewer": "RJ-082",
+   "priority": 2,
+   "dependsOn": [
+    "T-02-09",
+    "T-04-01"
+   ],
+   "acceptance": [
+    "Pitch matches firing frequency.",
+    "Slip can be heard before the limit."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-04-11",
+   "phase": 4,
+   "title": "Vehicle production line for the first five cars",
+   "owner": "RJ-025",
+   "reviewer": "RJ-081",
+   "priority": 3,
+   "dependsOn": [
+    "T-04-03",
+    "T-04-06",
+    "T-04-08"
+   ],
+   "acceptance": [
+    "Each car passes the same model, data and drive checks."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-05-01",
+   "phase": 5,
+   "title": "District concept and road graph",
+   "owner": "RJ-037",
+   "reviewer": "RJ-091",
+   "priority": 1,
+   "dependsOn": [
+    "T-02-09"
+   ],
+   "acceptance": [
+    "Lane graph is connected.",
+    "Continuous curvature and height."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-05-02",
+   "phase": 5,
+   "title": "Modular building and street kit",
+   "owner": "RJ-036",
+   "reviewer": "RJ-081",
+   "priority": 2,
+   "dependsOn": [
+    "T-04-08",
+    "T-05-01"
+   ],
+   "acceptance": [
+    "No repeated facade in one sight line.",
+    "Every building has function and entrance."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-05-03",
+   "phase": 5,
+   "title": "Terrain and landscape around the district",
+   "owner": "RJ-038",
+   "reviewer": "RJ-091",
+   "priority": 3,
+   "dependsOn": [
+    "T-05-01"
+   ],
+   "acceptance": [
+    "Terrain never cuts the road.",
+    "Slopes are supported."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-05-04",
+   "phase": 5,
+   "title": "Day, night and weather with grip effect",
+   "owner": "RJ-039",
+   "reviewer": "RJ-075",
+   "priority": 2,
+   "dependsOn": [
+    "T-05-01",
+    "T-02-03"
+   ],
+   "acceptance": [
+    "Shown water equals simulated water.",
+    "Same state for all players."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-05-05",
+   "phase": 5,
+   "title": "Streaming at top speed",
+   "owner": "RJ-040",
+   "reviewer": "RJ-091",
+   "priority": 1,
+   "dependsOn": [
+    "T-05-01"
+   ],
+   "acceptance": [
+    "Road collision arrives three seconds ahead.",
+    "Memory returns to baseline."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-05-06",
+   "phase": 5,
+   "title": "District lighting and ambience",
+   "owner": "RJ-034",
+   "reviewer": "RJ-081",
+   "priority": 2,
+   "dependsOn": [
+    "T-05-02",
+    "T-05-04"
+   ],
+   "acceptance": [
+    "Braking points visible at every hour."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-06-01",
+   "phase": 6,
+   "title": "World clock, population budget and simulation tiers",
+   "owner": "RJ-041",
+   "reviewer": "RJ-075",
+   "priority": 1,
+   "dependsOn": [
+    "T-05-01"
+   ],
+   "acceptance": [
+    "Constant cost under higher demand.",
+    "Deterministic from a seed."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-06-02",
+   "phase": 6,
+   "title": "Navigation for road and sidewalk",
+   "owner": "RJ-045",
+   "reviewer": "RJ-091",
+   "priority": 1,
+   "dependsOn": [
+    "T-05-01"
+   ],
+   "acceptance": [
+    "Closures work without rebuild.",
+    "Queries stay in time slice."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-06-03",
+   "phase": 6,
+   "title": "Traffic with signals and junction rules",
+   "owner": "RJ-044",
+   "reviewer": "RJ-090",
+   "priority": 1,
+   "dependsOn": [
+    "T-06-01",
+    "T-06-02"
+   ],
+   "acceptance": [
+    "No free-flow collision in a simulated hour.",
+    "Queues dissolve."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-06-04",
+   "phase": 6,
+   "title": "Pedestrians and crowds",
+   "owner": "RJ-042",
+   "reviewer": "RJ-088",
+   "priority": 2,
+   "dependsOn": [
+    "T-06-01",
+    "T-06-02"
+   ],
+   "acceptance": [
+    "Evasion at human reaction speed.",
+    "No permanent jam."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-06-05",
+   "phase": 6,
+   "title": "Police perception, search and pursuit",
+   "owner": "RJ-047",
+   "reviewer": "RJ-088",
+   "priority": 1,
+   "dependsOn": [
+    "T-06-02",
+    "T-06-03"
+   ],
+   "acceptance": [
+    "No use of the hidden player position.",
+    "Escape is always possible."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-06-06",
+   "phase": 6,
+   "title": "Named locals and reputation",
+   "owner": "RJ-048",
+   "reviewer": "RJ-088",
+   "priority": 3,
+   "dependsOn": [
+    "T-06-01"
+   ],
+   "acceptance": [
+    "Changes need a witness or report.",
+    "Schedules have no conflict."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-07-01",
+   "phase": 7,
+   "title": "Race loop with checkpoints, result and reward",
+   "owner": "RJ-050",
+   "reviewer": "RJ-075",
+   "priority": 1,
+   "dependsOn": [
+    "T-02-12",
+    "T-05-01"
+   ],
+   "acceptance": [
+    "Server validates order and time.",
+    "Reward is granted once."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-07-02",
+   "phase": 7,
+   "title": "Racing opponents using the same physics",
+   "owner": "RJ-046",
+   "reviewer": "RJ-088",
+   "priority": 1,
+   "dependsOn": [
+    "T-06-02",
+    "T-02-05"
+   ],
+   "acceptance": [
+    "No hidden grip or power.",
+    "Lap spread per skill is measured."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-07-03",
+   "phase": 7,
+   "title": "Workshop loop: earn, repair, tune, drive",
+   "owner": "RJ-049",
+   "reviewer": "RJ-099",
+   "priority": 1,
+   "dependsOn": [
+    "T-03-06",
+    "T-04-09",
+    "T-07-01"
+   ],
+   "acceptance": [
+    "A beginner completes the loop without help.",
+    "No dead end without money."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-07-04",
+   "phase": 7,
+   "title": "Persistent profile in the slice",
+   "owner": "RJ-059",
+   "reviewer": "RJ-076",
+   "priority": 1,
+   "dependsOn": [
+    "T-01-03",
+    "T-07-01"
+   ],
+   "acceptance": [
+    "Session lock and crash recovery are proven with a fake store and in Studio."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-07-05",
+   "phase": 7,
+   "title": "Vertical slice playtest and verdict",
+   "owner": "RJ-002",
+   "reviewer": "RJ-099",
+   "priority": 1,
+   "dependsOn": [
+    "T-03-08",
+    "T-05-06",
+    "T-06-05",
+    "T-07-02",
+    "T-07-03",
+    "T-07-04"
+   ],
+   "acceptance": [
+    "Newcomer, casual and expert sessions are recorded.",
+    "Gates 1 to 6 passed."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-08-01",
+   "phase": 8,
+   "title": "Vehicle state replication",
+   "owner": "RJ-058",
+   "reviewer": "RJ-076",
+   "priority": 1,
+   "dependsOn": [
+    "T-07-05",
+    "T-01-04"
+   ],
+   "acceptance": [
+    "Smooth at 150 ms delay and 2 percent loss.",
+    "Bandwidth inside budget."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-08-02",
+   "phase": 8,
+   "title": "Server plausibility and anti-cheat",
+   "owner": "RJ-063",
+   "reviewer": "RJ-076",
+   "priority": 1,
+   "dependsOn": [
+    "T-08-01"
+   ],
+   "acceptance": [
+    "Lag alone causes no sanction.",
+    "Forged traces are detected."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-08-03",
+   "phase": 8,
+   "title": "Evaluation of server authority mode",
+   "owner": "RJ-057",
+   "reviewer": "RJ-092",
+   "priority": 2,
+   "dependsOn": [
+    "T-08-01"
+   ],
+   "acceptance": [
+    "Feel, cost and mispredictions compared in Studio.",
+    "Decision recorded."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-08-04",
+   "phase": 8,
+   "title": "Matchmaking, parties and rejoin",
+   "owner": "RJ-060",
+   "reviewer": "RJ-076",
+   "priority": 2,
+   "dependsOn": [
+    "T-08-01"
+   ],
+   "acceptance": [
+    "Parties stay together.",
+    "Failed teleport recovers."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-09-01",
+   "phase": 9,
+   "title": "Ledger economy with balanced prices",
+   "owner": "RJ-061",
+   "reviewer": "RJ-096",
+   "priority": 1,
+   "dependsOn": [
+    "T-07-03"
+   ],
+   "acceptance": [
+    "Money is conserved.",
+    "No arbitrage cycle."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-09-02",
+   "phase": 9,
+   "title": "Trading, garage and property",
+   "owner": "RJ-061",
+   "reviewer": "RJ-096",
+   "priority": 3,
+   "dependsOn": [
+    "T-09-01",
+    "T-08-01"
+   ],
+   "acceptance": [
+    "No duplication under any order.",
+    "Policy flags respected."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-09-03",
+   "phase": 9,
+   "title": "Receipts and optional purchases",
+   "owner": "RJ-062",
+   "reviewer": "RJ-098",
+   "priority": 2,
+   "dependsOn": [
+    "T-07-04",
+    "T-09-01"
+   ],
+   "acceptance": [
+    "Repeated receipt never grants twice.",
+    "No random item.",
+    "Owner approves each product."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-10-01",
+   "phase": 10,
+   "title": "Complete menu, map and onboarding",
+   "owner": "RJ-065",
+   "reviewer": "RJ-099",
+   "priority": 1,
+   "dependsOn": [
+    "T-07-05"
+   ],
+   "acceptance": [
+    "Every control works.",
+    "First drive within two minutes."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-10-02",
+   "phase": 10,
+   "title": "Phone and tablet tiers",
+   "owner": "RJ-068",
+   "reviewer": "RJ-094",
+   "priority": 1,
+   "dependsOn": [
+    "T-07-05"
+   ],
+   "acceptance": [
+    "Budgets met on named real devices."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-10-03",
+   "phase": 10,
+   "title": "Console and gamepad completion",
+   "owner": "RJ-069",
+   "reviewer": "RJ-095",
+   "priority": 2,
+   "dependsOn": [
+    "T-10-01"
+   ],
+   "acceptance": [
+    "Whole flow playable with a pad."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-10-04",
+   "phase": 10,
+   "title": "Accessibility and full localisation",
+   "owner": "RJ-070",
+   "reviewer": "RJ-099",
+   "priority": 2,
+   "dependsOn": [
+    "T-10-01"
+   ],
+   "acceptance": [
+    "AA contrast.",
+    "German, English and Japanese are complete."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-11-01",
+   "phase": 11,
+   "title": "Mountain pass and expressway regions",
+   "owner": "RJ-037",
+   "reviewer": "RJ-091",
+   "priority": 2,
+   "dependsOn": [
+    "T-07-05",
+    "T-05-05"
+   ],
+   "acceptance": [
+    "Connected and streamed.",
+    "Own driving character."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-11-02",
+   "phase": 11,
+   "title": "Port and rural regions",
+   "owner": "RJ-035",
+   "reviewer": "RJ-081",
+   "priority": 3,
+   "dependsOn": [
+    "T-11-01"
+   ],
+   "acceptance": [
+    "Recognisable without a name label."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-12-01",
+   "phase": 12,
+   "title": "Mission framework",
+   "owner": "RJ-051",
+   "reviewer": "RJ-075",
+   "priority": 2,
+   "dependsOn": [
+    "T-07-01"
+   ],
+   "acceptance": [
+    "Resume after rejoin.",
+    "Reward is idempotent."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-12-02",
+   "phase": 12,
+   "title": "Career story, chapter one",
+   "owner": "RJ-052",
+   "reviewer": "RJ-097",
+   "priority": 2,
+   "dependsOn": [
+    "T-12-01",
+    "T-06-06"
+   ],
+   "acceptance": [
+    "Playable without purchase.",
+    "Canon review passed."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-12-03",
+   "phase": 12,
+   "title": "Remaining chapters, cinematics and voices",
+   "owner": "RJ-054",
+   "reviewer": "RJ-093",
+   "priority": 3,
+   "dependsOn": [
+    "T-12-02",
+    "T-11-02"
+   ],
+   "acceptance": [
+    "Every scene can be skipped.",
+    "Animation review passed."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-13-01",
+   "phase": 13,
+   "title": "Optimisation pass against budgets",
+   "owner": "RJ-071",
+   "reviewer": "RJ-080",
+   "priority": 1,
+   "dependsOn": [
+    "T-10-02",
+    "T-11-02",
+    "T-12-03"
+   ],
+   "acceptance": [
+    "All budgets measured on baseline devices."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-13-02",
+   "phase": 13,
+   "title": "Security, licence and policy audit",
+   "owner": "RJ-064",
+   "reviewer": "RJ-080",
+   "priority": 1,
+   "dependsOn": [
+    "T-09-03",
+    "T-08-02"
+   ],
+   "acceptance": [
+    "No critical finding open."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-13-03",
+   "phase": 13,
+   "title": "Full regression and long-run test",
+   "owner": "RJ-073",
+   "reviewer": "RJ-080",
+   "priority": 1,
+   "dependsOn": [
+    "T-13-01",
+    "T-13-02"
+   ],
+   "acceptance": [
+    "Four-hour server soak without growth or error."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-14-01",
+   "phase": 14,
+   "title": "Closed beta with real players",
+   "owner": "RJ-002",
+   "reviewer": "RJ-099",
+   "priority": 1,
+   "dependsOn": [
+    "T-13-03",
+    "T-00-08"
+   ],
+   "acceptance": [
+    "Findings triaged.",
+    "Owner approved tester access."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-14-02",
+   "phase": 14,
+   "title": "Release candidate and rollback rehearsal",
+   "owner": "RJ-079",
+   "reviewer": "RJ-100",
+   "priority": 1,
+   "dependsOn": [
+    "T-14-01"
+   ],
+   "acceptance": [
+    "Hash matches the audited build.",
+    "Rollback was executed once."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  },
+  {
+   "id": "T-14-03",
+   "phase": 14,
+   "title": "Production release",
+   "owner": "RJ-001",
+   "reviewer": "RJ-100",
+   "priority": 1,
+   "dependsOn": [
+    "T-14-02"
+   ],
+   "acceptance": [
+    "Owner approved in writing.",
+    "Gate 10 passed."
+   ],
+   "status": "planned",
+   "evidence": [],
+   "blocker": null,
+   "acceptedBy": null
+  }
+ ]
+}

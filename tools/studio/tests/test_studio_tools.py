@@ -1,0 +1,261 @@
+"""Run: python3 -m unittest discover -s tools/studio/tests"""
+import contextlib
+import copy
+import io
+import json
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import build_dashboard
+import generate_agents
+import log_event
+import publish_place
+import tasks as task_tool
+from common import AGENTS, EVENTS, ROOT, TASKS, find_cycle, load
+
+ENV = {"ROBLOX_API_KEY": "secret-key", "ROBLOX_PLACE_ID": "1111111", "ROBLOX_UNIVERSE_ID": "2222222"}
+
+
+def quiet(call):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        result = call()
+    return result, out.getvalue(), err.getvalue()
+
+
+class Workspace(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root)
+        (self.root / "studio").mkdir()
+        for name in (AGENTS, TASKS):
+            shutil.copy(ROOT / name, self.root / name)
+        (self.root / EVENTS).touch()
+
+
+class Cycles(unittest.TestCase):
+    def test_find_cycle(self):
+        self.assertIsNone(find_cycle({"a": ["b", "c"], "b": ["c"], "c": []}))
+        self.assertEqual(find_cycle({"x": ["a"], "a": ["b"], "b": ["a"]}), ["a", "b", "a"])
+        self.assertEqual(find_cycle({"a": ["a"]}), ["a", "a"])
+
+
+class Agents(Workspace):
+    def broken(self, change):
+        agents = copy.deepcopy(load(AGENTS)["agents"])
+        change({a["id"]: a for a in agents}, agents)
+        return "\n".join(generate_agents.validate(agents))
+
+    def test_registry_is_valid_and_complete(self):
+        agents = load(AGENTS)["agents"]
+        self.assertEqual(generate_agents.validate(agents), [])
+        self.assertEqual([a["id"] for a in agents], [f"RJ-{n:03d}" for n in range(1, 101)])
+
+    def test_defects_are_found(self):
+        def duplicate(by_id, agents): agents[1]["id"] = "RJ-001"
+        def cycle(by_id, agents): by_id["RJ-001"]["dependsOn"] = ["RJ-005"]
+        def reviewer_owns(by_id, agents): by_id["RJ-085"]["ownedPaths"] = ["src/physics/**"]
+        def self_review(by_id, agents): by_id["RJ-010"]["reviews"] = ["RJ-010"]
+        def qa_source(by_id, agents): by_id["RJ-074"]["ownedPaths"].append("src/physics/Aero.luau")
+        def nobody(by_id, agents): by_id["RJ-084"]["reviews"] = []
+        def copy_paste(by_id, agents): by_id["RJ-011"]["mission"] = by_id["RJ-010"]["mission"]
+        cases = ((duplicate, "duplicate id"), (cycle, "dependency cycle"), (reviewer_owns, "reviewers own nothing"),
+                 (reviewer_owns, "overlapping code"), (self_review, "names itself"), (qa_source, "read-only on source"),
+                 (nobody, "no independent reviewer"), (copy_paste, "already used"))
+        for change, expected in cases:
+            with self.subTest(change.__name__):
+                self.assertIn(expected, self.broken(change))
+
+    def test_overlap(self):
+        self.assertTrue(generate_agents.overlaps("src/a/**", "src/a/b/C.luau"))
+        self.assertTrue(generate_agents.overlaps("tests/**", "tests/qa_x_*.spec.luau"))
+        self.assertFalse(generate_agents.overlaps("src/a/**", "src/ab/**"))
+        self.assertFalse(generate_agents.overlaps("src/a.luau", "src/a.luau.bak"))
+
+    def test_generate_check_and_stale_files(self):
+        self.assertTrue(generate_agents.run(self.root, check=True))
+        self.assertEqual(generate_agents.run(self.root), [])
+        self.assertEqual(generate_agents.run(self.root, check=True), [])
+        folder = self.root / ".claude/agents"
+        self.assertEqual(len(list(folder.glob("*.md"))), 100)
+        for path in folder.glob("*.md"):
+            head = path.read_text(encoding="utf-8").split("---\n")[1].splitlines()
+            self.assertEqual([line.split(":")[0] for line in head], ["name", "description", "tools"])
+            json.loads(head[1].split(":", 1)[1])  # quoted scalar that YAML reads as well
+        stale, own = folder / "old-role.md", folder / "handwritten.md"
+        stale.write_text(generate_agents.MARKER)
+        own.write_text("mine")
+        self.assertIn("old-role", "\n".join(generate_agents.run(self.root, check=True)))
+        generate_agents.run(self.root)
+        self.assertFalse(stale.exists())
+        self.assertTrue(own.exists())
+
+
+class Tasks(Workspace):
+    def task(self, tid, **values):
+        return {"id": tid, "phase": 0, "title": tid, "owner": "A", "reviewer": "B", "priority": 1, "dependsOn": [],
+                "acceptance": ["x"], "status": "planned", "evidence": [], "blocker": None, "acceptedBy": None, **values}
+
+    def check(self, *items):
+        data = {"phases": [{"id": 0, "title": "p"}], "gates": [], "tasks": list(items)}
+        return "\n".join(task_tool.validate(data, {"A": {}, "B": {}}, self.root))
+
+    def test_project_graph_is_valid(self):
+        data = load(TASKS)
+        self.assertEqual(task_tool.validate(data, {a["id"] for a in load(AGENTS)["agents"]}), [])
+        self.assertEqual({t["phase"] for t in data["tasks"]}, set(range(15)))
+        self.assertEqual([g["id"] for g in data["gates"]], list(range(1, 11)))
+
+    def test_defects_are_found(self):
+        t, proof = self.task, ["studio/tasks.json"]
+        cases = [([t("1", dependsOn=["2"]), t("2", dependsOn=["1"])], "dependency cycle"),
+                 ([t("1", dependsOn=["9"])], "unknown dependencies"), ([t("1"), t("1")], "duplicate id"),
+                 ([t("1", owner="Z")], "unknown owner"), ([t("1", reviewer="A")], "same role"),
+                 ([t("1", status="done")], "unknown status"), ([t("1", status="in_review")], "needs evidence"),
+                 ([t("1", status="in_review", evidence=["nope.txt"])], "evidence not found"),
+                 ([t("1", status="accepted", acceptedBy="B")], "needs evidence"),
+                 ([t("1", status="accepted", evidence=proof)], "acceptedBy"),
+                 ([t("1", status="accepted", evidence=proof, acceptedBy="A")], "acceptedBy"),
+                 ([t("1", status="accepted", evidence=proof, acceptedBy="B", dependsOn=["2"]), t("2")], "although 2"),
+                 ([t("1", status="blocked")], "blocker"), ([t("1", status="ready", dependsOn=["2"]), t("2")], "waits for")]
+        for items, expected in cases:
+            with self.subTest(expected):
+                self.assertIn(expected, self.check(*items))
+        self.assertEqual(self.check(t("1", status="accepted", evidence=proof, acceptedBy="B")), "")
+
+    def test_ready_queue_order(self):
+        t = self.task
+        items = [t("a", status="ready", priority=2), t("b", status="ready"), t("c", status="ready"),
+                 t("d", dependsOn=["c"]), t("e", dependsOn=["d"]), t("f", dependsOn=["b"])]
+        self.assertEqual([x["id"] for x in task_tool.ready_queue(items)], ["c", "b", "a"])
+        self.assertEqual(task_tool.unlocks(items)["c"], 2)
+
+
+class Events(Workspace):
+    def test_append_and_reject(self):
+        good = {"time": "2026-01-31T12:00:00Z", "agent": "x", "roles": ["RJ-001"], "task": "T-00-01", "event": "started", "note": "ü"}
+        self.assertEqual(log_event.append(good, self.root), [])
+        self.assertEqual(log_event.append({**good, "task": None}, self.root), [])
+        for change in ({"time": "2026-01-31T12:00:00"}, {"roles": []}, {"roles": ["RJ-999"]}, {"task": "T-99-99"}, {"event": "won"}, {"agent": " "}):
+            self.assertTrue(log_event.append({**good, **change}, self.root), change)
+        events, problems = log_event.read(self.root)
+        self.assertEqual((len(events), problems, events[0]["note"]), (2, [], "ü"))
+        with open(self.root / EVENTS, "a") as log:
+            log.write("{broken\n")
+        self.assertIn(":3:", log_event.read(self.root)[1][0])
+
+
+class Publish(unittest.TestCase):
+    def setUp(self):
+        self.folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.folder)
+        self.place = self.folder / "game.rbxl"
+        self.place.write_bytes(b"<roblox!\x89\xff\r\nDATA")
+        self.requests = []
+
+    def run_tool(self, answers, *flags, env=ENV, file=None):
+        answers = iter(answers)
+
+        def send(request):
+            self.requests.append(request)
+            answer = next(answers)
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+        return quiet(lambda: publish_place.main([str(file or self.place), *flags], env, send, sleep=lambda _: None))
+
+    def test_dry_run_is_default_and_sends_nothing(self):
+        code, out, _ = self.run_tool([], env={})
+        self.assertEqual((code, self.requests), (0, []))
+        self.assertIn("DRY RUN", out)
+
+    def test_success(self):
+        code, out, err = self.run_tool([
+            (200, '{"path":"operations/abc-1"}'), OSError("reset"), (503, ""), (200, '{"done":false}'),
+            (200, '{"done":true,"response":{"revisionId":"7","isPublished":true}}')], "--publish")
+        self.assertEqual(code, 0, err)
+        self.assertIn("revision 7", out)
+        for private in ("secret-key", "1111111", "2222222"):
+            self.assertNotIn(private, out + err)
+        first = self.requests[0]
+        self.assertEqual((first.get_method(), first.full_url), ("PATCH", "https://apis.roblox.com/assets/v1/assets/1111111"))
+        self.assertEqual(first.get_header("X-api-key"), "secret-key")
+        self.assertIn(b'{"assetId": 1111111, "assetType": "Place", "published": true}', first.data)
+        self.assertIn(self.place.read_bytes(), first.data)
+        self.assertEqual(self.requests[1].full_url, "https://apis.roblox.com/assets/v1/operations/abc-1")
+
+    def test_failures(self):
+        started = (200, '{"path":"operations/a"}')
+        cases = {"HTTP 403": [(403, "user 1234567 has no scope")], "may still have been accepted": [OSError("timeout")],
+                 "no operation id": [(200, '{"path":"../x"}')], "unexpected answer": [(200, "<html>")],
+                 "could not publish": [started, (200, '{"done":true,"error":{"code":3,"message":"bad"}}')],
+                 "NOT published": [started, (200, '{"done":true,"response":{"revisionId":"2","isPublished":false}}')],
+                 "HTTP 404": [started, (404, "gone")]}
+        for expected, answers in cases.items():
+            with self.subTest(expected):
+                code, _, err = self.run_tool(answers, "--publish")
+                self.assertEqual(code, 1)
+                self.assertIn(expected, err)
+                self.assertNotIn("1234567", err)
+
+    def test_timeout(self):
+        now = iter(range(0, 100, 2))
+        with self.assertRaisesRegex(publish_place.PublishError, "not finished"):
+            publish_place.wait("a", "k", lambda _: (200, '{"done":false}'), 9, 3, clock=lambda: next(now), sleep=lambda _: None)
+
+    def test_bad_input_never_reaches_the_network(self):
+        fake = self.folder / "fake.rbxl"
+        fake.write_text("hello")
+        text = self.folder / "game.txt"
+        text.write_text("x")
+        for file in (fake, text, self.folder / "missing.rbxl"):
+            self.assertEqual(self.run_tool([], "--publish", file=file)[0], 1)
+        for change in ({"ROBLOX_API_KEY": ""}, {"ROBLOX_PLACE_ID": "1/../2"}, {"ROBLOX_UNIVERSE_ID": ""}):
+            self.assertEqual(self.run_tool([], "--publish", env={**ENV, **change})[0], 1)
+        self.assertEqual(self.requests, [])
+
+
+class Dashboard(Workspace):
+    def test_hostile_text_cannot_break_out(self):
+        data = load(TASKS)
+        evil = "</script><script>alert(1)</script><img src=x onerror=alert(1)>\u2028"
+        data["tasks"][0]["title"] = evil
+        (self.root / TASKS).write_text(json.dumps(data))
+        page = build_dashboard.build(self.root)
+        self.assertEqual(page.count("<script"), 2)
+        self.assertNotIn("<img src=x", page)
+        self.assertEqual(build_dashboard.embedded(page)["tasks"][0]["title"], evil)
+
+    def test_no_external_requests_and_policy(self):
+        page = build_dashboard.build(self.root)
+        self.assertIn("default-src 'none'", page)
+        for forbidden in ("<link", "@import", "fetch(", "XMLHttpRequest", "innerHTML", "src=\"http"):
+            self.assertNotIn(forbidden, page)
+
+    def test_empty_project_is_reported_as_empty(self):
+        found = build_dashboard.collect(self.root)
+        self.assertEqual((found["checks"], found["assets"], found["benchmarks"], found["events"]), ([], [], [], []))
+        self.assertFalse(found["sources"]["checks"]["found"])
+
+    def test_checks_and_github_files(self):
+        folder = self.root / "build/check"
+        folder.mkdir(parents=True)
+        (folder / "lint.code").write_text("0\n")
+        (folder / "test-a.code").write_text("1\n")
+        (folder / "test-a.log").write_text("line\nRESULT 3 passed, 1 failed\n")
+        (folder / "types.log").write_text("still running")
+        checks = {c["name"]: c for c in build_dashboard.collect(self.root)["checks"]}
+        self.assertEqual({n: c["state"] for n, c in checks.items()}, {"lint": "passed", "test-a": "failed", "types": "unfinished"})
+        self.assertEqual(checks["test-a"]["result"], "RESULT 3 passed, 1 failed")
+        github = self.root / "gh"
+        github.mkdir()
+        (github / "runs.json").write_text(json.dumps({"workflow_runs": [{"name": "CI", "html_url": "javascript:alert(1)", "conclusion": "success"}]}))
+        self.assertIsNone(build_dashboard.collect(self.root, github)["runs"][0]["url"])
+
+
+if __name__ == "__main__":
+    unittest.main()

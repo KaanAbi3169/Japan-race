@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    # A pull request from this repository is already covered by its push.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 50 # history panel of the dashboard
+      - name: Studio data
+        run: |
+          python3 -m unittest discover -s tools/studio/tests
+          python3 tools/studio/generate_agents.py --check
+          python3 tools/studio/log_event.py --check
+          python3 tools/studio/tasks.py check
+      - uses: ./.github/actions/toolchain
+      - name: Types, format, lint, build, tests
+        run: JOBS=4 tools/check.sh
+      - name: Asset validation
+        run: |
+          if [ -f tools/assets/validate.py ]; then
+            python3 tools/assets/validate.py
+          else
+            echo "::notice::tools/assets/validate.py does not exist yet (task T-04-08); assets were NOT validated"
+          fi
+      - name: Dashboard
+        if: always()
+        run: python3 tools/studio/build_dashboard.py
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: redline-${{ github.sha }}
+          path: |
+            build/redline.rbxl
+            build/check
+            dashboard/index.html
+          if-no-files-found: warn
+          retention-days: 14

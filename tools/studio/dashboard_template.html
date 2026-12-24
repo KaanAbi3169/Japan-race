@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="__POLICY__">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0f1c36">
+<title>REDLINE Development Center</title>
+<style>
+:root {
+	--night: #0f1c36; --panel: #182849; --raised: #22365f; --line: #3a5080;
+	--text: #eef3fb; --dim: #b3c0da;
+	--sodium: #ffc24b; --signal: #45d194; --blue: #74b7ff; --violet: #c9abff; --red: #ff5a4b; --mute: #7f90b5;
+	--face: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+	--gauge: "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", "Liberation Sans Narrow", var(--face);
+	--bar: 60px;
+}
+* { box-sizing: border-box; }
+html { scroll-padding-top: 84px; -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--night); color: var(--text); font: 16px/1.5 var(--face); padding-bottom: calc(var(--bar) + env(safe-area-inset-bottom) + 16px); }
+h1, h2, h3, p, ul, ol, dl, dd, pre { margin: 0; }
+h1 { font: italic 800 20px/1.15 var(--gauge); }
+h2 { font: 700 24px/1.2 var(--gauge); }
+h3 { font: 700 18px/1.3 var(--gauge); }
+ul, ol { padding-left: 20px; }
+a { color: var(--blue); }
+button, input, select, summary { font: inherit; color: inherit; min-height: 44px; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--sodium); outline-offset: 2px; }
+.skip { position: absolute; left: -999px; }
+.skip:focus { left: 8px; top: 8px; z-index: 9; background: var(--panel); padding: 12px; }
+
+.top { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 12px 16px; padding-top: calc(12px + env(safe-area-inset-top)); border-bottom: 3px solid var(--red); }
+.top small { display: block; font: 600 14px/1.3 var(--face); color: var(--dim); }
+.stamp { text-align: right; font-size: 13px; line-height: 1.35; color: var(--dim); }
+.stamp.old { color: var(--sodium); }
+nav { position: fixed; z-index: 5; inset: auto 0 0 0; display: flex; background: var(--panel); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+nav button { flex: 1 1 0; min-width: 44px; height: var(--bar); padding: 0 1px; border: 0; border-top: 4px solid transparent; background: none; color: var(--dim); font: 600 12px/1.2 var(--gauge); letter-spacing: -.01em; }
+nav button[aria-current] { color: var(--text); border-top-color: var(--sodium); background: var(--raised); }
+main { padding: 20px 16px; max-width: 1360px; margin: 0 auto; display: grid; gap: 32px; grid-template-columns: minmax(0, 1fr); }
+main:focus { outline: none; }
+section { min-width: 0; }
+.head { display: flex; flex-wrap: wrap; gap: 0 16px; align-items: baseline; justify-content: space-between; margin-bottom: 12px; }
+.source { font-size: 13px; color: var(--dim); overflow-wrap: anywhere; }
+.empty { padding: 16px; border: 1px dashed var(--line); color: var(--dim); }
+
+.cluster { display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr); }
+.tach { width: 100%; max-width: 400px; justify-self: center; }
+.tach text { font-family: var(--gauge); fill: var(--text); }
+.tach .digit { paint-order: stroke; stroke: var(--night); stroke-width: 8px; }
+.gates { list-style: none; padding: 0; }
+.gates li + li, .rows > * + * { border-top: 1px solid var(--line); }
+.gates button { width: 100%; background: none; border: 0; display: grid; grid-template-columns: 34px 1fr auto; gap: 8px; text-align: left; align-items: center; padding: 6px 0; }
+.gates b { font: italic 800 22px/1 var(--gauge); color: var(--dim); }
+.gates .passed b { color: var(--signal); }
+.num { font-variant-numeric: tabular-nums; color: var(--dim); font-size: 14px; }
+
+.counts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; padding: 0; }
+.counts button { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px; border: 0; border-bottom: 1px solid var(--line); background: none; padding: 4px 0; text-align: left; }
+.counts strong { font: 700 24px/1 var(--gauge); font-variant-numeric: tabular-nums; }
+
+.phase { width: 100%; background: none; border: 0; padding: 10px 0; text-align: left; display: grid; grid-template-columns: 32px 1fr auto; gap: 2px 8px; align-items: baseline; }
+.phase i { font: italic 800 20px/1 var(--gauge); color: var(--dim); }
+.phase .track { grid-column: 2 / -1; display: flex; gap: 3px; }
+.seg { flex: 0 1 26px; height: 12px; background: var(--c); border: 2px solid var(--c); }
+
+.s-planned { --c: var(--mute); } .s-ready { --c: var(--text); } .s-in_progress, .s-started, .s-progress { --c: var(--blue); }
+.s-waiting { --c: var(--mute); } .s-in_review, .s-handed_over, .s-reviewed, .s-unfinished { --c: var(--sodium); } .s-in_test { --c: var(--violet); }
+.s-blocked, .s-failed, .s-failure, .s-rejected { --c: var(--red); } .s-accepted, .s-passed, .s-success { --c: var(--signal); }
+.seg.s-planned, .seg.s-waiting, .seg.s-ready { background: none; }
+.status { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 14px; }
+.status::before { content: attr(data-g); width: 20px; height: 20px; flex: none; display: grid; place-items: center; font: 700 13px/1 var(--face); color: var(--c, var(--mute)); border: 2px solid var(--c, var(--mute)); border-radius: 50%; }
+
+.filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+.filters label { font-size: 14px; color: var(--dim); display: grid; gap: 4px; }
+.filters .wide { grid-column: 1 / -1; }
+.filters input, .filters select { width: 100%; font-size: 16px; background: var(--panel); color: var(--text); border: 1px solid var(--mute); border-radius: 4px; padding: 0 10px; }
+.plain { background: var(--raised); border: 1px solid var(--line); border-radius: 4px; padding: 8px 12px; text-align: left; }
+
+details { min-width: 0; }
+summary { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; padding: 10px 0; cursor: pointer; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary > :first-child { font-weight: 600; overflow-wrap: anywhere; }
+summary > :first-child { padding-left: 18px; }
+summary > :first-child::before { content: "+"; display: inline-block; width: 18px; margin-left: -18px; color: var(--sodium); }
+details[open] > summary > :first-child::before { content: "\2212"; }
+summary .sub { padding-left: 18px; grid-column: 1 / -1; color: var(--dim); font-size: 14px; }
+details[open] > summary { border-bottom: 1px solid var(--line); }
+.body { padding: 12px 0 20px; display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+.body h4 { margin: 0 0 2px; font: 600 14px/1.4 var(--face); color: var(--dim); }
+.body p, .body li { max-width: 75ch; }
+.links { display: flex; flex-wrap: wrap; gap: 8px; }
+pre { font: 13px/1.5 ui-monospace, Menlo, "DejaVu Sans Mono", monospace; background: #0a1428; padding: 12px; overflow: auto; max-height: 420px; white-space: pre-wrap; overflow-wrap: anywhere; }
+code { font-size: .92em; }
+.shots { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+.shots figure { margin: 0; } .shots img { display: block; width: 100%; height: auto; background: var(--raised); }
+figcaption { font-size: 13px; color: var(--dim); overflow-wrap: anywhere; }
+.facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 4px 24px; }
+.facts div { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); padding: 4px 0; }
+.facts dt { color: var(--dim); } .facts dd { text-align: right; overflow-wrap: anywhere; }
+.log { list-style: none; padding: 0; } .log li { padding: 10px 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
+
+@media (min-width: 700px) {
+	body { padding-bottom: 24px; }
+	h1 { font-size: 28px; } h2 { font-size: 28px; }
+	nav { position: sticky; inset: 0 auto auto 0; border-top: 0; border-bottom: 1px solid var(--line); padding: 0 16px; }
+	nav button { flex: 0 1 auto; min-width: 88px; height: 52px; font-size: 17px; letter-spacing: 0; padding: 0 14px; border-top: 0; border-bottom: 4px solid transparent; }
+	nav button[aria-current] { border-bottom-color: var(--sodium); }
+	main { padding: 28px 24px; gap: 40px; }
+	.top { padding-left: 24px; padding-right: 24px; }
+	.cluster { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; }
+	.counts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+	.filters { grid-template-columns: 2fr 1fr 1fr 1fr; } .filters .wide { grid-column: auto; }
+	.log li { grid-template-columns: 190px 1fr; } .log li > :nth-child(n + 3) { grid-column: 2; }
+}
+@media (min-width: 1100px) {
+	.cluster { grid-template-columns: 420px minmax(0, 1fr); gap: 56px; }
+	.gates { columns: 2; column-gap: 40px; } .gates li { break-inside: avoid; } .gates li + li { border-top: 0; } .gates li { border-bottom: 1px solid var(--line); }
+	.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; align-items: start; }
+}
+.pair-side { display: grid; gap: 32px; grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 1099px) { .pair { display: grid; gap: 32px; grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: no-preference) {
+	.needle { transform-origin: 200px 190px; animation: sweep 1.1s ease-out; }
+	@keyframes sweep { 0% { transform: rotate(0); } 45% { transform: rotate(var(--full)); } 100% { transform: rotate(0); } }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><h1>REDLINE DEVELOPMENT CENTER<small><span lang="ja">開発センター</span></small></h1><div class="stamp" id="stamp"></div></header>
+<nav aria-label="Views" id="nav"></nav>
+<main id="main" tabindex="-1"><noscript><p>This page needs JavaScript. The same data is in TASK_STATUS.md and AGENT_REGISTRY.md.</p></noscript></main>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+"use strict";
+const D = JSON.parse(document.getElementById("data").textContent);
+const $main = document.getElementById("main");
+const LABEL = { planned: "Planned", ready: "Ready to start", in_progress: "In progress", waiting: "Waiting", in_review: "In review", in_test: "In test", blocked: "Blocked", accepted: "Accepted", handed_over: "Handed over" };
+const GLYPH = { planned: "", ready: "▸", in_progress: "»", started: "»", progress: "»", waiting: "…", in_review: "?", reviewed: "?", handed_over: "?", unfinished: "…", in_test: "T", blocked: "!", failed: "✕", failure: "✕", rejected: "✕", accepted: "✓", passed: "✓", success: "✓" };
+const task = new Map(D.tasks.map(t => [t.id, t]));
+const role = new Map(D.agents.map(a => [a.id, a]));
+
+// All project data enters the page as text nodes or checked attributes, never as markup.
+function h(tag, props, ...children) {
+	const el = document.createElement(tag);
+	for (const [key, value] of Object.entries(props || {})) {
+		if (value == null || value === false) continue;
+		if (key.startsWith("on")) el.addEventListener(key.slice(2), value);
+		else el.setAttribute(key, value === true ? "" : value);
+	}
+	el.append(...children.flat(3).filter(c => c != null && c !== false).map(c => c instanceof Node ? c : String(c)));
+	return el;
+}
+function svg(tag, props, text) {
+	const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+	for (const [key, value] of Object.entries(props)) el.setAttribute(key, value);
+	if (text != null) el.textContent = text;
+	return el;
+}
+const link = (url, text) => /^https:\/\//.test(url || "") ? h("a", { href: url, rel: "noopener noreferrer", target: "_blank" }, text) : text;
+const when = iso => iso ? new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "time unknown";
+const status = s => h("span", { class: `status s-${s}`, "data-g": GLYPH[s] ?? "" }, LABEL[s] || String(s).replace(/_/g, " ").replace(/^./, c => c.toUpperCase()));
+const accepted = list => list.filter(t => t.status === "accepted").length;
+const plural = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
+function rich(text) { // paragraphs, bullets, bold and code of our own Markdown files
+	const inline = s => s.split(/(\*\*[^*]+\*\*|`[^`]+`)/).map(p => p.startsWith("**") ? h("strong", null, p.slice(2, -2)) : p.startsWith("`") && p.length > 2 ? h("code", null, p.slice(1, -1)) : p);
+	return text.split(/\n{2,}/).filter(b => b.trim()).map(block => {
+		const lines = block.split("\n");
+		if (!/^[*-] /.test(lines[0])) return h("p", null, inline(lines.join(" ")));
+		const items = [];
+		for (const line of lines) /^[*-] /.test(line) ? items.push(line.slice(2)) : items[items.length - 1] += " " + line.trim();
+		return h("ul", null, items.map(i => h("li", null, inline(i))));
+	});
+}
+function panel(title, sourceKey, ...content) {
+	const s = D.sources[sourceKey];
+	return h("section", null, h("div", { class: "head" }, h("h2", null, title), s && h("span", { class: "source" }, `Source: ${s.text}${s.updated ? ", updated " + when(s.updated) : ""}`)), ...content);
+}
+const empty = text => h("p", { class: "empty" }, text);
+const block = (title, ...content) => h("div", null, h("h4", null, title), ...content);
+const list = items => h("ul", null, items.map(i => h("li", null, i)));
+// Details bodies are built when opened, which keeps 100 roles and all tasks light on a phone.
+function fold(id, title, aside, sub, body) {
+	const el = h("details", { id }, h("summary", null, h("span", null, title), aside || h("span"), sub && h("span", { class: "sub" }, sub)));
+	el.addEventListener("toggle", () => { if (el.open && !el.querySelector(".body")) el.append(h("div", { class: "body" }, body())); });
+	return el;
+}
+const go = (view, params) => { location.hash = view + (params ? "?" + new URLSearchParams(params) : ""); };
+const taskButtons = ids => h("div", { class: "links" }, ids.map(id => h("button", { class: "plain", onclick: () => go("tasks", { id }) }, `${id} ${task.get(id).title} (${(LABEL[task.get(id).status]).toLowerCase()})`)));
+const roleButton = id => h("button", { class: "plain", onclick: () => go("agents", { id }) }, role.get(id).name);
+
+function tachometer(passed) {
+	const total = D.gates.length, from = -120, span = 240, cx = 200, cy = 190;
+	const at = (angle, r) => [cx + r * Math.sin(angle * Math.PI / 180), cy - r * Math.cos(angle * Math.PI / 180)];
+	const arc = (a, b, r) => { const [x, y] = at(a, r), [X, Y] = at(b, r); return `M${x} ${y}A${r} ${r} 0 ${b - a > 180 ? 1 : 0} 1 ${X} ${Y}`; };
+	const angle = n => from + span * n / total;
+	const el = svg("svg", { viewBox: "20 10 360 305", class: "tach", role: "img", "aria-label": `${passed} of ${total} quality gates passed` });
+	el.append(svg("path", { d: arc(from, angle(8), 168), fill: "none", stroke: "var(--line)", "stroke-width": 6 }),
+		svg("path", { d: arc(angle(8), from + span, 164), fill: "none", stroke: "var(--red)", "stroke-width": 14 }));
+	const digits = [];
+	for (let n = 0; n <= total * 5; n++) {
+		const major = n % 5 === 0, a = angle(n / 5), [x, y] = at(a, 156), [X, Y] = at(a, major ? 136 : 147);
+		el.append(svg("line", { x1: x, y1: y, x2: X, y2: Y, stroke: major ? "var(--text)" : "var(--mute)", "stroke-width": major ? 4 : 2 }));
+		if (major) { const [tx, ty] = at(a, 114); digits.push(svg("text", { class: "digit", x: tx, y: ty + 9, "text-anchor": "middle", "font-size": 27, "font-weight": 800, "font-style": "italic" }, n / 5)); }
+	}
+	const needle = svg("g", { class: "needle" }), [nx, ny] = at(angle(passed), 150), [bx, by] = at(angle(passed) + 180, 22);
+	needle.style.setProperty("--full", `${span * (1 - passed / total)}deg`);
+	needle.append(svg("line", { x1: bx, y1: by, x2: nx, y2: ny, stroke: "var(--sodium)", "stroke-width": 6, "stroke-linecap": "round" }), svg("circle", { cx, cy, r: 13, fill: "var(--sodium)" }));
+	el.append(needle, ...digits, svg("text", { x: cx, y: 268, "text-anchor": "middle", "font-size": 34, "font-weight": 800 }, `${passed} of ${total}`), svg("text", { x: cx, y: 292, "text-anchor": "middle", "font-size": 17 }, "quality gates passed"));
+	return el;
+}
+
+const checkCounts = () => ["failed", "unfinished", "passed"].map(s => [D.checks.filter(c => c.state === s).length, s]).filter(x => x[0]).map(x => x.join(" ")).join(", ");
+const VIEWS = {
+	overview: ["Overview", () => {
+		const gates = D.gates.map(g => ({ ...g, done: accepted(g.tasks.map(id => task.get(id))) }));
+		const counts = Object.keys(LABEL).filter(s => s !== "handed_over");
+		return [
+			panel("Quality gates", "tasks", h("div", { class: "cluster" }, tachometer(gates.filter(g => g.done === g.tasks.length).length),
+				h("ul", { class: "gates" }, gates.map(g => h("li", { class: g.done === g.tasks.length && "passed" }, h("button", { onclick: () => go("tasks", { gate: g.id }), "aria-label": `Gate ${g.id}, ${g.title}: ${g.done} of ${g.tasks.length} tasks accepted` },
+					h("b", null, g.id), h("span", null, g.title), h("span", { class: "num" }, `${g.done} of ${g.tasks.length} accepted`))))))),
+			panel(`${accepted(D.tasks)} of ${D.tasks.length} tasks accepted`, "tasks",
+				h("p", { class: "source" }, "A task is accepted when evidence exists and a role other than its owner confirmed it."),
+				h("div", { class: "counts" }, counts.map(s => h("button", { onclick: () => go("tasks", { status: s }) }, status(s), h("strong", null, D.tasks.filter(t => t.status === s).length))))),
+			panel("Last local check", "checks", h("button", { class: "plain", onclick: () => go("tests") }, D.checks.length ? `${checkCounts()}. Show results` : "No result found. Show details")),
+			h("div", { class: "pair" },
+				panel("Phases", "tasks", h("div", { class: "rows" }, D.phases.map(p => {
+					const rows = D.tasks.filter(t => t.phase === p.id);
+					return h("button", { class: "phase", onclick: () => go("tasks", { phase: p.id }) }, h("i", null, p.id), h("span", null, p.title), h("span", { class: "num" }, `${accepted(rows)} of ${rows.length}`),
+						h("span", { class: "track", "aria-hidden": "true" }, rows.map(t => h("span", { class: `seg s-${t.status}`, title: `${t.id} ${t.title}: ${LABEL[t.status]}` }))));
+				}))),
+				h("div", { class: "pair-side" }, panel("Next to start", "tasks", D.ready.length ? h("div", { class: "rows" }, D.ready.map(id => taskFold(task.get(id), "next-"))) : empty("No task is ready. Accept or hand over a dependency first.")),
+										panel("Blocked", "tasks", (b => b.length ? h("div", { class: "rows" }, b.map(t => taskFold(t, "stop-"))) : empty("Nothing is blocked."))(D.tasks.filter(t => t.status === "blocked")))))];
+	}],
+	tasks: ["Tasks", params => {
+		const out = h("div", { class: "rows" }), count = h("p", { class: "num", role: "status" });
+		const pick = (name, label, options) => h("label", null, label, h("select", { name }, h("option", { value: "" }, "All"), options.map(([v, t]) => h("option", { value: v, selected: String(v) === params.get(name) }, t))));
+		const form = h("form", { class: "filters", onsubmit: e => e.preventDefault() },
+			h("label", { class: "wide" }, "Search", h("input", { name: "q", type: "search", value: params.get("q") || params.get("id"), placeholder: "Title, id or role" })),
+			pick("phase", "Phase", D.phases.map(p => [p.id, `${p.id} ${p.title}`])),
+			pick("status", "Status", Object.keys(LABEL).filter(s => s !== "handed_over").map(s => [s, LABEL[s]])),
+			pick("gate", "Quality gate", D.gates.map(g => [g.id, `${g.id} ${g.title}`])));
+		const update = () => {
+			const f = Object.fromEntries(new FormData(form)), q = f.q.trim().toLowerCase(), gate = D.gates.find(g => String(g.id) === f.gate);
+			const rows = D.tasks.filter(t => (!f.phase || t.phase === +f.phase) && (!f.status || t.status === f.status) && (!gate || gate.tasks.includes(t.id))
+				&& (!q || `${t.id} ${t.title} ${role.get(t.owner).name} ${role.get(t.reviewer).name}`.toLowerCase().includes(q)));
+			count.textContent = plural(rows.length, "task");
+			out.replaceChildren(...(rows.length ? rows.map(t => taskFold(t)) : [empty("No task matches. Clear a filter to see more.")]));
+		};
+		form.addEventListener("input", update); update();
+		if (params.get("id")) { const el = out.querySelector("details"); if (el) el.open = true; }
+		return [panel("Tasks", "tasks", form, count, out)];
+	}],
+	agents: ["Agents", params => {
+		const active = {}; for (const e of D.events) for (const r of e.roles) (active[r] ||= []).push(e);
+		const out = h("div", { class: "rows" }), count = h("p", { class: "num", role: "status" }), departments = [...new Set(D.agents.map(a => a.department))];
+		const form = h("form", { class: "filters", onsubmit: e => e.preventDefault() }, h("label", { class: "wide" }, "Search", h("input", { name: "q", type: "search", value: params.get("id") || "", placeholder: "Role, mission or path" })),
+			h("label", null, "Department", h("select", { name: "dep" }, h("option", { value: "" }, "All"), departments.map(d => h("option", { value: d }, d)))),
+			h("label", null, "Activity", h("select", { name: "act" }, h("option", { value: "" }, "All"), h("option", { value: "1" }, "With logged runs"))));
+		const update = () => {
+			const f = Object.fromEntries(new FormData(form)), q = f.q.trim().toLowerCase();
+			const rows = D.agents.filter(a => (!f.dep || a.department === f.dep) && (!f.act || active[a.id]) && (!q || `${a.id} ${a.name} ${a.mission} ${a.ownedPaths.join(" ")}`.toLowerCase().includes(q)));
+			count.textContent = plural(rows.length, "role");
+			out.replaceChildren(...(rows.length ? rows.map(a => fold(`role-${a.id}`, a.name, h("span", { class: "num" }, active[a.id] ? plural(active[a.id].length, "event") : "no runs logged"), `${a.department}, ${{ owner: "builds", qa: "tests, read-only on source", reviewer: "reviews, read-only" }[a.kind]}`, () => {
+				const own = D.tasks.filter(t => t.owner === a.id), review = D.tasks.filter(t => t.reviewer === a.id);
+				return [h("p", null, a.mission), a.ownedPaths.length > 0 && block("Owned paths", list(a.ownedPaths.map(p => h("code", null, p)))), block("Accepts work when", list(a.acceptance)), block("Testing duty", h("p", null, a.testDuty)), block("Documentation duty", h("p", null, a.documentationDuty)), block("Improvement duty", h("p", null, a.improvementDuty)),
+					a.dependsOn.length > 0 && block("Builds on", h("div", { class: "links" }, a.dependsOn.map(roleButton))), a.reviews.length > 0 && block("Reviews the work of", h("div", { class: "links" }, a.reviews.map(roleButton))),
+					own.length > 0 && block("Owns tasks", taskButtons(own.map(t => t.id))), review.length > 0 && block("Reviews tasks", taskButtons(review.map(t => t.id))), active[a.id] && block("Logged runs", eventList(active[a.id])), block("Tools", h("p", null, a.tools.join(", ")))];
+			})) : [empty("No role matches. Clear a filter to see more.")]));
+		};
+		form.addEventListener("input", update); update();
+		if (params.get("id")) out.querySelector("details").open = true;
+		return [panel("Logged activity", "events", D.events.length ? eventList(D.events.slice(-12)) : empty("No agent run is logged yet. Record one with tools/studio/log_event.py."), D.eventProblems.length > 0 && list(D.eventProblems)),
+			panel("Roles", "agents", h("p", { class: "source" }, "A role is a job description. Only the log above shows what really ran."), form, count, out)];
+	}],
+	tests: ["Tests", () => [
+		panel("Last local check", "checks", D.checks.length ? [h("p", null, checkCounts()),
+			h("div", { class: "rows" }, D.checks.map(c => fold(`check-${c.name}`, c.name, status(c.state), c.result || (c.code == null ? "No exit code: still running or aborted" : `Exit code ${c.code}`), () => [h("p", { class: "num" }, when(c.time)), h("pre", { tabindex: 0 }, c.log || "The log is empty.")])))] : empty("No check result found. Run tools/check.sh, then build the dashboard again.")),
+		panel("GitHub runs and pull requests", "runs", D.runs.length || D.pulls.length ? h("ul", { class: "log rows" }, D.runs.map(r => h("li", null, h("span", { class: "num" }, when(r.time)), h("span", null, link(r.url, `${r.name} on ${r.branch} (${r.sha})`)), status(r.state))), D.pulls.map(p => h("li", null, h("span", { class: "num" }, `Pull request ${p.number}`), h("span", null, link(p.url, p.title)), h("span", null, p.state)))) : empty("No GitHub data was supplied for this build of the page.")),
+		panel("Benchmarks", "benchmarks", D.benchmarks.length ? h("div", { class: "rows" }, D.benchmarks.map(b => fold(`bench-${b.name}`, b.name, null, when(b.time), () => h("pre", { tabindex: 0 }, b.text)))) : empty("No saved benchmark output. Nothing is known about performance from this page."))]],
+	cars: ["Cars", () => [
+		panel("Vehicle catalog", "vehicles", D.vehicles.length ? h("div", { class: "facts" }, D.vehicles.map(v => h("div", null, h("span", null, v.name || v.id, h("span", { class: "sub num" }, v.drive && ` ${v.drive}`)), h("span", { class: "num" }, v.model ? "3D model exported" : "data only")))) : empty("No vehicle data in the catalog.")),
+		panel("Asset manifests and previews", "assets", D.assets.length ? D.assets.map(a => h("div", { class: "body" }, h("h3", null, a.name), a.error && h("p", null, `Problem: ${a.error}`),
+			a.images.length > 0 && h("div", { class: "shots" }, a.images.map(i => h("figure", null, i.data ? h("img", { src: i.data, alt: `Preview ${i.file}`, loading: "lazy" }) : h("p", { class: "empty" }, "Image too large to embed"), h("figcaption", null, i.file)))),
+			Object.keys(a.facts).length > 0 && h("dl", { class: "facts" }, Object.entries(a.facts).map(([k, v]) => h("div", null, h("dt", null, k), h("dd", null, v)))))) : empty("No manifest or preview image exists yet."))]],
+	issues: ["Issues", () => [
+		panel("Known issues", "issues", D.issues.length ? h("div", { class: "rows" }, D.issues.map((s, i) => fold(`issue-${i}`, s.title, null, null, () => rich(s.text)))) : empty("KNOWN_ISSUES.md has no entries.")),
+		panel("Decisions", "decisions", D.decisions.length ? h("div", { class: "rows" }, D.decisions.map((s, i) => fold(`decision-${i}`, s.title, null, s.file, () => rich(s.text)))) : empty("No decision is recorded."))]],
+	history: ["History", () => {
+		const items = [...D.git.commits.map(c => ({ time: c.time, text: link(D.git.web && `${D.git.web}/commit/${c.sha}`, c.subject), by: `Commit ${c.sha} by ${c.author}` })), ...D.events.map(e => ({ time: e.time, text: `${LABEL[e.event] || e.event}: ${e.task ? e.task + " " : ""}${e.note}`, by: `Agent run ${e.agent}` }))].sort((a, b) => new Date(b.time) - new Date(a.time));
+		return [panel("Commits and agent runs", "git", h("p", { class: "source" }, `Built from ${D.git.head || "no repository"} with ${plural(D.git.uncommitted, "uncommitted path")}. Last 60 commits.`), items.length ? h("ul", { class: "log rows" }, items.map(i => h("li", null, h("span", { class: "num" }, when(i.time)), h("span", null, i.text), h("span", { class: "num" }, i.by)))) : empty("No history available.")),
+			panel("Branches", "git", D.git.branches.length ? h("ul", { class: "log rows" }, D.git.branches.map(b => h("li", null, h("span", { class: "num" }, when(b.time)), h("span", null, `${b.name} at ${b.sha}`)))) : empty("No branch information available."))];
+	}],
+};
+function eventList(events) {
+	return h("ul", { class: "log rows" }, [...events].reverse().map(e => h("li", null, h("span", { class: "num" }, when(e.time)), h("span", null, h("strong", null, e.agent), ` ${e.note}`), h("span", null, status(e.event), e.task && ` ${e.task}`))));
+}
+function evidence(item) {
+	const sha = /^commit:([0-9a-f]+)$/.exec(item);
+	return sha ? link(D.git.web && `${D.git.web}/commit/${sha[1]}`, `Commit ${sha[1]}`) : link(item, item);
+}
+function taskFold(t, prefix = "") {
+	return fold(`${prefix}${t.id}`, `${t.id} ${t.title}`, status(t.status), t.blocker || role.get(t.owner).name, () => {
+		const next = D.tasks.filter(x => x.dependsOn.includes(t.id)).map(x => x.id);
+		return [block("Accepted when", list(t.acceptance)), block("Owner and reviewer", h("div", { class: "links" }, roleButton(t.owner), roleButton(t.reviewer))),
+			block("Evidence", t.evidence.length ? list(t.evidence.map(evidence)) : h("p", null, "None yet.")),
+			t.dependsOn.length > 0 && block("Depends on", taskButtons(t.dependsOn)), next.length > 0 && block(`Needed by (unlocks ${D.unlocks[t.id]} in total)`, taskButtons(next))];
+	});
+}
+function route(event) {
+	const [name, query] = location.hash.slice(1).split("?"), view = VIEWS[name] ? name : "overview";
+	document.title = `${VIEWS[view][0]}, REDLINE Development Center`;
+	for (const b of document.querySelectorAll("nav button")) b.dataset.view === view ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current");
+	$main.replaceChildren(...VIEWS[view][1](new URLSearchParams(query)));
+	if (event) { scrollTo(0, 0); $main.focus({ preventScroll: true }); }
+}
+document.getElementById("nav").append(...Object.entries(VIEWS).map(([id, [title]]) => h("button", { "data-view": id, onclick: () => go(id) }, title)));
+const hours = (Date.now() - new Date(D.generated)) / 36e5, stamp = document.getElementById("stamp");
+stamp.append("Data from ", h("time", { datetime: D.generated }, when(D.generated)), hours > 24 ? ` (${plural(Math.floor(hours / 24), "day")} old)` : "");
+if (hours > 24) stamp.classList.add("old");
+addEventListener("hashchange", route);
+document.querySelector(".skip").addEventListener("click", e => { e.preventDefault(); $main.focus(); });
+route();
+</script>
+</body>
+</html>

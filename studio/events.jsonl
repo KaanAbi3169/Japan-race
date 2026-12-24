@@ -1,0 +1,15 @@
+{"time": "2026-12-24T23:03:32.365Z", "agent": "core-runtime", "roles": ["RJ-005"], "task": "T-01-01", "event": "started", "note": "agent run started"}
+{"time": "2026-12-24T23:03:32.365Z", "agent": "damage-model", "roles": ["RJ-017"], "task": "T-03-01", "event": "started", "note": "agent run started"}
+{"time": "2026-12-24T23:03:32.365Z", "agent": "hero-car-artist", "roles": ["RJ-026", "RJ-029"], "task": "T-04-03", "event": "started", "note": "agent run started"}
+{"time": "2026-12-24T23:03:32.365Z", "agent": "physics-reviewer", "roles": ["RJ-083"], "task": "T-02-01", "event": "started", "note": "agent run started"}
+{"time": "2026-12-24T23:03:32.365Z", "agent": "roblox-runtime", "roles": ["RJ-008"], "task": "T-02-09", "event": "started", "note": "agent run started"}
+{"time": "2026-12-24T23:03:32.365Z", "agent": "studio-infra", "roles": ["RJ-006", "RJ-077", "RJ-079"], "task": "T-00-05", "event": "started", "note": "agent run started"}
+{"time": "2026-12-24T23:03:32.365Z", "agent": "vehicle-data", "roles": ["RJ-009", "RJ-031"], "task": "T-04-01", "event": "started", "note": "agent run started"}
+{"time": "2026-12-24T23:20:43.240Z", "agent": "core-runtime", "roles": ["RJ-005"], "task": "T-01-01", "event": "handed_over", "note": "69 core tests passing"}
+{"time": "2026-12-24T23:23:52.977Z", "agent": "damage-model", "roles": ["RJ-017"], "task": "T-03-01", "event": "handed_over", "note": "42 damage tests passing"}
+{"time": "2026-12-24T23:24:15.794Z", "agent": "core-reviewer", "roles": ["RJ-092"], "task": "T-01-01", "event": "started", "note": "agent run started"}
+{"time": "2026-12-24T23:24:15.829Z", "agent": "damage-reviewer", "roles": ["RJ-086"], "task": "T-03-01", "event": "started", "note": "agent run started"}
+{"time": "2026-12-24T23:24:48.787Z", "agent": "physics-reviewer", "roles": ["RJ-083"], "task": "T-02-01", "event": "reviewed", "note": "ACCEPT WITH FIXES, 11 findings"}
+{"time": "2026-12-24T23:28:40.582Z", "agent": "core-reviewer", "roles": ["RJ-092"], "task": "T-01-01", "event": "reviewed", "note": "ACCEPT WITH CONDITIONS, 11 findings"}
+{"time": "2026-12-24T23:29:05.274Z", "agent": "studio-infra", "roles": ["RJ-006", "RJ-077", "RJ-079"], "task": "T-00-05", "event": "handed_over", "note": "registry, tasks, dashboard, CI and docs delivered"}
+{"time": "2026-12-24T23:29:54.949Z", "agent": "damage-reviewer", "roles": ["RJ-086"], "task": "T-03-01", "event": "reviewed", "note": "ACCEPT WITH CONDITIONS, 12 findings"}

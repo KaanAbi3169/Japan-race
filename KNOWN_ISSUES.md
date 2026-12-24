@@ -1,0 +1,33 @@
+# Known issues
+
+Remove an entry when its check passes. Defects inside a module belong to its specification or a task.
+
+## Nothing has run in Roblox Studio
+
+All results come from command line tools. Studio runs on Windows and Mac only, not in the cloud container and not on a phone or tablet.
+**Next:** the owner opens the built place on a computer or names a person who can (task T-02-12).
+
+## Publishing is not possible yet
+
+The stored key is accepted by Roblox but the check on 2026-12-24 found no `universe:publish` permission and no place or universe id.
+**Next:** `DEPLOYMENT.md`, sections 1 to 3 (task T-00-08).
+
+## The main branch is not protected
+
+Anyone with write access can push unreviewed work to `main`.
+**Next:** `DEPLOYMENT.md`, section 4 (task T-00-09).
+
+## Editable meshes may not be enough for release
+
+They fail in published games until **Enable Mesh / Image APIs** is switched on, and they have strict client memory budgets.
+**Next:** measure one and eight cars in Studio; prepare uploaded meshes as the alternative.
+
+## Publishing does not update some stored instances
+
+The Assets API leaves `EditableImage`, `EditableMesh`, `PartOperation`, `SurfaceAppearance` and `BaseWrap` instances unchanged. Objects created
+by scripts at runtime are not affected. **Next:** keep such instances out of the project file or publish them from Studio.
+
+## Performance is unknown
+
+No device has been measured and no baseline device is chosen. The numbers in `PERFORMANCE_BUDGETS.md` are targets.
+**Next:** the owner names the oldest phone and tablet that should be supported.
