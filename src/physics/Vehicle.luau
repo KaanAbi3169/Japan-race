@@ -383,19 +383,25 @@ local function updateAssists(
 	end
 
 	local cut = 0
-	if tc > 0 then
-		local worst = 0
+	local ratio = math.abs(Drivetrain.totalRatio(spec, sim.drivetrain.gear))
+	if tc > 0 and controls.throttle > 0 and ratio > 0 then
+		-- Same principle as ABS: cap engine torque at what the driven tires can transmit.
+		local worst, available = 0, 0
 		for i = 1, 4 do
 			if sim.drivetrain.weights[i] > 0 then
 				local w = sim.wheels[i]
 				local tireSpec = if w.front then spec.frontTire else spec.rearTire
 				local peak = tireSpec.peakSlipLong * Surfaces[w.surface].peakSlipScale
-				worst = math.max(worst, math.abs(w.tire.slipLong) / peak)
+				local rolling = math.abs(sim.omega[i] * tireSpec.radius)
+				local slip = (rolling - math.abs(w.vLong)) / math.max(rolling, 2)
+				worst = math.max(worst, slip / peak)
+				available += w.grip * w.load * tireSpec.peakMuLong * tireSpec.radius
 			end
 		end
-		if controls.throttle > 0 then
-			cut = math.clamp((worst - 0.95) * 0.9, 0, 0.97) * tc
-		end
+		local engineTorque = Engine.fullLoadTorque(spec.engine, sim.engine.omega * Units.RPM_PER_RADS, sim.engine.boost)
+		local demand = engineTorque * sim.engine.throttle * ratio * spec.gearbox.efficiency
+		local limit = available * math.clamp(1 + 1.6 * (1 - worst), 0.05, 2)
+		cut = tc * (1 - math.clamp(limit / math.max(demand, 1), 0.03, 1))
 	end
 	sim.telemetry.tractionControlActive = cut > 0.02
 
@@ -446,7 +452,7 @@ local function updateAssists(
 		cut = math.max(cut, math.clamp((rpm - target) / 300, 0, 1))
 	end
 
-	local rate = if cut > sim.torqueCut then 35 else 7
+	local rate = if cut > sim.torqueCut then 40 else 15
 	sim.torqueCut = Mathx.damp(sim.torqueCut, cut, rate, dt)
 end
 
@@ -583,7 +589,8 @@ function Vehicle.step(
 			drivenGrounded,
 			dt
 		)
-		if sim.fuel <= 0 or condition.engine <= 0 then
+		local stalled = rpm < spec.engine.idleRpm * 0.35 and spec.engine.aspiration ~= "electric"
+		if sim.fuel <= 0 or condition.engine <= 0 or (engine.running and stalled) then
 			engine.running = false
 		elseif not engine.running then
 			-- Starter motor: automatic cars restart on throttle, manuals need the clutch.
@@ -591,8 +598,6 @@ function Vehicle.step(
 				engine.running = true
 				engine.omega = math.max(engine.omega, spec.engine.idleRpm * Units.RADS_PER_RPM * 0.9)
 			end
-		elseif rpm < spec.engine.idleRpm * 0.35 and spec.engine.aspiration ~= "electric" then
-			engine.running = false
 		end
 		Engine.updateIntake(spec.engine, engine, throttleIn, condition.turbo, dt)
 		local shiftCut = if drivetrain.shiftTimer > 0 then 1 else 0

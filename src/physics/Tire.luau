@@ -185,13 +185,13 @@ function Tire.updateThermal(
 	dt: number
 )
 	local width = spec.width / 0.225
-	local surfaceCapacity = 5200 * width -- J/K, tread layer
+	local surfaceCapacity = 2600 * width -- J/K, ~1.4 kg of tread rubber at 1900 J/(kg K)
 	local coreCapacity = 14000 * width
 	local rollingHeat = spec.rollingResistance * load * speed
 	local wetCooling = math.clamp(env.waterDepth, 0, 1) * 60
 	local toAir = (12 + 2.2 * speed + wetCooling) * width
 	local toTrack = (if load > 0 then 14 else 0) * width
-	local toCore = 55 * width
+	local toCore = 40 * width
 
 	local ts, tc = state.surfaceTemperature, state.coreTemperature
 	local flux = 0.5 * slidePower

@@ -1,2 +1,2 @@
-std = "roblox"
+std = "redline_roblox"
 exclude = ["src/roblox/meshes/**"]
