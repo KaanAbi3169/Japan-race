@@ -221,23 +221,51 @@ T.test("drop from 1 m: lands, settles, never explodes or tunnels", function()
 	T.equal(w.sim.faults, 0)
 end)
 
-T.test("traction control: clear gain on dry asphalt, neutral on loose snow, dead without electronics", function()
-	local function launch(surface: string, tc: number, electronics: number, seconds: number): number
+T.test("traction control: never slower, clear gain on ice, dead without electronics", function()
+	local function launch(surface: string, tc: number, electronics: number): number
 		local w = ProvingGround.new(spec, {
 			surface = surface :: any,
 			assists = { tractionControl = tc, stabilityControl = 0 },
 		})
 		w.sim.condition.electronics = electronics
 		w.controls.throttle = 1
-		ProvingGround.run(w, seconds)
+		ProvingGround.run(w, 5)
 		return ProvingGround.speed(w)
 	end
-	local dry, dryOff = launch("asphalt", 1, 1, 3), launch("asphalt", 0, 1, 3)
-	T.truthy(dry > dryOff * 1.05, `dry: {dry} vs {dryOff}`)
-	-- Snow barely loses friction when sliding (slide/peak 0.92), so TC may only tie, never hurt.
-	local snow, snowOff = launch("snow", 1, 1, 6), launch("snow", 0, 1, 6)
-	T.truthy(snow > snowOff * 0.98, `snow: {snow} vs {snowOff}`)
-	T.near(launch("asphalt", 1, 0.1, 3), dryOff, 0.01, "failed electronics must equal TC off")
+	for _, surface in { "asphalt", "gravel", "snow", "ice" } do
+		local on, off = launch(surface, 1, 1), launch(surface, 0, 1)
+		T.truthy(on >= off * 0.995, `{surface}: {on} vs {off}`)
+		if surface == "ice" then
+			T.truthy(on > off * 1.08, `ice: {on} vs {off}`)
+		end
+	end
+	T.near(launch("asphalt", 1, 0.1), launch("asphalt", 0, 1), 0.01, "failed electronics must equal TC off")
+end)
+
+T.test("traction control: full throttle in a corner keeps the rear in line", function()
+	local function slide(tc: number): number
+		local w = ProvingGround.new(spec, { speed = 14, assists = { tractionControl = tc, stabilityControl = 0 } })
+		w.controls.steer = 0.35
+		ProvingGround.run(w, 1)
+		w.controls.throttle = 1
+		ProvingGround.run(w, 2)
+		local right = vector.dot(w.body.velocity, w.body.right)
+		return math.abs(math.deg(math.atan2(right, ProvingGround.speed(w))))
+	end
+	local on, off = slide(1), slide(0)
+	T.truthy(on < 12, `with TC: {on} deg`)
+	T.truthy(off > 20, `power oversteer must be possible without TC: {off} deg`)
+end)
+
+T.test("launch: engine torque reaches the road without a clutch dump", function()
+	local w = ProvingGround.new(spec)
+	ProvingGround.run(w, 0.5)
+	w.controls.throttle = 1
+	ProvingGround.run(w, 0.5)
+	ProvingGround.run(w, 2.5, function(x)
+		T.truthy(x.sim.telemetry.accelLong > 3.5, `acceleration hole: {x.sim.telemetry.accelLong} at {x.time} s`)
+		return nil
+	end)
 end)
 
 T.test("soak: random inputs on mixed surfaces for 5 minutes stay finite and bounded", function()

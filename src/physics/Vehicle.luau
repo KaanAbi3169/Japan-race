@@ -586,6 +586,7 @@ function Vehicle.step(
 			speed,
 			drivenRadius,
 			inputRpm,
+			Engine.fullLoadTorque(spec.engine, rpm, engine.boost) * (1 - sim.torqueCut),
 			drivenGrounded,
 			dt
 		)

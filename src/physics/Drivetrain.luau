@@ -74,6 +74,7 @@ function Drivetrain.updateControl(
 	speed: number, -- signed forward speed
 	wheelRadius: number,
 	inputRpm: number, -- gearbox input shaft, |rpm|
+	engineTorque: number, -- full-load torque available right now, N*m
 	grounded: boolean,
 	dt: number
 )
@@ -102,16 +103,18 @@ function Drivetrain.updateControl(
 	elseif auto then
 		if state.cooldown <= 0 and grounded and state.gear >= 1 then
 			local load = controls.throttle
-			local up = spec.engine.idleRpm * 2.2 + (box.upshiftRpm - spec.engine.idleRpm * 2.2) * load
-			if state.gear < top and inputRpm > up and rpmAt(state.gear + 1, speed) > spec.engine.idleRpm * 1.4 then
+			local idle = spec.engine.idleRpm
+			local up = idle * 2.2 + (box.upshiftRpm - idle * 2.2) * load
+			local down = idle * 1.5 + (box.downshiftRpm - idle * 1.5) * load
+			-- Speed at which `gear` drops to gear - 1, kept clear of the upshift point of gear - 1.
+			local function downPoint(gear: number): number
+				return math.min(down, up * box.ratios[gear] / box.ratios[gear - 1] * 0.88)
+			end
+			-- Road speed must justify the next gear, otherwise wheelspin makes the box hunt.
+			if state.gear < top and inputRpm > up and rpmAt(state.gear + 1, speed) > downPoint(state.gear + 1) then
 				beginShift(spec, state, state.gear + 1, condition.gearbox)
-			elseif state.gear > 1 then
-				local down = spec.engine.idleRpm * 1.5 + (box.downshiftRpm - spec.engine.idleRpm * 1.5) * load
-				local after = rpmAt(state.gear - 1, speed)
-				-- 0.92: the lower gear must not immediately trigger an upshift again.
-				if rpmAt(state.gear, speed) < down and after < up * 0.92 then
-					beginShift(spec, state, state.gear - 1, condition.gearbox)
-				end
+			elseif state.gear > 1 and rpmAt(state.gear, speed) < downPoint(state.gear) then
+				beginShift(spec, state, state.gear - 1, condition.gearbox)
 			end
 		end
 	else
@@ -131,10 +134,17 @@ function Drivetrain.updateControl(
 		target = if box.kind == "dct" then 0.35 else 0
 	else
 		local idle = spec.engine.idleRpm
-		local biteRpm = idle + 0.35 * (spec.engine.redlineRpm - idle)
 		if auto or box.kind ~= "manual" then
-			local launch = Mathx.smoothstep(idle * 1.05, biteRpm, engineRpm) ^ 1.5
+			-- Launch: more throttle lets the engine rev higher before the clutch carries it.
+			local biteRpm = idle + (0.15 + 0.4 * controls.throttle) * (spec.engine.redlineRpm - idle)
+			local launch = Mathx.smoothstep(idle * 1.05, biteRpm, engineRpm)
 			target = math.max(launch, Mathx.smoothstep(idle * 1.05, idle * 1.6, inputRpm))
+			-- While it slips, transmit only a little more than the engine makes. Closing it hard
+			-- would dump the flywheel energy into the tires (and override traction control).
+			if math.abs(state.clutchSlip) > 8 then
+				local margin = if state.gear <= 1 then 1.15 else 1.7
+				target = math.min(target, margin * math.max(engineTorque, 30) / box.clutchCapacity)
+			end
 			if controls.throttle < 0.02 and inputRpm < idle * 1.1 then
 				target = 0
 			end
