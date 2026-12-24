@@ -31,6 +31,7 @@ local tire: Types.TireSpec = {
 
 local spec: Types.VehicleSpec = {
 	id = "tsurugane_setsuna_rs",
+	enginePosition = "front",
 	mass = 1310,
 	wheelbase = 2.54,
 	trackFront = 1.50,
@@ -105,7 +106,7 @@ local spec: Types.VehicleSpec = {
 		boostFullRpm = 3600,
 		spoolRate = 3.2,
 		bsfc = 265,
-		coolingCapacity = 3800,
+		coolingCapacity = 2600,
 		thermalMass = 95000,
 		overheatTemperature = 112,
 	},
@@ -129,7 +130,7 @@ local spec: Types.VehicleSpec = {
 	},
 	brakes = {
 		maxTorqueFront = 2300,
-		maxTorqueRear = 1050,
+		maxTorqueRear = 950,
 		handbrakeTorque = 1900,
 		discMassFront = 8.2,
 		discMassRear = 6.0,

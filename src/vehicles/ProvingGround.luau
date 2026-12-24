@@ -256,7 +256,7 @@ function ProvingGround.skidpad(spec: Types.VehicleSpec, radius: number, options:
 		local gain = math.min(1, 25 / v) -- steering gets sharper with speed
 		local kinematic = spec.wheelbase / radius / spec.maxSteerAngle
 		w.controls.steer = math.clamp(kinematic + gain * (err * 0.06 + radialSpeed * 0.12) + integral, -1, 1)
-		local lateral = w.sim.telemetry.accelLat -- v^2/r would overstate it while running wide
+		local lateral = math.min(w.sim.telemetry.accelLat, v * v / distance) -- they differ in a slide
 		if math.abs(err) < 1.5 then
 			window = Mathx.damp(window, lateral, 1, w.dt)
 			if window > best then

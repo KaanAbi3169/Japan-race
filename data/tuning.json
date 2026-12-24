@@ -1,0 +1,1756 @@
+{
+  "format": 1,
+  "parts": [
+    {
+      "aspirations": ["na", "turbo", "supercharged"],
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "curve",
+          "points": [
+            [0, 1.02],
+            [1, 1.03]
+          ]
+        },
+        {
+          "op": "mul",
+          "path": "engine.frictionTorque",
+          "value": 0.92
+        },
+        {
+          "op": "mul",
+          "path": "engine.bsfc",
+          "value": 0.97
+        }
+      ],
+      "id": "engine_blueprint",
+      "nameKey": "part.engine_blueprint.name",
+      "price": 380000,
+      "requires": [],
+      "slot": "engine",
+      "streetLegal": true,
+      "unlocks": []
+    },
+    {
+      "aspirations": ["na", "turbo", "supercharged"],
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "curve",
+          "points": [
+            [0, 1.02],
+            [0.7, 1.04],
+            [1, 1.06]
+          ]
+        },
+        {
+          "op": "mul",
+          "path": "engine.redlineRpm",
+          "value": 1.05
+        },
+        {
+          "op": "mul",
+          "path": "engine.limiterRpm",
+          "value": 1.05
+        },
+        {
+          "op": "mul",
+          "path": "gearbox.upshiftRpm",
+          "value": 1.05
+        },
+        {
+          "op": "mul",
+          "path": "engine.inertia",
+          "value": 0.92
+        }
+      ],
+      "id": "engine_forged",
+      "nameKey": "part.engine_forged.name",
+      "price": 1450000,
+      "requires": [],
+      "slot": "engine",
+      "streetLegal": true,
+      "unlocks": []
+    },
+    {
+      "aspirations": ["na", "turbo", "supercharged"],
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "curve",
+          "points": [
+            [0, 0.95],
+            [0.4, 0.96],
+            [0.65, 1.02],
+            [0.9, 1.09],
+            [1.1, 1.14]
+          ]
+        },
+        {
+          "op": "mul",
+          "path": "engine.idleRpm",
+          "value": 1.08
+        }
+      ],
+      "id": "camshaft_sport",
+      "nameKey": "part.camshaft_sport.name",
+      "price": 260000,
+      "requires": [],
+      "slot": "camshaft",
+      "streetLegal": true,
+      "unlocks": []
+    },
+    {
+      "aspirations": ["turbo"],
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "mul",
+          "path": "engine.maxBoost",
+          "value": 1.2
+        },
+        {
+          "op": "mul",
+          "path": "engine.boostThresholdRpm",
+          "value": 1.07
+        },
+        {
+          "op": "mul",
+          "path": "engine.boostFullRpm",
+          "value": 1.07
+        },
+        {
+          "op": "mul",
+          "path": "engine.spoolRate",
+          "value": 0.92
+        }
+      ],
+      "id": "turbo_hybrid",
+      "nameKey": "part.turbo_hybrid.name",
+      "price": 420000,
+      "requires": [],
+      "slot": "turbo",
+      "streetLegal": true,
+      "unlocks": []
+    },
+    {
+      "aspirations": ["turbo"],
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "mul",
+          "path": "engine.maxBoost",
+          "value": 1.55
+        },
+        {
+          "op": "mul",
+          "path": "engine.boostThresholdRpm",
+          "value": 1.3
+        },
+        {
+          "op": "mul",
+          "path": "engine.boostFullRpm",
+          "value": 1.28
+        },
+        {
+          "op": "mul",
+          "path": "engine.spoolRate",
+          "value": 0.62
+        },
+        {
+          "op": "mass",
+          "value": 5
+        }
+      ],
+      "id": "turbo_big",
+      "nameKey": "part.turbo_big.name",
+      "price": 980000,
+      "requires": [
+        ["ecu_stage2", "ecu_stage3"],
+        ["engine_forged"]
+      ],
+      "slot": "turbo",
+      "streetLegal": true,
+      "unlocks": []
+    },
+    {
+      "aspirations": ["na"],
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "set",
+          "path": "engine.aspiration",
+          "value": "turbo"
+        },
+        {
+          "op": "set",
+          "path": "engine.maxBoost",
+          "value": 0.55
+        },
+        {
+          "op": "set",
+          "path": "engine.boostGain",
+          "value": 0.78
+        },
+        {
+          "of": "engine.redlineRpm",
+          "op": "ratio",
+          "path": "engine.boostThresholdRpm",
+          "value": 0.3
+        },
+        {
+          "of": "engine.redlineRpm",
+          "op": "ratio",
+          "path": "engine.boostFullRpm",
+          "value": 0.55
+        },
+        {
+          "op": "set",
+          "path": "engine.spoolRate",
+          "value": 3
+        },
+        {
+          "op": "mul",
+          "path": "engine.bsfc",
+          "value": 1.05
+        },
+        {
+          "op": "mass",
+          "value": 24
+        }
+      ],
+      "id": "turbo_conversion",
+      "nameKey": "part.turbo_conversion.name",
+      "price": 1350000,
+      "requires": [
+        ["ecu_stage2", "ecu_stage3"],
+        ["exhaust_sport", "exhaust_race"]
+      ],
+      "slot": "turbo",
+      "streetLegal": true,
+      "unlocks": []
+    },
+    {
+      "aspirations": ["na"],
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "set",
+          "path": "engine.aspiration",
+          "value": "supercharged"
+        },
+        {
+          "op": "set",
+          "path": "engine.maxBoost",
+          "value": 0.45
+        },
+        {
+          "op": "set",
+          "path": "engine.boostGain",
+          "value": 0.72
+        },
+        {
+          "of": "engine.redlineRpm",
+          "op": "ratio",
+          "path": "engine.boostFullRpm",
+          "value": 0.5
+        },
+        {
+          "op": "add",
+          "path": "engine.frictionPerRads",
+          "value": 0.02
+        },
+        {
+          "op": "mass",
+          "value": 32
+        }
+      ],
+      "id": "supercharger_kit",
+      "nameKey": "part.supercharger_kit.name",
+      "price": 1180000,
+      "requires": [
+        ["ecu_stage2", "ecu_stage3"]
+      ],
+      "slot": "turbo",
+      "streetLegal": true,
+      "unlocks": []
+    },
+    {
+      "aspirations": ["na", "turbo", "supercharged"],
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "curve",
+          "points": [
+            [0, 1],
+            [0.5, 1.01],
+            [1, 1.025]
+          ]
+        },
+        {
+          "op": "mul",
+          "path": "engine.throttleResponse",
+          "value": 1.1
+        }
+      ],
+      "id": "intake_sport",
+      "nameKey": "part.intake_sport.name",
+      "price": 65000,
+      "requires": [],
+      "slot": "intake",
+      "streetLegal": true,
+      "unlocks": []
+    },
+    {
+      "aspirations": ["na", "turbo", "supercharged"],
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "curve",
+          "points": [
+            [0, 0.98],
+            [0.45, 1],
+            [1, 1.05]
+          ]
+        },
+        {
+          "op": "mul",
+          "path": "engine.throttleResponse",
+          "value": 1.35
+        },
+        {
+          "op": "mass",
+          "value": -2
+        }
+      ],
+      "id": "intake_race",
+      "nameKey": "part.intake_race.name",
+      "price": 210000,
+      "requires": [],
+      "slot": "intake",
+      "streetLegal": true,
+      "unlocks": []
+    },
+    {
+      "aspirations": ["na", "turbo", "supercharged"],
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "curve",
+          "points": [
+            [0, 1],
+            [0.5, 1.015],
+            [1, 1.03]
+          ]
+        },
+        {
+          "op": "mul",
+          "path": "engine.spoolRate",
+          "value": 1.08
+        },
+        {
+          "op": "mass",
+          "value": -6
+        }
+      ],
+      "id": "exhaust_sport",
+      "nameKey": "part.exhaust_sport.name",
+      "price": 120000,
+      "requires": [],
+      "slot": "exhaust",
+      "streetLegal": true,
+      "unlocks": []
+    },
+    {
+      "aspirations": ["na", "turbo", "supercharged"],
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "curve",
+          "points": [
+            [0, 0.98],
+            [0.5, 1.02],
+            [1, 1.055]
+          ]
+        },
+        {
+          "op": "mul",
+          "path": "engine.spoolRate",
+          "value": 1.2
+        },
+        {
+          "op": "mass",
+          "value": -14
+        }
+      ],
+      "id": "exhaust_race",
+      "nameKey": "part.exhaust_race.name",
+      "price": 340000,
+      "requires": [],
+      "slot": "exhaust",
+      "streetLegal": false,
+      "unlocks": []
+    },
+    {
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "curve",
+          "points": [
+            [0, 1.02],
+            [1, 1.03]
+          ]
+        },
+        {
+          "op": "mul",
+          "path": "engine.maxBoost",
+          "value": 1.08
+        }
+      ],
+      "id": "ecu_stage1",
+      "nameKey": "part.ecu_stage1.name",
+      "price": 95000,
+      "requires": [],
+      "slot": "ecu",
+      "streetLegal": true,
+      "unlocks": []
+    },
+    {
+      "aspirations": ["na", "turbo", "supercharged"],
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "curve",
+          "points": [
+            [0, 1.03],
+            [1, 1.045]
+          ]
+        },
+        {
+          "op": "mul",
+          "path": "engine.maxBoost",
+          "value": 1.15
+        }
+      ],
+      "id": "ecu_stage2",
+      "nameKey": "part.ecu_stage2.name",
+      "price": 220000,
+      "requires": [
+        ["intake_sport", "intake_race"],
+        ["exhaust_sport", "exhaust_race"]
+      ],
+      "slot": "ecu",
+      "streetLegal": true,
+      "unlocks": ["boost"]
+    },
+    {
+      "aspirations": ["na", "turbo", "supercharged"],
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "curve",
+          "points": [
+            [0, 1.04],
+            [1, 1.065]
+          ]
+        },
+        {
+          "op": "mul",
+          "path": "engine.maxBoost",
+          "value": 1.28
+        },
+        {
+          "op": "mul",
+          "path": "engine.limiterRpm",
+          "value": 1.02
+        }
+      ],
+      "id": "ecu_stage3",
+      "nameKey": "part.ecu_stage3.name",
+      "price": 480000,
+      "requires": [
+        ["intake_sport", "intake_race"],
+        ["exhaust_sport", "exhaust_race"],
+        ["engine_forged"]
+      ],
+      "slot": "ecu",
+      "streetLegal": false,
+      "unlocks": ["boost"]
+    },
+    {
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "mul",
+          "path": "engine.coolingCapacity",
+          "value": 1.35
+        },
+        {
+          "op": "mass",
+          "value": 3
+        }
+      ],
+      "id": "cooling_sport",
+      "nameKey": "part.cooling_sport.name",
+      "price": 88000,
+      "requires": [],
+      "slot": "cooling",
+      "streetLegal": true,
+      "unlocks": []
+    },
+    {
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "mul",
+          "path": "engine.coolingCapacity",
+          "value": 1.85
+        },
+        {
+          "op": "mul",
+          "path": "engine.thermalMass",
+          "value": 1.15
+        },
+        {
+          "op": "add",
+          "path": "aero.dragArea",
+          "value": 0.015
+        },
+        {
+          "op": "mass",
+          "value": 7
+        }
+      ],
+      "id": "cooling_race",
+      "nameKey": "part.cooling_race.name",
+      "price": 260000,
+      "requires": [],
+      "slot": "cooling",
+      "streetLegal": true,
+      "unlocks": []
+    },
+    {
+      "aspirations": ["na", "turbo", "supercharged"],
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "mul",
+          "path": "engine.inertia",
+          "value": 0.68
+        },
+        {
+          "op": "mass",
+          "value": -4
+        }
+      ],
+      "id": "flywheel_light",
+      "nameKey": "part.flywheel_light.name",
+      "price": 78000,
+      "requires": [],
+      "slot": "flywheel",
+      "streetLegal": true,
+      "unlocks": []
+    },
+    {
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "mul",
+          "path": "gearbox.clutchCapacity",
+          "value": 1.45
+        }
+      ],
+      "id": "clutch_sport",
+      "nameKey": "part.clutch_sport.name",
+      "price": 92000,
+      "requires": [],
+      "slot": "clutch",
+      "streetLegal": true,
+      "unlocks": []
+    },
+    {
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "mul",
+          "path": "gearbox.clutchCapacity",
+          "value": 2.3
+        },
+        {
+          "op": "mul",
+          "path": "gearbox.shiftTime",
+          "value": 0.93
+        },
+        {
+          "op": "mass",
+          "value": -2
+        }
+      ],
+      "id": "clutch_race",
+      "nameKey": "part.clutch_race.name",
+      "price": 240000,
+      "requires": [],
+      "slot": "clutch",
+      "streetLegal": true,
+      "unlocks": []
+    },
+    {
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "gears",
+          "value": 0.86
+        },
+        {
+          "op": "mul",
+          "path": "gearbox.shiftTime",
+          "value": 0.82
+        }
+      ],
+      "id": "gearbox_close",
+      "nameKey": "part.gearbox_close.name",
+      "price": 520000,
+      "requires": [],
+      "slot": "gearbox",
+      "streetLegal": true,
+      "unlocks": []
+    },
+    {
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "gears",
+          "value": 0.9
+        },
+        {
+          "op": "set",
+          "path": "gearbox.kind",
+          "value": "dct"
+        },
+        {
+          "op": "set",
+          "path": "gearbox.shiftTime",
+          "value": 0.07
+        },
+        {
+          "op": "add",
+          "path": "gearbox.efficiency",
+          "value": 0.01
+        },
+        {
+          "op": "mass",
+          "value": -6
+        }
+      ],
+      "gearboxes": ["manual"],
+      "id": "gearbox_sequential",
+      "nameKey": "part.gearbox_sequential.name",
+      "price": 1650000,
+      "requires": [
+        ["clutch_sport", "clutch_race"]
+      ],
+      "slot": "gearbox",
+      "streetLegal": false,
+      "unlocks": ["finalDrive"]
+    },
+    {
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "mul",
+          "path": "gearbox.finalDrive",
+          "value": 1.1
+        }
+      ],
+      "id": "final_drive_short",
+      "nameKey": "part.final_drive_short.name",
+      "price": 84000,
+      "requires": [],
+      "slot": "final_drive",
+      "streetLegal": true,
+      "unlocks": []
+    },
+    {
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "mul",
+          "path": "gearbox.finalDrive",
+          "value": 0.9
+        }
+      ],
+      "id": "final_drive_long",
+      "nameKey": "part.final_drive_long.name",
+      "price": 84000,
+      "requires": [],
+      "slot": "final_drive",
+      "streetLegal": true,
+      "unlocks": []
+    },
+    {
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "mul",
+          "path": "gearbox.finalDrive",
+          "value": 1.05
+        },
+        {
+          "op": "add",
+          "path": "gearbox.efficiency",
+          "value": 0.005
+        }
+      ],
+      "id": "final_drive_adjustable",
+      "nameKey": "part.final_drive_adjustable.name",
+      "price": 190000,
+      "requires": [],
+      "slot": "final_drive",
+      "streetLegal": true,
+      "unlocks": ["finalDrive"]
+    },
+    {
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "set",
+          "path": "drivetrain.front.preload",
+          "value": 45
+        },
+        {
+          "op": "set",
+          "path": "drivetrain.front.powerLock",
+          "value": 0.32
+        },
+        {
+          "op": "set",
+          "path": "drivetrain.front.coastLock",
+          "value": 0.12
+        },
+        {
+          "op": "mass",
+          "value": 3
+        }
+      ],
+      "id": "diff_front_lsd",
+      "layouts": ["fwd", "awd"],
+      "nameKey": "part.diff_front_lsd.name",
+      "price": 165000,
+      "requires": [],
+      "slot": "diff_front",
+      "streetLegal": true,
+      "unlocks": []
+    },
+    {
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "set",
+          "path": "drivetrain.rear.preload",
+          "value": 90
+        },
+        {
+          "op": "set",
+          "path": "drivetrain.rear.powerLock",
+          "value": 0.5
+        },
+        {
+          "op": "set",
+          "path": "drivetrain.rear.coastLock",
+          "value": 0.28
+        },
+        {
+          "op": "mass",
+          "value": 3
+        }
+      ],
+      "id": "diff_rear_lsd",
+      "layouts": ["rwd", "awd"],
+      "nameKey": "part.diff_rear_lsd.name",
+      "price": 150000,
+      "requires": [],
+      "slot": "diff_rear",
+      "streetLegal": true,
+      "unlocks": ["diffPower", "diffCoast"]
+    },
+    {
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "set",
+          "path": "drivetrain.rear.preload",
+          "value": 150
+        },
+        {
+          "op": "set",
+          "path": "drivetrain.rear.powerLock",
+          "value": 0.75
+        },
+        {
+          "op": "set",
+          "path": "drivetrain.rear.coastLock",
+          "value": 0.7
+        },
+        {
+          "op": "mass",
+          "value": 4
+        }
+      ],
+      "id": "diff_rear_2way",
+      "layouts": ["rwd", "awd"],
+      "nameKey": "part.diff_rear_2way.name",
+      "price": 230000,
+      "requires": [],
+      "slot": "diff_rear",
+      "streetLegal": true,
+      "unlocks": ["diffPower", "diffCoast"]
+    },
+    {
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "set",
+          "path": "drivetrain.frontTorqueShare",
+          "value": 0.34
+        },
+        {
+          "op": "set",
+          "path": "drivetrain.center.preload",
+          "value": 90
+        },
+        {
+          "op": "set",
+          "path": "drivetrain.center.powerLock",
+          "value": 0.45
+        }
+      ],
+      "id": "diff_center_active",
+      "layouts": ["awd"],
+      "nameKey": "part.diff_center_active.name",
+      "price": 290000,
+      "requires": [],
+      "slot": "diff_center",
+      "streetLegal": true,
+      "unlocks": ["centerSplit"]
+    },
+    {
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "lower",
+          "value": 0.015
+        },
+        {
+          "op": "mul",
+          "path": "frontSuspension.springRate",
+          "value": 1.25
+        },
+        {
+          "op": "mul",
+          "path": "frontSuspension.dampingBump",
+          "value": 1.22
+        },
+        {
+          "op": "mul",
+          "path": "frontSuspension.dampingRebound",
+          "value": 1.22
+        },
+        {
+          "op": "mul",
+          "path": "frontSuspension.bumpStopRate",
+          "value": 1.25
+        },
+        {
+          "op": "mul",
+          "path": "rearSuspension.springRate",
+          "value": 1.25
+        },
+        {
+          "op": "mul",
+          "path": "rearSuspension.dampingBump",
+          "value": 1.22
+        },
+        {
+          "op": "mul",
+          "path": "rearSuspension.dampingRebound",
+          "value": 1.22
+        },
+        {
+          "op": "mul",
+          "path": "rearSuspension.bumpStopRate",
+          "value": 1.25
+        }
+      ],
+      "id": "suspension_sport",
+      "nameKey": "part.suspension_sport.name",
+      "price": 110000,
+      "requires": [],
+      "slot": "suspension",
+      "streetLegal": true,
+      "unlocks": []
+    },
+    {
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "lower",
+          "value": 0.025
+        },
+        {
+          "op": "mul",
+          "path": "frontSuspension.springRate",
+          "value": 1.5
+        },
+        {
+          "op": "mul",
+          "path": "frontSuspension.dampingBump",
+          "value": 1.42
+        },
+        {
+          "op": "mul",
+          "path": "frontSuspension.dampingRebound",
+          "value": 1.42
+        },
+        {
+          "op": "mul",
+          "path": "frontSuspension.bumpStopRate",
+          "value": 1.5
+        },
+        {
+          "op": "mul",
+          "path": "rearSuspension.springRate",
+          "value": 1.5
+        },
+        {
+          "op": "mul",
+          "path": "rearSuspension.dampingBump",
+          "value": 1.42
+        },
+        {
+          "op": "mul",
+          "path": "rearSuspension.dampingRebound",
+          "value": 1.42
+        },
+        {
+          "op": "mul",
+          "path": "rearSuspension.bumpStopRate",
+          "value": 1.5
+        }
+      ],
+      "id": "suspension_coilover",
+      "nameKey": "part.suspension_coilover.name",
+      "price": 290000,
+      "requires": [],
+      "slot": "suspension",
+      "streetLegal": true,
+      "unlocks": ["springFront", "springRear", "damperFront", "damperRear", "rideHeight"]
+    },
+    {
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "lower",
+          "value": 0.035
+        },
+        {
+          "op": "mul",
+          "path": "frontSuspension.springRate",
+          "value": 1.8
+        },
+        {
+          "op": "mul",
+          "path": "frontSuspension.dampingBump",
+          "value": 1.65
+        },
+        {
+          "op": "mul",
+          "path": "frontSuspension.dampingRebound",
+          "value": 1.65
+        },
+        {
+          "op": "mul",
+          "path": "frontSuspension.bumpStopRate",
+          "value": 1.8
+        },
+        {
+          "op": "mul",
+          "path": "rearSuspension.springRate",
+          "value": 1.8
+        },
+        {
+          "op": "mul",
+          "path": "rearSuspension.dampingBump",
+          "value": 1.65
+        },
+        {
+          "op": "mul",
+          "path": "rearSuspension.dampingRebound",
+          "value": 1.65
+        },
+        {
+          "op": "mul",
+          "path": "rearSuspension.bumpStopRate",
+          "value": 1.8
+        }
+      ],
+      "id": "suspension_race",
+      "nameKey": "part.suspension_race.name",
+      "price": 780000,
+      "requires": [],
+      "slot": "suspension",
+      "streetLegal": false,
+      "unlocks": ["springFront", "springRear", "damperFront", "damperRear", "rideHeight"]
+    },
+    {
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "mul",
+          "path": "frontSuspension.antiRollRate",
+          "value": 1.35
+        },
+        {
+          "op": "mul",
+          "path": "rearSuspension.antiRollRate",
+          "value": 1.7
+        }
+      ],
+      "id": "anti_roll_sport",
+      "nameKey": "part.anti_roll_sport.name",
+      "price": 72000,
+      "requires": [],
+      "slot": "anti_roll",
+      "streetLegal": true,
+      "unlocks": ["antiRollFront", "antiRollRear"]
+    },
+    {
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "add",
+          "path": "rearSuspension.toe",
+          "value": 0.002617993877991494
+        },
+        {
+          "op": "add",
+          "path": "rearSuspension.camber",
+          "value": -0.005235987755982988
+        }
+      ],
+      "id": "alignment_kit",
+      "nameKey": "part.alignment_kit.name",
+      "price": 48000,
+      "requires": [],
+      "slot": "alignment",
+      "streetLegal": true,
+      "unlocks": ["camberFront", "camberRear", "toeFront", "toeRear"]
+    },
+    {
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "mul",
+          "path": "brakes.maxTorqueFront",
+          "value": 1.08
+        },
+        {
+          "op": "mul",
+          "path": "brakes.maxTorqueRear",
+          "value": 1.08
+        },
+        {
+          "op": "add",
+          "path": "brakes.fadeStart",
+          "value": 120
+        },
+        {
+          "op": "add",
+          "path": "brakes.fadeEnd",
+          "value": 140
+        }
+      ],
+      "id": "brake_pads_sport",
+      "nameKey": "part.brake_pads_sport.name",
+      "price": 38000,
+      "requires": [],
+      "slot": "brake_pads",
+      "streetLegal": true,
+      "unlocks": []
+    },
+    {
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "mul",
+          "path": "brakes.maxTorqueFront",
+          "value": 1.3
+        },
+        {
+          "op": "mul",
+          "path": "brakes.maxTorqueRear",
+          "value": 1.2
+        },
+        {
+          "op": "mul",
+          "path": "brakes.discMassFront",
+          "value": 1.45
+        },
+        {
+          "op": "mul",
+          "path": "brakes.discMassRear",
+          "value": 1.35
+        },
+        {
+          "op": "mul",
+          "path": "brakes.coolingRate",
+          "value": 1.3
+        },
+        {
+          "op": "mul",
+          "path": "wheelInertiaFront",
+          "value": 1.05
+        },
+        {
+          "op": "mul",
+          "path": "wheelInertiaRear",
+          "value": 1.04
+        },
+        {
+          "op": "mass",
+          "value": 9
+        }
+      ],
+      "id": "brakes_big",
+      "nameKey": "part.brakes_big.name",
+      "price": 360000,
+      "requires": [],
+      "slot": "brakes",
+      "streetLegal": true,
+      "unlocks": ["brakeBias"]
+    },
+    {
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "compound",
+          "value": "economy"
+        }
+      ],
+      "id": "tires_economy",
+      "nameKey": "part.tires_economy.name",
+      "price": 28000,
+      "requires": [],
+      "slot": "tires",
+      "streetLegal": true,
+      "unlocks": []
+    },
+    {
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "compound",
+          "value": "touring"
+        }
+      ],
+      "id": "tires_touring",
+      "nameKey": "part.tires_touring.name",
+      "price": 46000,
+      "requires": [],
+      "slot": "tires",
+      "streetLegal": true,
+      "unlocks": []
+    },
+    {
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "compound",
+          "value": "sport"
+        }
+      ],
+      "id": "tires_sport",
+      "nameKey": "part.tires_sport.name",
+      "price": 92000,
+      "requires": [],
+      "slot": "tires",
+      "streetLegal": true,
+      "unlocks": []
+    },
+    {
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "compound",
+          "value": "semi_slick"
+        }
+      ],
+      "id": "tires_semi_slick",
+      "nameKey": "part.tires_semi_slick.name",
+      "price": 178000,
+      "requires": [],
+      "slot": "tires",
+      "streetLegal": true,
+      "unlocks": []
+    },
+    {
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "compound",
+          "value": "slick"
+        }
+      ],
+      "id": "tires_slick",
+      "nameKey": "part.tires_slick.name",
+      "price": 260000,
+      "requires": [],
+      "slot": "tires",
+      "streetLegal": false,
+      "unlocks": []
+    },
+    {
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "compound",
+          "value": "rain"
+        }
+      ],
+      "id": "tires_rain",
+      "nameKey": "part.tires_rain.name",
+      "price": 210000,
+      "requires": [],
+      "slot": "tires",
+      "streetLegal": false,
+      "unlocks": []
+    },
+    {
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "mul",
+          "path": "wheelInertiaFront",
+          "value": 0.8
+        },
+        {
+          "op": "mul",
+          "path": "wheelInertiaRear",
+          "value": 0.8
+        },
+        {
+          "op": "mass",
+          "value": -9
+        }
+      ],
+      "id": "wheels_forged",
+      "nameKey": "part.wheels_forged.name",
+      "price": 320000,
+      "requires": [],
+      "slot": "wheels",
+      "streetLegal": true,
+      "unlocks": []
+    },
+    {
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "widen",
+          "value": 0.02
+        },
+        {
+          "op": "mul",
+          "path": "wheelInertiaFront",
+          "value": 1.06
+        },
+        {
+          "op": "mul",
+          "path": "wheelInertiaRear",
+          "value": 1.06
+        },
+        {
+          "op": "add",
+          "path": "aero.dragArea",
+          "value": 0.006
+        },
+        {
+          "op": "mass",
+          "value": 4
+        }
+      ],
+      "id": "tire_width_20",
+      "nameKey": "part.tire_width_20.name",
+      "price": 64000,
+      "requires": [],
+      "slot": "tire_width",
+      "streetLegal": true,
+      "unlocks": []
+    },
+    {
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "widen",
+          "value": 0.04
+        },
+        {
+          "op": "mul",
+          "path": "wheelInertiaFront",
+          "value": 1.12
+        },
+        {
+          "op": "mul",
+          "path": "wheelInertiaRear",
+          "value": 1.12
+        },
+        {
+          "op": "add",
+          "path": "aero.dragArea",
+          "value": 0.014
+        },
+        {
+          "op": "mass",
+          "value": 9
+        }
+      ],
+      "id": "tire_width_40",
+      "nameKey": "part.tire_width_40.name",
+      "price": 138000,
+      "requires": [],
+      "slot": "tire_width",
+      "streetLegal": true,
+      "unlocks": []
+    },
+    {
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "add",
+          "path": "aero.liftAreaFront",
+          "value": 0.09
+        },
+        {
+          "op": "add",
+          "path": "aero.dragArea",
+          "value": 0.004
+        }
+      ],
+      "id": "aero_front_lip",
+      "nameKey": "part.aero_front_lip.name",
+      "price": 58000,
+      "requires": [],
+      "slot": "aero_front",
+      "streetLegal": true,
+      "unlocks": []
+    },
+    {
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "add",
+          "path": "aero.liftAreaFront",
+          "value": 0.26
+        },
+        {
+          "op": "add",
+          "path": "aero.dragArea",
+          "value": 0.025
+        },
+        {
+          "op": "mass",
+          "value": 4
+        }
+      ],
+      "id": "aero_front_splitter",
+      "nameKey": "part.aero_front_splitter.name",
+      "price": 240000,
+      "requires": [
+        ["aero_rear_wing"]
+      ],
+      "slot": "aero_front",
+      "streetLegal": true,
+      "unlocks": []
+    },
+    {
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "add",
+          "path": "aero.liftAreaRear",
+          "value": 0.11
+        },
+        {
+          "op": "add",
+          "path": "aero.dragArea",
+          "value": 0.006
+        }
+      ],
+      "id": "aero_rear_ducktail",
+      "nameKey": "part.aero_rear_ducktail.name",
+      "price": 64000,
+      "requires": [],
+      "slot": "aero_rear",
+      "streetLegal": true,
+      "unlocks": []
+    },
+    {
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "add",
+          "path": "aero.liftAreaRear",
+          "value": 0.38
+        },
+        {
+          "op": "add",
+          "path": "aero.dragArea",
+          "value": 0.07
+        },
+        {
+          "op": "mass",
+          "value": 6
+        }
+      ],
+      "id": "aero_rear_wing",
+      "nameKey": "part.aero_rear_wing.name",
+      "price": 280000,
+      "requires": [],
+      "slot": "aero_rear",
+      "streetLegal": true,
+      "unlocks": ["wingAngle"]
+    },
+    {
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "add",
+          "path": "aero.liftAreaFront",
+          "value": 0.08
+        },
+        {
+          "op": "add",
+          "path": "aero.liftAreaRear",
+          "value": 0.12
+        },
+        {
+          "op": "add",
+          "path": "aero.groundEffect",
+          "value": 0.25
+        },
+        {
+          "op": "mul",
+          "path": "aero.dragArea",
+          "value": 0.97
+        },
+        {
+          "op": "mass",
+          "value": 6
+        }
+      ],
+      "id": "underbody_flat",
+      "nameKey": "part.underbody_flat.name",
+      "price": 310000,
+      "requires": [],
+      "slot": "underbody",
+      "streetLegal": true,
+      "unlocks": []
+    },
+    {
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "massScale",
+          "value": 0.965
+        }
+      ],
+      "id": "weight_interior",
+      "nameKey": "part.weight_interior.name",
+      "price": 45000,
+      "requires": [],
+      "slot": "weight",
+      "streetLegal": true,
+      "unlocks": []
+    },
+    {
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "massScale",
+          "value": 0.925
+        },
+        {
+          "op": "mul",
+          "path": "cgHeight",
+          "value": 0.985
+        }
+      ],
+      "id": "weight_panels",
+      "nameKey": "part.weight_panels.name",
+      "price": 540000,
+      "requires": [],
+      "slot": "weight",
+      "streetLegal": true,
+      "unlocks": []
+    },
+    {
+      "conflicts": [],
+      "cosmetic": false,
+      "effects": [
+        {
+          "op": "massScale",
+          "value": 0.86
+        },
+        {
+          "op": "mul",
+          "path": "cgHeight",
+          "value": 0.96
+        }
+      ],
+      "id": "weight_race_shell",
+      "nameKey": "part.weight_race_shell.name",
+      "price": 1650000,
+      "requires": [],
+      "slot": "weight",
+      "streetLegal": false,
+      "unlocks": []
+    },
+    {
+      "conflicts": [],
+      "cosmetic": true,
+      "effects": [],
+      "id": "paint_custom",
+      "nameKey": "part.paint_custom.name",
+      "price": 80000,
+      "requires": [],
+      "slot": "paint",
+      "streetLegal": true,
+      "unlocks": []
+    },
+    {
+      "conflicts": [],
+      "cosmetic": true,
+      "effects": [],
+      "id": "livery_team",
+      "nameKey": "part.livery_team.name",
+      "price": 60000,
+      "requires": [],
+      "slot": "livery",
+      "streetLegal": true,
+      "unlocks": []
+    },
+    {
+      "conflicts": [],
+      "cosmetic": true,
+      "effects": [],
+      "id": "window_tint",
+      "nameKey": "part.window_tint.name",
+      "price": 25000,
+      "requires": [],
+      "slot": "tint",
+      "streetLegal": true,
+      "unlocks": []
+    },
+    {
+      "conflicts": [],
+      "cosmetic": true,
+      "effects": [],
+      "id": "underglow_led",
+      "nameKey": "part.underglow_led.name",
+      "price": 42000,
+      "requires": [],
+      "slot": "underglow",
+      "streetLegal": true,
+      "unlocks": []
+    },
+    {
+      "conflicts": [],
+      "cosmetic": true,
+      "effects": [],
+      "id": "seat_trim_fabric",
+      "nameKey": "part.seat_trim_fabric.name",
+      "price": 38000,
+      "requires": [],
+      "slot": "seat_trim",
+      "streetLegal": true,
+      "unlocks": []
+    }
+  ],
+  "settings": [
+    {
+      "key": "boost",
+      "max": 1.1,
+      "min": 0.6,
+      "neutral": 1,
+      "unit": "factor"
+    },
+    {
+      "key": "finalDrive",
+      "max": 1.25,
+      "min": 0.8,
+      "neutral": 1,
+      "unit": "factor"
+    },
+    {
+      "key": "diffPower",
+      "max": 0.95,
+      "min": 0,
+      "neutral": -1,
+      "unit": "share"
+    },
+    {
+      "key": "diffCoast",
+      "max": 0.95,
+      "min": 0,
+      "neutral": -1,
+      "unit": "share"
+    },
+    {
+      "key": "centerSplit",
+      "max": 0.6,
+      "min": 0.1,
+      "neutral": -1,
+      "unit": "share"
+    },
+    {
+      "key": "springFront",
+      "max": 1.4,
+      "min": 0.75,
+      "neutral": 1,
+      "unit": "factor"
+    },
+    {
+      "key": "springRear",
+      "max": 1.4,
+      "min": 0.75,
+      "neutral": 1,
+      "unit": "factor"
+    },
+    {
+      "key": "damperFront",
+      "max": 1.4,
+      "min": 0.7,
+      "neutral": 1,
+      "unit": "factor"
+    },
+    {
+      "key": "damperRear",
+      "max": 1.4,
+      "min": 0.7,
+      "neutral": 1,
+      "unit": "factor"
+    },
+    {
+      "key": "rideHeight",
+      "max": 0.03,
+      "min": -0.02,
+      "neutral": 0,
+      "unit": "m"
+    },
+    {
+      "key": "antiRollFront",
+      "max": 2,
+      "min": 0.4,
+      "neutral": 1,
+      "unit": "factor"
+    },
+    {
+      "key": "antiRollRear",
+      "max": 2.5,
+      "min": 0.4,
+      "neutral": 1,
+      "unit": "factor"
+    },
+    {
+      "key": "camberFront",
+      "max": 1,
+      "min": -4,
+      "neutral": 0,
+      "unit": "deg"
+    },
+    {
+      "key": "camberRear",
+      "max": 1,
+      "min": -3.5,
+      "neutral": 0,
+      "unit": "deg"
+    },
+    {
+      "key": "toeFront",
+      "max": 0.4,
+      "min": -0.4,
+      "neutral": 0,
+      "unit": "deg"
+    },
+    {
+      "key": "toeRear",
+      "max": 0.5,
+      "min": -0.2,
+      "neutral": 0,
+      "unit": "deg"
+    },
+    {
+      "key": "brakeBias",
+      "max": 0.1,
+      "min": -0.1,
+      "neutral": 0,
+      "unit": "share"
+    },
+    {
+      "key": "wingAngle",
+      "max": 1.5,
+      "min": 0.4,
+      "neutral": 1,
+      "unit": "factor"
+    }
+  ]
+}
