@@ -27,6 +27,8 @@ export type State = {
 	clutchSlip: number, -- rad/s
 	clutchHeat: number, -- W, for wear models
 	overRev: number, -- rad/s above limiter (money shifts)
+	lastSpeed: number,
+	acceleration: number, -- m/s^2, filtered
 }
 
 function Drivetrain.newState(spec: VehicleSpec): State
@@ -43,6 +45,8 @@ function Drivetrain.newState(spec: VehicleSpec): State
 		clutchSlip = 0,
 		clutchHeat = 0,
 		overRev = 0,
+		lastSpeed = 0,
+		acceleration = 0,
 	}
 end
 
@@ -61,6 +65,44 @@ local function beginShift(spec: VehicleSpec, state: State, gear: number, gearbox
 	-- Worn synchronisers shift up to 2.5x slower.
 	state.shiftTimer = spec.gearbox.shiftTime * (1 + 1.5 * (1 - gearboxHealth))
 	state.cooldown = state.shiftTimer + 0.35
+end
+
+local function rpmAt(spec: VehicleSpec, gear: number, speed: number, wheelRadius: number): number
+	return math.abs(speed / wheelRadius * Drivetrain.totalRatio(spec, gear)) * Units.RPM_PER_RADS
+end
+
+-- Rpm in `gear` below which it drops to gear - 1, kept clear of the upshift point of gear - 1.
+local function downshiftRpm(spec: VehicleSpec, gear: number, up: number, down: number): number
+	local ratios = spec.gearbox.ratios
+	return math.min(down, up * ratios[gear] / ratios[gear - 1] * 0.88)
+end
+
+--[[
+	True when the road resists (climb, headwind, deep snow) and the next gear could not even hold
+	the speed. Without this the box hunts between two gears on steep hills.
+]]
+local function nextGearTooWeak(
+	spec: VehicleSpec,
+	state: State,
+	throttle: number,
+	engineRpm: number,
+	engineTorque: number,
+	wheelRadius: number
+): boolean
+	if throttle < 0.05 then
+		return false
+	end
+	local engine, box = spec.engine, spec.gearbox
+	local function pull(gear: number): number
+		local rpm = engineRpm * box.ratios[gear] / box.ratios[state.gear]
+		local full = engineTorque
+			* Engine.fullLoadTorque(engine, rpm, 0)
+			/ math.max(Engine.fullLoadTorque(engine, engineRpm, 0), 1)
+		return full * throttle * Drivetrain.totalRatio(spec, gear) * box.efficiency / wheelRadius / spec.mass
+	end
+	local current = pull(state.gear)
+	local resistance = current - state.acceleration
+	return resistance > 1 and pull(state.gear + 1) < resistance
 end
 
 -- Gear selection and clutch actuator. Once per body step.
@@ -83,9 +125,9 @@ function Drivetrain.updateControl(
 	local auto = assists.autoShift
 	state.cooldown = math.max(0, state.cooldown - dt)
 
-	local function rpmAt(gear: number, v: number): number
-		return math.abs(v / wheelRadius * Drivetrain.totalRatio(spec, gear)) * Units.RPM_PER_RADS
-	end
+	local raw = math.clamp((speed - state.lastSpeed) / dt, -15, 15)
+	state.acceleration = Mathx.damp(state.acceleration, raw, 4, dt)
+	state.lastSpeed = speed
 
 	if state.shiftTimer > 0 then
 		state.shiftTimer = math.max(0, state.shiftTimer - dt)
@@ -100,20 +142,27 @@ function Drivetrain.updateControl(
 		if (auto and not controls.reverseRequested or controls.shiftUp) and speed > -1 then
 			beginShift(spec, state, 1, condition.gearbox)
 		end
+	elseif auto and state.gear == 0 then
+		beginShift(spec, state, 1, condition.gearbox)
 	elseif auto then
 		if state.cooldown <= 0 and grounded and state.gear >= 1 then
 			local load = controls.throttle
 			local idle = spec.engine.idleRpm
 			local up = idle * 2.2 + (box.upshiftRpm - idle * 2.2) * load
 			local down = idle * 1.5 + (box.downshiftRpm - idle * 1.5) * load
-			-- Speed at which `gear` drops to gear - 1, kept clear of the upshift point of gear - 1.
-			local function downPoint(gear: number): number
-				return math.min(down, up * box.ratios[gear] / box.ratios[gear - 1] * 0.88)
-			end
 			-- Road speed must justify the next gear, otherwise wheelspin makes the box hunt.
-			if state.gear < top and inputRpm > up and rpmAt(state.gear + 1, speed) > downPoint(state.gear + 1) then
+			local rolling = rpmAt(spec, state.gear, speed, wheelRadius)
+			if
+				state.gear < top
+				and inputRpm > up
+				and rpmAt(spec, state.gear + 1, speed, wheelRadius) > downshiftRpm(spec, state.gear + 1, up, down)
+				and not (
+					inputRpm < rolling * 1.1
+					and nextGearTooWeak(spec, state, load, inputRpm, engineTorque, wheelRadius)
+				)
+			then
 				beginShift(spec, state, state.gear + 1, condition.gearbox)
-			elseif state.gear > 1 and rpmAt(state.gear, speed) < downPoint(state.gear) then
+			elseif state.gear > 1 and rolling < downshiftRpm(spec, state.gear, up, down) then
 				beginShift(spec, state, state.gear - 1, condition.gearbox)
 			end
 		end
@@ -123,7 +172,11 @@ function Drivetrain.updateControl(
 		elseif controls.shiftDown and state.gear > 0 then
 			local target = state.gear - 1
 			-- Only a true manual lets the driver over-rev the engine.
-			if box.kind == "manual" or target == 0 or rpmAt(target, speed) < spec.engine.limiterRpm then
+			if
+				box.kind == "manual"
+				or target == 0
+				or rpmAt(spec, target, speed, wheelRadius) < spec.engine.limiterRpm
+			then
 				beginShift(spec, state, target, condition.gearbox)
 			end
 		end

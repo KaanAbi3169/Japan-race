@@ -133,7 +133,7 @@ local spec: Types.VehicleSpec = {
 		handbrakeTorque = 1900,
 		discMassFront = 8.2,
 		discMassRear = 6.0,
-		coolingRate = 0.018,
+		coolingRate = 0.008,
 		fadeStart = 480,
 		fadeEnd = 850,
 	},

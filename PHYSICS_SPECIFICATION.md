@@ -36,7 +36,10 @@ Anti-dive / anti-squat geometry is not modelled.
 
 ## Engine and drivetrain
 
-Net full-load curve x boost, throttle lag, friction, idle governor, limiter hysteresis, coolant model, fuel by BSFC.
+Net full-load curve x boost, throttle lag, friction, idle governor, limiter hysteresis, coolant model, fuel by BSFC
+plus part-load losses, injection cut on the overrun. The pedal is drive-by-wire: from 5 % travel on, crank torque is
+pedal x full load, so there is no dead zone. The automatic holds a gear when the road resists by more than 1 m/s^2 and
+the next gear could not hold the speed (no hunting on hills).
 Clutch, limited-slip differentials, centre lock and brakes are all solved as "torque that locks within this substep,
 clamped to capacity": one stable formulation for stick and slip.
 Automatic mode uses the same clutch (no torque-converter multiplication).
@@ -45,7 +48,7 @@ Automatic mode uses the same clutch (no torque-converter multiplication).
 
 ABS and traction control limit torque to `grip * load * mu * R * (1 + 1.6 (1 - slip/peak))` using wheel speed.
 Feeding back the lagging carcass slip was tried first and limit-cycled (53 m instead of 39 m from 100 km/h).
-ESC compares yaw rate with a reference bicycle model and brakes single wheels. All need `condition.electronics > 0.3`.
+ESC compares yaw rate with a reference bicycle model (lagged by 1/8 s, so a slalom does not trigger it) and brakes single wheels. All need `condition.electronics > 0.3`.
 Driving profiles may only change assists and input curves, never the vehicle parameters.
 
 ## Calibration status

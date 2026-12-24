@@ -217,11 +217,13 @@ export type SkidpadResult = {
 	understeer: number,
 	rollAngle: number,
 	speed: number,
+	-- false: engine power or time ran out first, lateralAccel is only a lower bound
+	limitReached: boolean,
 }
 
 --[[
 	Constant-radius test (ISO 4138 style): speed rises slowly while a path controller holds
-	the radius. Reports the best sustained lateral acceleration over 0.5 s and the understeer
+	the radius. Reports the best sustained lateral acceleration over 1 s and the understeer
 	gradient (deg/g) between 0.2 g and 0.5 g.
 ]]
 function ProvingGround.skidpad(spec: Types.VehicleSpec, radius: number, options: Options?): SkidpadResult
@@ -232,24 +234,31 @@ function ProvingGround.skidpad(spec: Types.VehicleSpec, radius: number, options:
 	world.body.angularVelocity = vector.create(0, -startSpeed / radius, 0) -- turning right
 	local center = vector.create(radius, 0, 0)
 	local target = startSpeed
+	-- Every radius sweeps 0.15 g .. 1.3 g in the same time.
+	local ramp = (math.sqrt(1.3 * 9.81 * radius) - startSpeed) / 75
+	local limitReached = false
+	local pedal = 0.12
 	local best, bestRoll, bestSpeed, window = 0, 0, 0, 0
 	local steerLow: number?, steerHigh: number?
 	local integral = 0
-	ProvingGround.run(world, 70, function(w)
+	ProvingGround.run(world, 90, function(w)
 		local body = w.body
 		local v = ProvingGround.speed(w)
-		target += 0.22 * w.dt
-		w.controls.throttle = math.clamp((target - v) * 1.5 + 0.12, 0, 1)
+		-- The target never runs away from the car: a sudden full throttle would upset it.
+		target = math.min(target + ramp * w.dt, v + 1.5)
+		pedal = math.clamp(pedal + (target - v) * 0.15 * w.dt, 0, 1)
+		w.controls.throttle = math.clamp((target - v) * 0.4 + pedal, 0, 1)
 		local offset = body.position - center
 		local distance = math.sqrt(offset.x * offset.x + offset.z * offset.z)
 		local radialSpeed = (offset.x * body.velocity.x + offset.z * body.velocity.z) / distance
 		local err = distance - radius
 		integral = math.clamp(integral + err * w.dt * 0.04, -1, 1)
+		local gain = math.min(1, 25 / v) -- steering gets sharper with speed
 		local kinematic = spec.wheelbase / radius / spec.maxSteerAngle
-		w.controls.steer = math.clamp(kinematic + err * 0.06 + radialSpeed * 0.12 + integral, -1, 1)
-		local lateral = v * v / distance
+		w.controls.steer = math.clamp(kinematic + gain * (err * 0.06 + radialSpeed * 0.12) + integral, -1, 1)
+		local lateral = w.sim.telemetry.accelLat -- v^2/r would overstate it while running wide
 		if math.abs(err) < 1.5 then
-			window = Mathx.damp(window, lateral, 2, w.dt)
+			window = Mathx.damp(window, lateral, 1, w.dt)
 			if window > best then
 				best = window
 				bestSpeed = v
@@ -262,6 +271,11 @@ function ProvingGround.skidpad(spec: Types.VehicleSpec, radius: number, options:
 				steerHigh = angle
 			end
 		end
+		-- Grip is used up when the car leaves the circle or full lock no longer holds it.
+		-- Sliding front tires also scrub off speed that full throttle cannot win back.
+		limitReached = limitReached
+			or math.abs(err) > 3
+			or (lateral > 0.3 * 9.81 and (w.controls.steer >= 0.98 or v < bestSpeed * 0.95))
 		return math.abs(err) > 12
 	end)
 	return {
@@ -270,6 +284,7 @@ function ProvingGround.skidpad(spec: Types.VehicleSpec, radius: number, options:
 		understeer = if steerLow and steerHigh then math.deg(steerHigh - steerLow) / 0.3 else 0 / 0,
 		rollAngle = bestRoll,
 		speed = bestSpeed,
+		limitReached = limitReached,
 	}
 end
 

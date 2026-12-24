@@ -26,6 +26,7 @@ local Vehicle = {}
 local BODY_STEP = 1 / 240
 local TIRE_SUBSTEPS = 4
 local MAX_STEP = 1 / 15 -- longer host hitches are simulated as this
+local YAW_RESPONSE = 8 -- 1/s
 local DISC_HEAT_CAPACITY = 460 -- J/(kg K), cast iron
 
 type WheelState = {
@@ -69,6 +70,7 @@ export type Sim = {
 	steer: number, -- filtered -1..1
 	fuel: number,
 	torqueCut: number,
+	yawReference: number, -- rad/s, lagged driver intent for stability control
 	escBrake: { number },
 	telemetry: Types.Telemetry,
 	faults: number, -- number of rejected non-finite steps
@@ -272,6 +274,7 @@ function Vehicle.new(spec: VehicleSpec, environment: Types.Environment?): Sim
 		steer = 0,
 		fuel = spec.fuelCapacity,
 		torqueCut = 0,
+		yawReference = 0,
 		escBrake = { 0, 0, 0, 0 },
 		faults = 0,
 		roadTorque = { 0, 0, 0, 0 },
@@ -388,7 +391,8 @@ local function updateAssists(
 		-- Same principle as ABS: cap engine torque at what the driven tires can transmit.
 		local worst, available = 0, 0
 		for i = 1, 4 do
-			if sim.drivetrain.weights[i] > 0 then
+			-- A lost wheel spins freely and must not strangle the engine for the others.
+			if sim.drivetrain.weights[i] > 0 and sim.condition.wheels[i].attached then
 				local w = sim.wheels[i]
 				local tireSpec = if w.front then spec.frontTire else spec.rearTire
 				local peak = tireSpec.peakSlipLong * Surfaces[w.surface].peakSlipScale
@@ -413,7 +417,9 @@ local function updateAssists(
 		local characteristic = 0.0025 * speed * speed
 		local desired = -speed * steerAngle / (spec.wheelbase + characteristic)
 		local limit = 0.95 * spec.frontTire.peakMuLat * Surfaces[sim.wheels[1].surface].grip * gravity / speed
-		desired = math.clamp(desired, -limit, limit)
+		-- The body needs time to follow the wheel; an unlagged target would fight every slalom.
+		sim.yawReference = Mathx.damp(sim.yawReference, math.clamp(desired, -limit, limit), YAW_RESPONSE, dt)
+		desired = sim.yawReference
 		local err = yawRate - desired -- + = rotating too much to the left
 		local slipAngle = math.atan2(lateralSpeed, speed)
 		local over = math.abs(yawRate) > math.abs(desired) or yawRate * desired < 0
@@ -436,6 +442,8 @@ local function updateAssists(
 			cut = math.max(cut, strength * 0.7)
 			escActive = strength > 0.02
 		end
+	else
+		sim.yawReference = yawRate
 	end
 	sim.telemetry.stabilityControlActive = escActive
 
@@ -470,6 +478,7 @@ local function resetTransients(sim: Sim)
 	sim.drivetrain = Drivetrain.newState(sim.spec)
 	sim.steer = 0
 	sim.torqueCut = 0
+	sim.yawReference = 0
 end
 Vehicle.resetTransients = resetTransients
 
@@ -595,7 +604,8 @@ function Vehicle.step(
 			engine.running = false
 		elseif not engine.running then
 			-- Starter motor: automatic cars restart on throttle, manuals need the clutch.
-			if sim.assists.autoShift or controls.clutch > 0.8 then
+			-- Rolling in gear drags the engine up to speed, which starts it as well.
+			if sim.assists.autoShift or controls.clutch > 0.8 or rpm > spec.engine.idleRpm * 0.8 then
 				engine.running = true
 				engine.omega = math.max(engine.omega, spec.engine.idleRpm * Units.RADS_PER_RPM * 0.9)
 			end

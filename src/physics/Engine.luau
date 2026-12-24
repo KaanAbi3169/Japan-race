@@ -79,20 +79,21 @@ function Engine.torque(spec: EngineSpec, state: State, health: number, torqueCut
 		return if state.omega > 1 then -friction else 0
 	end
 
-	local throttle = state.throttle
-	if not electric then
-		-- Governor: only ever adds air, fades out 40 % above idle.
-		local idleError = (spec.idleRpm - rpm) / spec.idleRpm
-		throttle = math.max(throttle, math.clamp(0.12 + idleError * 3, 0, 0.7))
-		if rpm > spec.idleRpm * 1.4 then
-			throttle = state.throttle
-		end
-	end
-
 	-- Full-load curve is NET, so friction only bites as the throttle closes.
 	local full = Engine.fullLoadTorque(spec, rpm, state.boost)
 		* math.max(health, 0)
 		* Engine.overheatFactor(spec, state.temperature)
+	local throttle = state.throttle
+	if not electric then
+		-- Drive-by-wire: the first pedal travel already covers friction, so there is no dead
+		-- zone. From 5 % on the crank delivers pedal * full load.
+		local balance = friction / math.max(full + friction, 1) * Mathx.smoothstep(0, 0.05, throttle)
+		throttle = balance + (1 - balance) * throttle
+		-- Governor: only ever adds air, fades out just above idle.
+		local idleError = (spec.idleRpm - rpm) / spec.idleRpm
+		throttle = math.max(throttle, math.clamp(0.12 + idleError * 3, 0, 0.7))
+	end
+
 	local combustion = if state.limiter then 0 else throttle * (1 - torqueCut)
 	return full * combustion - friction * (1 - combustion)
 end
@@ -108,18 +109,23 @@ function Engine.updateThermal(
 ): number
 	local shaftPower = math.max(0, state.torque * state.omega)
 	local rubbing = (spec.frictionTorque + spec.frictionPerRads * state.omega) * state.omega
-	local heat = if spec.aspiration == "electric" then 0.08 * shaftPower else 0.85 * shaftPower + 0.5 * rubbing
+	-- Throttling and wall losses make light load inefficient; injection stops on the overrun.
+	local overrun = state.throttle < 0.02 and state.omega * Units.RPM_PER_RADS > spec.idleRpm * 1.5
+	local partLoad = if overrun then 0 else 1 - state.throttle
+	local heat = if spec.aspiration == "electric"
+		then 0.08 * shaftPower
+		else 0.85 * shaftPower + (0.5 + partLoad) * rubbing
 	-- Thermostat opens 80-92 degC; the fan guarantees flow at standstill.
-	local open = 0.04 + 0.96 * Mathx.smoothstep(80, 92, state.temperature)
+	local open = 0.02 + 0.98 * Mathx.smoothstep(80, 92, state.temperature)
 	local flow = 0.35 + 0.65 * math.min(math.sqrt(math.max(speed, 0) / 27.8), 1.3)
 	local rejected = spec.coolingCapacity * open * flow * radiatorHealth * (state.temperature - airTemperature)
 	state.temperature = math.clamp(state.temperature + (heat - rejected) * dt / spec.thermalMass, -40, 220)
 
-	if not state.running or spec.aspiration == "electric" then
+	if not state.running or overrun or spec.aspiration == "electric" then
 		return 0
 	end
 	-- Friction power approximates the idle / part-load penalty on specific consumption.
-	return spec.bsfc * (shaftPower + 0.6 * rubbing) / 3.6e6 * dt / 1000
+	return spec.bsfc * (shaftPower + (0.6 + 0.9 * partLoad) * rubbing) / 3.6e6 * dt / 1000
 end
 
 return table.freeze(Engine)

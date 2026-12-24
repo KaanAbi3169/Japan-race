@@ -178,6 +178,7 @@ export type AeroSpec = {
 
 export type VehicleSpec = {
 	id: string,
+	enginePosition: ("front" | "mid" | "rear")?, -- nil = front; used by damage and visuals
 	mass: number, -- kg incl. driver
 	wheelbase: number,
 	trackFront: number,
