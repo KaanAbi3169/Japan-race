@@ -1,0 +1,416 @@
+--!strict
+--[[
+	Client composition root: waits for the track and the car, connects input -> simulation ->
+	visuals -> camera -> HUD, reports impacts and presentation state to the server.
+
+	Frame order: render step (visuals, camera, HUD) -> PreSimulation (input, forces) -> physics
+	-> PostSimulation (collisions, timers).
+]]
+local CameraRig = require("./CameraRig")
+local CarModel = require("@game/ReplicatedStorage/Redline/roblox/CarModel")
+local ChassisAdapter = require("@game/ReplicatedStorage/Redline/roblox/ChassisAdapter")
+local ChassisBuilder = require("@game/ReplicatedStorage/Redline/roblox/ChassisBuilder")
+local Codec = require("@game/ReplicatedStorage/Redline/damage/Codec")
+local CollectionService = game:GetService("CollectionService")
+local Convert = require("@game/ReplicatedStorage/Redline/roblox/Convert")
+local DamageSettings = require("@game/ReplicatedStorage/Redline/damage/Settings")
+local DamageState = require("@game/ReplicatedStorage/Redline/damage/State")
+local DamageTypes = require("@game/ReplicatedStorage/Redline/damage/Types")
+local DriverState = require("@game/ReplicatedStorage/Redline/network/DriverState")
+local GuiService = game:GetService("GuiService")
+local Hud = require("./Hud")
+local ImpactReport = require("@game/ReplicatedStorage/Redline/network/ImpactReport")
+local Input = require("./Input")
+local InputLogic = require("@game/ReplicatedStorage/Redline/roblox/InputLogic")
+local Layout = require("@game/ReplicatedStorage/Redline/world/ProvingGroundLayout")
+local Localization = require("@game/ReplicatedStorage/Redline/roblox/Localization")
+local PhysicsTypes = require("@game/ReplicatedStorage/Redline/physics/Types")
+local Players = game:GetService("Players")
+local Protocol = require("@game/ReplicatedStorage/Redline/network/Protocol")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TestTimers = require("@game/ReplicatedStorage/Redline/world/TestTimers")
+local TouchControls = require("./TouchControls")
+local Track = require("@game/ReplicatedStorage/Redline/world/Track")
+local VehicleSpecs = require("@game/ReplicatedStorage/Redline/roblox/VehicleSpecs")
+
+local ClientMain = {}
+
+local IMPACT_INTERVAL = 0.05 -- s; the strongest contact of each interval is reported
+local ASSIST_PRESETS = {
+	{ key = "toast.assists_full", abs = 1, tractionControl = 1, stabilityControl = 1 },
+	{ key = "toast.assists_sport", abs = 1, tractionControl = 0.5, stabilityControl = 0.4 },
+	{ key = "toast.assists_off", abs = 0, tractionControl = 0, stabilityControl = 0 },
+}
+
+type RemoteCar = { model: Model, root: BasePart, spec: PhysicsTypes.VehicleSpec, visual: CarModel.CarModel }
+
+local player = Players.LocalPlayer
+local language = Localization.language(player.LocaleId)
+
+local function t(key: string): string
+	return Localization.text(key, language)
+end
+
+local function localizeTag()
+	local function apply(item: Instance)
+		local key = item:GetAttribute(Localization.KEY_ATTRIBUTE)
+		if item:IsA("TextLabel") and type(key) == "string" then
+			item.Text = t(key)
+		end
+	end
+	CollectionService:GetInstanceAddedSignal(Localization.TAG):Connect(apply)
+	for _, item in CollectionService:GetTagged(Localization.TAG) do
+		apply(item)
+	end
+end
+
+local function loadingScreen(parent: Instance): ScreenGui
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "RedlineLoading"
+	gui.IgnoreGuiInset = true
+	gui.DisplayOrder = 10
+	local text = Instance.new("TextLabel")
+	text.Size = UDim2.fromScale(1, 1)
+	text.BackgroundColor3 = Color3.fromRGB(12, 14, 18)
+	text.TextColor3 = Color3.fromRGB(238, 240, 236)
+	text.Font = Enum.Font.Michroma
+	text.TextSize = 18
+	text.Text = t("state.loading")
+	text.Parent = gui
+	gui.Parent = parent
+	return gui
+end
+
+-- The car must not be released before the ground it stands on has arrived.
+local function waitForTrack()
+	local world = workspace:WaitForChild(Protocol.WORLD_FOLDER)
+	local solid = world:WaitForChild("Solid")
+	local expected = world:GetAttribute("SolidCount")
+	local deadline = os.clock() + 60
+	while type(expected) == "number" and #solid:GetChildren() < expected do
+		if os.clock() > deadline then
+			warn(`[client] only {#solid:GetChildren()} of {expected} track parts arrived`)
+			break
+		end
+		task.wait(0.1)
+	end
+end
+
+-- The driver's car once all its parts have replicated.
+local function findOwnCar(except: Model?): Model?
+	for _, model in CollectionService:GetTagged(Protocol.CAR_TAG) do
+		if model ~= except and model:IsA("Model") and model:GetAttribute(Protocol.ATTRIBUTE_OWNER) == player.UserId then
+			local root = model.PrimaryPart
+			if root and root:FindFirstChild(ChassisBuilder.TORQUE) and root:FindFirstChild(ChassisBuilder.FORCE) then
+				return model
+			end
+		end
+	end
+	return nil
+end
+
+local function waitForOwnCar(): Model
+	while true do
+		local model = findOwnCar()
+		if model then
+			return model
+		end
+		task.wait(0.1)
+	end
+end
+
+local function vehicleOf(model: Instance): (string, PhysicsTypes.VehicleSpec?)
+	local id = model:GetAttribute(Protocol.ATTRIBUTE_VEHICLE)
+	if type(id) ~= "string" then
+		return "", nil
+	end
+	return id, VehicleSpecs.get(id)
+end
+
+-- Cars of other players: pose from replication, details from attributes.
+local function trackRemoteCars(): (dt: number) -> ()
+	local cars: { [Instance]: RemoteCar } = {}
+	local function remove(model: Instance)
+		local car = cars[model]
+		if car then
+			cars[model] = nil
+			car.visual:destroy()
+		end
+	end
+	CollectionService:GetInstanceRemovedSignal(Protocol.CAR_TAG):Connect(remove)
+	return function(dt)
+		for _, model in CollectionService:GetTagged(Protocol.CAR_TAG) do
+			local root = model:IsA("Model") and model.PrimaryPart
+			if root and not cars[model] and model:GetAttribute(Protocol.ATTRIBUTE_OWNER) ~= player.UserId then
+				local id, spec = vehicleOf(model)
+				if spec then
+					cars[model] =
+						{ model = model :: Model, root = root, spec = spec, visual = CarModel.new(root, spec, id) }
+				end
+			end
+		end
+		for model, car in cars do
+			if not car.root.Parent then
+				remove(model)
+				continue
+			end
+			local steer = model:GetAttribute(Protocol.ATTRIBUTE_STEER)
+			local velocity = Convert.meters(car.root.AssemblyLinearVelocity)
+			local forward = vector.dot(velocity, Convert.toVector(car.root.CFrame.LookVector))
+			for i, wheel in car.visual.wheels do
+				local front = i <= 2
+				local radius = if front then car.spec.frontTire.radius else car.spec.rearTire.radius
+				wheel.spin += forward / radius * dt
+				if front and type(steer) == "number" then
+					wheel.steer = steer * car.spec.maxSteerAngle
+				end
+			end
+			car.visual:setLights(
+				model:GetAttribute(Protocol.ATTRIBUTE_LIGHTS) == true,
+				model:GetAttribute(Protocol.ATTRIBUTE_BRAKE) == true
+			)
+			car.visual:update()
+		end
+	end
+end
+
+function ClientMain.start()
+	local playerGui = player:WaitForChild("PlayerGui")
+	local loading = loadingScreen(playerGui)
+	localizeTag()
+
+	local remotes = ReplicatedStorage:WaitForChild(Protocol.FOLDER)
+	local ready = remotes:WaitForChild(Protocol.READY) :: RemoteEvent
+	local reset = remotes:WaitForChild(Protocol.RESET) :: RemoteEvent
+	local placed = remotes:WaitForChild(Protocol.CAR_PLACED) :: RemoteEvent
+	local stateRemote = remotes:WaitForChild(Protocol.STATE) :: UnreliableRemoteEvent
+	local impactRemote = remotes:WaitForChild(Protocol.IMPACT) :: RemoteEvent
+	local damageRemote = remotes:WaitForChild(Protocol.DAMAGE) :: RemoteEvent
+
+	local layout = Layout.generate()
+	waitForTrack()
+	local input = Input.new()
+	local inputState = InputLogic.newState()
+	local updateRemoteCars = trackRemoteCars()
+
+	-- Everything that belongs to one car; rebuilt when the server hands out a new one.
+	local model = waitForOwnCar()
+	local vehicleId, foundSpec = vehicleOf(model)
+	assert(foundSpec, `unknown vehicle "{vehicleId}"`)
+	local spec: PhysicsTypes.VehicleSpec = foundSpec
+	local hud = Hud.new(playerGui, spec, language)
+	TouchControls.new(hud.touchArea, input, language)
+	local settings = DamageSettings.get("full")
+	local timers = TestTimers.new()
+
+	local adapter: ChassisAdapter.ChassisAdapter
+	local visual: CarModel.CarModel
+	local camera: CameraRig.CameraRig
+	local damage: DamageTypes.DamageState? = nil
+	local pendingImpact: DamageTypes.Impact? = nil
+	local sinceImpact = 0
+	local shiftUp, shiftDown, lights = false, false, false
+	local station, preset, sequence, sinceState = 1, 1, 0, 0
+	local trackHint: number? = nil
+
+	local function closing(impact: DamageTypes.Impact): number
+		return -vector.dot(impact.relativeVelocity, impact.normal)
+	end
+
+	local function attach(newModel: Model)
+		model = newModel
+		local root = newModel.PrimaryPart :: BasePart
+		adapter = ChassisAdapter.new(newModel, spec, layout, warn)
+		visual = CarModel.new(root, spec, vehicleId, function(placeholder, reason)
+			if placeholder then
+				warn(`[client] DEV PLACEHOLDER body: {reason}`)
+				hud:toast(t("state.placeholder"), 5)
+			end
+		end)
+		local mode = if camera then camera.mode else 1
+		camera = CameraRig.new(spec, { newModel })
+		camera.mode = mode
+		adapter.impacts:connect(function(impact: DamageTypes.Impact)
+			if not pendingImpact or closing(impact) > closing(pendingImpact) then
+				pendingImpact = impact
+			end
+		end)
+		damage = nil
+		ready:FireServer()
+	end
+
+	placed.OnClientEvent:Connect(function(reason: unknown)
+		adapter:reset()
+		camera:snap()
+		pendingImpact = nil
+		trackHint = nil
+		TestTimers.abort(timers)
+		if reason == "reset" then
+			hud:toast(t("toast.reset"))
+		elseif reason == "corrected" then
+			hud:toast(t("toast.corrected"))
+		end
+	end)
+	damageRemote.OnClientEvent:Connect(function(car: unknown, payload: unknown)
+		if car ~= model then
+			return
+		end
+		local state, problem = Codec.decode(payload)
+		if state then
+			damage = state
+			DamageState.toCondition(state, adapter.sim.condition, settings)
+		else
+			warn(`[client] damage state rejected: {problem}`)
+		end
+	end)
+	attach(model)
+
+	input:onPressed("ShiftUp", function()
+		shiftUp = true
+	end)
+	input:onPressed("ShiftDown", function()
+		shiftDown = true
+	end)
+	input:onPressed("Lights", function()
+		lights = not lights
+	end)
+	input:onPressed("Panel", function()
+		hud:nextPanel()
+	end)
+	input:onPressed("Camera", function()
+		hud:toast(`{t("toast.camera")}: {t("camera." .. camera:next())}`, 1.5)
+	end)
+	input:onPressed("Gearbox", function()
+		local assists = adapter.sim.assists
+		assists.autoShift = not assists.autoShift
+	end)
+	input:onPressed("Assists", function()
+		preset = preset % #ASSIST_PRESETS + 1
+		local chosen, assists = ASSIST_PRESETS[preset], adapter.sim.assists
+		assists.abs = chosen.abs
+		assists.tractionControl = chosen.tractionControl
+		assists.stabilityControl = chosen.stabilityControl
+		hud:toast(`{t("toast.assists")}: {t(chosen.key)}`)
+	end)
+	input:onPressed("Reset", function()
+		reset:FireServer("upright")
+	end)
+	local function goTo(step: number)
+		station = (station - 1 + step) % #layout.stations + 1
+		reset:FireServer("station", station)
+		hud:toast(t(`station.{layout.stations[station].id}`))
+	end
+	input:onPressed("NextStation", function()
+		goTo(1)
+	end)
+	input:onPressed("PreviousStation", function()
+		goTo(-1)
+	end)
+
+	RunService.PreSimulation:Connect(function(dt)
+		local telemetry, engine = adapter.sim.telemetry, spec.engine
+		InputLogic.update(
+			inputState,
+			input:sample(),
+			shiftUp,
+			shiftDown,
+			adapter.sim.assists.autoShift,
+			telemetry.speed,
+			telemetry.gear,
+			telemetry.rpm,
+			engine.idleRpm,
+			engine.redlineRpm,
+			dt,
+			adapter.controls
+		)
+		adapter:before(dt)
+		if adapter.simulating then
+			-- Edge requests live for exactly one simulated step.
+			shiftUp, shiftDown = false, false
+		end
+	end)
+
+	RunService.PostSimulation:Connect(function(dt)
+		adapter:after()
+		if adapter.simulating then
+			local telemetry = adapter.sim.telemetry
+			TestTimers.step(timers, telemetry.speed, adapter.controls.brake, dt)
+			local s, u = Track.locate(layout.track, adapter.body.position, trackHint)
+			local onTrack = u > -1 and u < layout.track.width + 1
+			trackHint = if onTrack then s else nil
+			TestTimers.lap(timers, if onTrack then s / layout.track.length else nil, dt)
+		end
+
+		sinceImpact += dt
+		local impact = pendingImpact
+		if impact and sinceImpact >= IMPACT_INTERVAL then
+			pendingImpact, sinceImpact = nil, 0
+			impactRemote:FireServer(ImpactReport.encode(impact))
+		end
+		sinceState += dt
+		if sinceState >= 1 / DriverState.SEND_RATE then
+			sinceState = 0
+			sequence = (sequence + 1) % 65536
+			local telemetry, controls = adapter.sim.telemetry, adapter.controls
+			stateRemote:FireServer(DriverState.encode({
+				sequence = sequence,
+				steer = telemetry.steerAngle / spec.maxSteerAngle,
+				throttle = controls.throttle,
+				brake = controls.brake,
+				gear = telemetry.gear,
+				rpm = telemetry.rpm,
+				engineTemperature = telemetry.engineTemperature,
+				handbrake = controls.handbrake > 0.5,
+				lights = lights,
+			}))
+		end
+	end)
+
+	local notSimulating = 0
+	RunService:BindToRenderStep("RedlineFrame", Enum.RenderPriority.Camera.Value, function(dt)
+		if not adapter.root.Parent then
+			-- The server replaced the car (fell out of the world).
+			local replacement = findOwnCar(model)
+			if replacement then
+				visual:destroy()
+				attach(replacement)
+			end
+			return
+		end
+		local telemetry = adapter.sim.telemetry
+		for i, wheel in visual.wheels do
+			local source = telemetry.wheels[i]
+			wheel.spin += source.angularVelocity * dt
+			wheel.steer = source.steerAngle
+			if source.grounded then
+				wheel.compression = source.compression
+			else
+				wheel.compression += (0 - wheel.compression) * (1 - math.exp(-12 * dt)) -- droops
+			end
+			wheel.attached = adapter.sim.condition.wheels[i].attached
+		end
+		visual:setLights(lights, adapter.controls.brake > 0.05)
+		visual:update()
+		updateRemoteCars(dt)
+
+		camera.reducedMotion = GuiService.ReducedMotionEnabled
+		camera:update(adapter.root, telemetry.accelLong, input:isDown("LookBack"), dt)
+
+		notSimulating = if adapter.simulating then 0 else notSimulating + dt
+		if notSimulating > 2 then
+			hud:toast(t("state.not_simulating"), 0.2)
+		end
+		hud:update({
+			telemetry = telemetry,
+			automatic = adapter.sim.assists.autoShift,
+			handbrake = adapter.controls.handbrake > 0.5,
+			results = timers.results,
+			damage = damage,
+			touch = input:isTouch(),
+		}, dt)
+	end)
+	loading:Destroy()
+end
+
+return table.freeze(ClientMain)

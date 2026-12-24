@@ -1,0 +1,132 @@
+--!strict
+--[[
+	Input Action System front end: creates one InputContext from the binding table, merges it
+	with the touch controls and hands device-independent values to InputLogic.
+]]
+local Bindings = require("./Bindings")
+local InputLogic = require("@game/ReplicatedStorage/Redline/roblox/InputLogic")
+local UserInputService = game:GetService("UserInputService")
+
+local Input = {}
+Input.__index = Input
+
+export type Touch = { throttle: number, brake: number, steer: number, handbrake: boolean }
+
+type Fields = {
+	touch: Touch,
+	raw: InputLogic.Raw,
+	_actions: { [string]: InputAction },
+	_listeners: { [string]: { () -> () } },
+}
+export type Input = typeof(setmetatable({} :: Fields, Input))
+
+local ACTION_TYPES = {
+	button = Enum.InputActionType.Bool,
+	pedal = Enum.InputActionType.Direction1D,
+	steer = Enum.InputActionType.Direction2D,
+}
+
+function Input.new(bindings: { [string]: Bindings.Action }?): Input
+	local context = Instance.new("InputContext")
+	context.Name = "RedlineDriving"
+	context.Priority = 3000
+	context.Sink = true
+	local actions: { [string]: InputAction } = {}
+	local self = setmetatable(
+		{
+			touch = { throttle = 0, brake = 0, steer = 0, handbrake = false },
+			raw = {
+				throttle = 0,
+				brake = 0,
+				steer = 0,
+				digitalPedals = true,
+				digitalSteer = true,
+				handbrake = false,
+				clutch = false,
+			},
+			_actions = actions,
+			_listeners = {},
+		} :: Fields,
+		Input
+	)
+	for name, definition in bindings or Bindings.DEFAULT do
+		local action = Instance.new("InputAction")
+		action.Name = name
+		action.Type = ACTION_TYPES[definition.kind]
+		for _, item in definition.bindings do
+			local binding = Instance.new("InputBinding")
+			if item.key then
+				binding.KeyCode = item.key
+			end
+			if item.left and item.right then
+				binding.Left = item.left
+				binding.Right = item.right
+			end
+			binding.Parent = action
+		end
+		if definition.kind == "button" then
+			action.Pressed:Connect(function()
+				self:trigger(name)
+			end)
+		end
+		action.Parent = context
+		actions[name] = action
+	end
+	context.Parent = game:GetService("ReplicatedStorage")
+	return self
+end
+
+function Input.onPressed(self: Input, name: string, listener: () -> ())
+	local list = self._listeners[name] or {}
+	self._listeners[name] = list
+	table.insert(list, listener)
+end
+
+-- Also called by on-screen buttons.
+function Input.trigger(self: Input, name: string)
+	for _, listener in self._listeners[name] or {} do
+		listener()
+	end
+end
+
+function Input.isDown(self: Input, name: string): boolean
+	local action = self._actions[name]
+	return action ~= nil and action:GetState() == true
+end
+
+function Input.isTouch(_self: Input): boolean
+	return UserInputService.PreferredInput == Enum.PreferredInput.Touch
+end
+
+function Input._pedal(self: Input, name: string, deadzone: number): number
+	local action = self._actions[name]
+	local value = if action then action:GetState() else 0
+	return if type(value) == "number" then math.max(0, InputLogic.axis(value, deadzone, 1)) else 0
+end
+
+-- Reads all devices into `self.raw`. Call once per physics step.
+function Input.sample(self: Input): InputLogic.Raw
+	local raw, touch = self.raw, self.touch
+	if self:isTouch() then
+		raw.throttle, raw.brake = touch.throttle, touch.brake
+		raw.steer = InputLogic.axis(touch.steer, 0.03, Bindings.TOUCH_STEER_EXPONENT)
+		raw.handbrake, raw.clutch = touch.handbrake, false
+		raw.digitalPedals, raw.digitalSteer = false, false
+		return raw
+	end
+	local keyboard = UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
+	local deadzone = if keyboard then 0 else Bindings.TRIGGER_DEADZONE
+	raw.throttle = self:_pedal("Throttle", deadzone)
+	raw.brake = self:_pedal("Brake", deadzone)
+	local steer = self._actions.Steer
+	local stick: any = if steer then steer:GetState() else nil
+	local x = if typeof(stick) == "Vector2" then stick.X else 0
+	raw.steer = if keyboard then x else InputLogic.axis(x, Bindings.STICK_DEADZONE, Bindings.STICK_EXPONENT)
+	raw.handbrake = self:isDown("Handbrake")
+	raw.clutch = self:isDown("Clutch")
+	raw.digitalPedals = keyboard
+	raw.digitalSteer = keyboard
+	return raw
+end
+
+return Input

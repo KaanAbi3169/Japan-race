@@ -60,6 +60,7 @@ through `EditableMesh` without any uploaded asset.
 * `Part = { name, material, pivot = {x,y,z}, vertices = n, triangles = n, chunks = { "chunk module name", ... } }`
 * Every chunk module returns a base64 string (< 190 000 characters). Concatenated and decoded they form, little-endian:
   `positions i16*3` (unit 0.1 mm, relative to pivot), `normals i8*3` (/127), `uvs u16*2` (/65535), `indices u16*3`.
+  Limits per EditableMesh: 60,000 vertices and 20,000 triangles.
   Blocks are stored one after another in that order, each block covering all vertices / triangles.
 * Limits: <= 20 000 triangles and <= 65 535 vertices per part (Roblox mesh limit).
 * Materials: `paint, glass, black_trim, chrome, rubber, rim, brake_disc, caliper, light_front, light_rear, light_indicator,
