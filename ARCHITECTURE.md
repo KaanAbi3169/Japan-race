@@ -1,0 +1,73 @@
+# REDLINE: JAPAN - Architecture
+
+Status: binding contract for all modules. Change it only through the Chief Software Architect role.
+
+## 1. Layers
+
+```
+ src/client  src/server            Roblox adapters + presentation (may use Roblox APIs)
+        \     /
+      src/network                  wire formats + validation (pure)
+          |
+ src/vehicles  src/damage  src/world   domain packages (pure Luau, SI units)
+          \      |      /
+            src/physics             vehicle simulation (pure)
+                 |
+        src/core   src/shared       runtime services, units (pure)
+```
+
+* Dependencies point downwards only. No cycles.
+* **Pure** = runs unmodified in the plain `luau` CLI. No `game`, `Instance`, `Vector3`, `task`, `RunService`.
+* Files that touch Roblox live only in `src/client`, `src/server` and `src/roblox` (shared Roblox helpers).
+* `--!strict` everywhere. Requires use relative string paths (`require("../physics/Types")`), which resolve
+  identically in the CLI and in Roblox because `default.project.json` keeps the pure packages siblings under
+  `ReplicatedStorage.Redline`.
+
+## 2. Units and frames
+
+SI everywhere in pure code. `src/shared/Units.luau` is the only conversion point (1 stud = 0.28 m,
+1 RMU = 21.952 kg). `workspace.Gravity` = `Units.ROBLOX_GRAVITY` (35.02).
+Frame: +X right, +Y up, **-Z forward** (Roblox convention). Wheels: 1 FL, 2 FR, 3 RL, 4 RR.
+Vectors are the Luau `vector` primitive (identical to `Vector3` at runtime in Roblox).
+
+## 3. Simulation model
+
+`Vehicle.step(sim, body, controls, query, env, dt) -> (force, torque)` returns the mean wrench for one host step.
+Internally the body runs at >= 240 Hz and tires/drivetrain at 960 Hz, so results do not depend on frame rate.
+It is deterministic and holds all state in `sim` - compatible with both networking modes below.
+
+## 4. Networking
+
+| Mode | How | Status |
+|---|---|---|
+| A. Network ownership (default) | Driver's client owns the chassis and simulates; server validates plausibility | used now |
+| B. Server authority | `Workspace.AuthorityMode = Server`, simulation in `RunService:BindToSimulation` | evaluated in Studio later |
+
+Economy, checkpoints, results, ownership and persistent damage are always decided by the server.
+
+## 5. Condition / damage contract
+
+`Types.Condition` is the ONLY channel from damage and wear into physics. `src/damage` writes it, `src/physics` reads it.
+Impacts are described by `Damage.Impact` (SI, body frame); visual deformation is derived from the same compact record.
+
+## 6. Mesh data contract (`src/roblox/meshes/<vehicle>/`)
+
+Blender exports GLB for the regular import path and also chunked Luau modules so a car can be shown in Studio
+through `EditableMesh` without any uploaded asset.
+
+* Frame: X right, Y up, -Z forward, metres. Origin: ground plane, midway between the axles.
+* `init.luau` returns `{ version = 1, vehicle = id, parts = { Part... } }`
+* `Part = { name, material, pivot = {x,y,z}, vertices = n, triangles = n, chunks = { "chunk module name", ... } }`
+* Every chunk module returns a base64 string (< 190 000 characters). Concatenated and decoded they form, little-endian:
+  `positions i16*3` (unit 0.1 mm, relative to pivot), `normals i8*3` (/127), `uvs u16*2` (/65535), `indices u16*3`.
+  Blocks are stored one after another in that order, each block covering all vertices / triangles.
+* Limits: <= 20 000 triangles and <= 65 535 vertices per part (Roblox mesh limit).
+* Materials: `paint, glass, black_trim, chrome, rubber, rim, brake_disc, caliper, light_front, light_rear, light_indicator,
+  interior_dark, interior_accent, seat_fabric, metal_dark, plate`.
+
+## 7. Quality rules
+
+* A test must be able to fail: assert against hand calculations or physical invariants, not against current output.
+* Data and code are separate: new vehicles, brands, surfaces and parts are data.
+* Values from simulation are `source = "simulated"`, from in-game runs `source = "measured"`. Never mix them.
+* Nothing is called "accepted" until a reviewer who did not write it has checked it.
