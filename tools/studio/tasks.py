@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from common import AGENTS, ROOT, STATUS_LABEL, STATUSES, TASKS, cell, find_cycle, load, report, sync
+from common import AGENTS, ROOT, STATUS_LABEL, STATUSES, TASKS, cell, find_cycle, german_problems, load, report, sync
 
 # Work may start on a dependency that is handed over but not accepted yet; acceptance is stricter.
 HANDED_OVER = ("in_review", "in_test", "accepted")
@@ -28,7 +28,8 @@ def evidence_exists(link, root):
 
 
 def validate(data, roles, root=ROOT):
-    problems, by_id = [], {}
+    problems = german_problems(data["phases"] + data["gates"] + data["tasks"], "id")
+    by_id = {}
     phases = {p["id"] for p in data["phases"]}
     for t in data["tasks"]:
         if t["id"] in by_id:

@@ -3,69 +3,85 @@
  "phases": [
   {
    "id": 0,
-   "title": "Infrastructure"
+   "title": "Infrastructure",
+   "title_de": "Infrastruktur"
   },
   {
    "id": 1,
-   "title": "Core"
+   "title": "Core",
+   "title_de": "Grundsystem"
   },
   {
    "id": 2,
-   "title": "Vehicle physics and test centre"
+   "title": "Vehicle physics and test centre",
+   "title_de": "Fahrphysik und Testzentrum"
   },
   {
    "id": 3,
-   "title": "Damage"
+   "title": "Damage",
+   "title_de": "Schaden"
   },
   {
    "id": 4,
-   "title": "Vehicle production"
+   "title": "Vehicle production",
+   "title_de": "Fahrzeugproduktion"
   },
   {
    "id": 5,
-   "title": "First district"
+   "title": "First district",
+   "title_de": "Erster Stadtteil"
   },
   {
    "id": 6,
-   "title": "Living world and police"
+   "title": "Living world and police",
+   "title_de": "Lebendige Welt und Polizei"
   },
   {
    "id": 7,
-   "title": "Vertical slice"
+   "title": "Vertical slice",
+   "title_de": "Spielbarer Kernausschnitt"
   },
   {
    "id": 8,
-   "title": "Multiplayer"
+   "title": "Multiplayer",
+   "title_de": "Mehrspieler"
   },
   {
    "id": 9,
-   "title": "Economy and monetisation"
+   "title": "Economy and monetisation",
+   "title_de": "Wirtschaft und Monetarisierung"
   },
   {
    "id": 10,
-   "title": "UI and platforms"
+   "title": "UI and platforms",
+   "title_de": "Bedienung und Plattformen"
   },
   {
    "id": 11,
-   "title": "Map expansion"
+   "title": "Map expansion",
+   "title_de": "Kartenerweiterung"
   },
   {
    "id": 12,
-   "title": "Story"
+   "title": "Story",
+   "title_de": "Geschichte"
   },
   {
    "id": 13,
-   "title": "Optimisation and audit"
+   "title": "Optimisation and audit",
+   "title_de": "Optimierung und Prüfung"
   },
   {
    "id": 14,
-   "title": "Beta and release"
+   "title": "Beta and release",
+   "title_de": "Beta und Veröffentlichung"
   }
  ],
  "gates": [
   {
    "id": 1,
    "title": "Car",
+   "title_de": "Auto",
    "question": "A hero car that convinces from outside, inside and in data.",
    "tasks": [
     "T-04-01",
@@ -78,6 +94,7 @@
   {
    "id": 2,
    "title": "Physics",
+   "title_de": "Physik",
    "question": "Handling proven by independent tests and a measured Studio session.",
    "tasks": [
     "T-02-01",
@@ -92,6 +109,7 @@
   {
    "id": 3,
    "title": "Damage",
+   "title_de": "Schaden",
    "question": "Crashes are deterministic, bounded and repairable.",
    "tasks": [
     "T-03-01",
@@ -103,6 +121,7 @@
   {
    "id": 4,
    "title": "World",
+   "title_de": "Welt",
    "question": "A connected district that streams at top speed.",
    "tasks": [
     "T-05-01",
@@ -115,6 +134,7 @@
   {
    "id": 5,
    "title": "Living world",
+   "title_de": "Lebendige Welt",
    "question": "Traffic and people run for a simulated day without jams.",
    "tasks": [
     "T-06-01",
@@ -125,6 +145,7 @@
   {
    "id": 6,
    "title": "Police",
+   "title_de": "Polizei",
    "question": "Pursuit based on perception, always escapable.",
    "tasks": [
     "T-06-05"
@@ -133,6 +154,7 @@
   {
    "id": 7,
    "title": "Multiplayer",
+   "title_de": "Mehrspieler",
    "question": "Smooth, server-decided and resistant to duplication.",
    "tasks": [
     "T-08-01",
@@ -143,6 +165,7 @@
   {
    "id": 8,
    "title": "Gameplay loop",
+   "title_de": "Spielkreislauf",
    "question": "Drive, earn, repair and tune is fun for newcomers.",
    "tasks": [
     "T-07-01",
@@ -153,6 +176,7 @@
   {
    "id": 9,
    "title": "Story",
+   "title_de": "Geschichte",
    "question": "First chapter playable and consistent, free of charge.",
    "tasks": [
     "T-12-01",
@@ -162,6 +186,7 @@
   {
    "id": 10,
    "title": "Release",
+   "title_de": "Veröffentlichung",
    "question": "Audited candidate with rehearsed rollback.",
    "tasks": [
     "T-13-02",
@@ -175,6 +200,7 @@
    "id": "T-00-01",
    "phase": 0,
    "title": "Pinned toolchain and one-command check",
+   "title_de": "Feste Werkzeugversionen und Prüfung mit einem Befehl",
    "owner": "RJ-077",
    "reviewer": "RJ-073",
    "priority": 1,
@@ -196,6 +222,7 @@
    "id": "T-00-02",
    "phase": 0,
    "title": "Architecture contract",
+   "title_de": "Architekturvertrag",
    "owner": "RJ-005",
    "reviewer": "RJ-092",
    "priority": 1,
@@ -216,6 +243,7 @@
    "id": "T-00-03",
    "phase": 0,
    "title": "Agent registry with generator and drift check",
+   "title_de": "Rollenverzeichnis mit Generator und Abgleich",
    "owner": "RJ-006",
    "reviewer": "RJ-080",
    "priority": 1,
@@ -238,6 +266,7 @@
    "id": "T-00-04",
    "phase": 0,
    "title": "Task graph, validation and ready queue",
+   "title_de": "Aufgabengraph, Prüfung und Startreihenfolge",
    "owner": "RJ-006",
    "reviewer": "RJ-080",
    "priority": 1,
@@ -261,6 +290,7 @@
    "id": "T-00-05",
    "phase": 0,
    "title": "REDLINE Development Center dashboard",
+   "title_de": "Dashboard REDLINE Development Center",
    "owner": "RJ-006",
    "reviewer": "RJ-065",
    "priority": 2,
@@ -285,6 +315,7 @@
    "id": "T-00-06",
    "phase": 0,
    "title": "CI workflow on GitHub",
+   "title_de": "Automatische Prüfung auf GitHub",
    "owner": "RJ-077",
    "reviewer": "RJ-078",
    "priority": 1,
@@ -307,6 +338,7 @@
    "id": "T-00-07",
    "phase": 0,
    "title": "Dry-run capable publish workflow",
+   "title_de": "Veröffentlichungsablauf mit Probelauf",
    "owner": "RJ-079",
    "reviewer": "RJ-064",
    "priority": 2,
@@ -331,6 +363,7 @@
    "id": "T-00-08",
    "phase": 0,
    "title": "Create Roblox staging experience, API key and GitHub environments",
+   "title_de": "Roblox-Testspiel, API-Schlüssel und GitHub-Umgebungen einrichten",
    "owner": "RJ-079",
    "reviewer": "RJ-064",
    "priority": 2,
@@ -345,12 +378,14 @@
    "status": "blocked",
    "evidence": [],
    "blocker": "Owner action: the stored key lacks universe:publish and no place id is set. Steps in DEPLOYMENT.md, sections 1 to 3",
+   "blocker_de": "Hier brauchen wir dich: Dem gespeicherten Schlüssel fehlt das Recht universe:publish, und es ist keine Place-ID hinterlegt. Die Schritte stehen in DEPLOYMENT.md, Abschnitte 1 bis 3.",
    "acceptedBy": null
   },
   {
    "id": "T-00-09",
    "phase": 0,
    "title": "Security and permission baseline",
+   "title_de": "Grundschutz für Sicherheit und Berechtigungen",
    "owner": "RJ-064",
    "reviewer": "RJ-080",
    "priority": 2,
@@ -371,6 +406,7 @@
    "id": "T-01-01",
    "phase": 1,
    "title": "Core runtime: signals, scheduler, services, logging, random",
+   "title_de": "Kernlaufzeit: Signale, Zeitplanung, Dienste, Protokoll, Zufall",
    "owner": "RJ-005",
    "reviewer": "RJ-092",
    "priority": 1,
@@ -382,19 +418,21 @@
     "Runs in the luau CLI.",
     "Cleanup releases every connection."
    ],
-   "status": "in_review",
+   "status": "accepted",
    "evidence": [
     "docs/CORE.md",
     "tests/core_services.spec.luau",
-    "commit:d878760"
+    "commit:d878760",
+    "commit:f97cd55"
    ],
    "blocker": null,
-   "acceptedBy": null
+   "acceptedBy": "RJ-092"
   },
   {
    "id": "T-01-02",
    "phase": 1,
    "title": "Shared units and types",
+   "title_de": "Gemeinsame Einheiten und Typen",
    "owner": "RJ-005",
    "reviewer": "RJ-092",
    "priority": 1,
@@ -418,6 +456,7 @@
    "id": "T-01-03",
    "phase": 1,
    "title": "Versioned profile schema and migration",
+   "title_de": "Versioniertes Spielerprofil mit Migration",
    "owner": "RJ-059",
    "reviewer": "RJ-076",
    "priority": 1,
@@ -437,6 +476,7 @@
    "id": "T-01-04",
    "phase": 1,
    "title": "Network protocol validation helpers",
+   "title_de": "Prüffunktionen für das Netzwerkprotokoll",
    "owner": "RJ-057",
    "reviewer": "RJ-076",
    "priority": 2,
@@ -447,8 +487,12 @@
     "Types, ranges, rates and ownership are checked.",
     "Fuzzed payloads never raise an error."
    ],
-   "status": "in_progress",
-   "evidence": [],
+   "status": "in_review",
+   "evidence": [
+    "tests/network_protocol.spec.luau",
+    "tests/network_movement.spec.luau",
+    "commit:12579e0"
+   ],
    "blocker": null,
    "acceptedBy": null
   },
@@ -456,6 +500,7 @@
    "id": "T-01-05",
    "phase": 1,
    "title": "Roblox boot path and service adapters",
+   "title_de": "Startablauf in Roblox und Dienstanbindung",
    "owner": "RJ-008",
    "reviewer": "RJ-092",
    "priority": 1,
@@ -477,6 +522,7 @@
    "id": "T-01-06",
    "phase": 1,
    "title": "Localisation base with German, English, Japanese",
+   "title_de": "Sprachgrundlage für Deutsch, Englisch und Japanisch",
    "owner": "RJ-070",
    "reviewer": "RJ-099",
    "priority": 3,
@@ -496,6 +542,7 @@
    "id": "T-02-01",
    "phase": 2,
    "title": "Vehicle physics core",
+   "title_de": "Kern der Fahrphysik",
    "owner": "RJ-009",
    "reviewer": "RJ-083",
    "priority": 1,
@@ -514,7 +561,9 @@
     "tests/physics_vehicle.spec.luau",
     "tests/physics_tire.spec.luau",
     "tests/physics_drivetrain.spec.luau",
-    "commit:5796d34"
+    "commit:5796d34",
+    "tests/physics_regression.spec.luau",
+    "commit:e7e95fe"
    ],
    "blocker": null,
    "acceptedBy": null
@@ -523,6 +572,7 @@
    "id": "T-02-02",
    "phase": 2,
    "title": "Independent physics test suite",
+   "title_de": "Unabhängige Testreihe für die Physik",
    "owner": "RJ-074",
    "reviewer": "RJ-073",
    "priority": 1,
@@ -543,6 +593,7 @@
    "id": "T-02-03",
    "phase": 2,
    "title": "Tire model review and sweep",
+   "title_de": "Prüfung und Durchlauf des Reifenmodells",
    "owner": "RJ-010",
    "reviewer": "RJ-085",
    "priority": 1,
@@ -562,6 +613,7 @@
    "id": "T-02-04",
    "phase": 2,
    "title": "Suspension model separated and verified",
+   "title_de": "Eigenständiges und geprüftes Fahrwerksmodell",
    "owner": "RJ-011",
    "reviewer": "RJ-084",
    "priority": 2,
@@ -581,6 +633,7 @@
    "id": "T-02-05",
    "phase": 2,
    "title": "Engine, gearbox and differential calibration",
+   "title_de": "Abstimmung von Motor, Getriebe und Differenzial",
    "owner": "RJ-012",
    "reviewer": "RJ-082",
    "priority": 1,
@@ -600,6 +653,7 @@
    "id": "T-02-06",
    "phase": 2,
    "title": "Aero, brakes and assists verification",
+   "title_de": "Prüfung von Aerodynamik, Bremsen und Fahrhilfen",
    "owner": "RJ-016",
    "reviewer": "RJ-083",
    "priority": 2,
@@ -620,6 +674,7 @@
    "id": "T-02-07",
    "phase": 2,
    "title": "Thermal model for coolant, oil and gearbox",
+   "title_de": "Wärmemodell für Kühlmittel, Öl und Getriebe",
    "owner": "RJ-022",
    "reviewer": "RJ-083",
    "priority": 3,
@@ -639,6 +694,7 @@
    "id": "T-02-08",
    "phase": 2,
    "title": "Virtual proving ground",
+   "title_de": "Virtuelles Testgelände",
    "owner": "RJ-009",
    "reviewer": "RJ-074",
    "priority": 2,
@@ -661,6 +717,7 @@
    "id": "T-02-09",
    "phase": 2,
    "title": "Vehicle controller and proving ground in Roblox",
+   "title_de": "Fahrzeugsteuerung und Testgelände in Roblox",
    "owner": "RJ-008",
    "reviewer": "RJ-074",
    "priority": 1,
@@ -682,6 +739,7 @@
    "id": "T-02-10",
    "phase": 2,
    "title": "Telemetry view and in-game test centre UI",
+   "title_de": "Telemetrie und Bedienung des Testzentrums im Spiel",
    "owner": "RJ-066",
    "reviewer": "RJ-099",
    "priority": 2,
@@ -701,6 +759,7 @@
    "id": "T-02-11",
    "phase": 2,
    "title": "Input curves for touch, pad and keyboard",
+   "title_de": "Eingabekurven für Touch, Gamepad und Tastatur",
    "owner": "RJ-067",
    "reviewer": "RJ-099",
    "priority": 2,
@@ -720,6 +779,7 @@
    "id": "T-02-12",
    "phase": 2,
    "title": "First Studio session with measured baseline",
+   "title_de": "Erster Lauf in Studio mit gemessenen Ausgangswerten",
    "owner": "RJ-074",
    "reviewer": "RJ-080",
    "priority": 1,
@@ -739,6 +799,7 @@
    "id": "T-02-13",
    "phase": 2,
    "title": "Physics performance benchmark",
+   "title_de": "Leistungsmessung der Physik",
    "owner": "RJ-071",
    "reviewer": "RJ-080",
    "priority": 2,
@@ -758,6 +819,7 @@
    "id": "T-03-01",
    "phase": 3,
    "title": "Impact, component and wear model",
+   "title_de": "Modell für Aufprall, Bauteile und Verschleiß",
    "owner": "RJ-017",
    "reviewer": "RJ-086",
    "priority": 1,
@@ -773,7 +835,8 @@
    "evidence": [
     "DAMAGE_SPECIFICATION.md",
     "tests/damage_model.spec.luau",
-    "commit:b115f9a"
+    "commit:b115f9a",
+    "commit:1768be4"
    ],
    "blocker": null,
    "acceptedBy": null
@@ -782,6 +845,7 @@
    "id": "T-03-02",
    "phase": 3,
    "title": "Collision adapter for Roblox contacts",
+   "title_de": "Anbindung an Kollisionen in Roblox",
    "owner": "RJ-017",
    "reviewer": "RJ-086",
    "priority": 1,
@@ -802,6 +866,7 @@
    "id": "T-03-03",
    "phase": 3,
    "title": "Deterministic body deformation",
+   "title_de": "Reproduzierbare Karosserieverformung",
    "owner": "RJ-018",
    "reviewer": "RJ-086",
    "priority": 1,
@@ -823,6 +888,7 @@
    "id": "T-03-04",
    "phase": 3,
    "title": "Detachable parts, glass, sparks and debris",
+   "title_de": "Lösbare Teile, Glas, Funken und Trümmer",
    "owner": "RJ-020",
    "reviewer": "RJ-086",
    "priority": 2,
@@ -843,6 +909,7 @@
    "id": "T-03-05",
    "phase": 3,
    "title": "Long-term wear and maintenance",
+   "title_de": "Langzeitverschleiß und Wartung",
    "owner": "RJ-021",
    "reviewer": "RJ-074",
    "priority": 2,
@@ -863,6 +930,7 @@
    "id": "T-03-06",
    "phase": 3,
    "title": "Inspection, repair and replacement",
+   "title_de": "Diagnose, Reparatur und Austausch",
    "owner": "RJ-023",
    "reviewer": "RJ-075",
    "priority": 2,
@@ -882,6 +950,7 @@
    "id": "T-03-07",
    "phase": 3,
    "title": "Damage codec and late-join sync",
+   "title_de": "Schadensdaten übertragen, auch bei spätem Beitritt",
    "owner": "RJ-024",
    "reviewer": "RJ-076",
    "priority": 2,
@@ -902,6 +971,7 @@
    "id": "T-03-08",
    "phase": 3,
    "title": "Crash matrix from 5 to 250 km/h",
+   "title_de": "Crash-Testreihe von 5 bis 250 km/h",
    "owner": "RJ-086",
    "reviewer": "RJ-074",
    "priority": 1,
@@ -922,6 +992,7 @@
    "id": "T-04-01",
    "phase": 4,
    "title": "Vehicle data schema and catalog of fictional cars",
+   "title_de": "Datenschema und Katalog fiktiver Autos",
    "owner": "RJ-009",
    "reviewer": "RJ-082",
    "priority": 1,
@@ -933,8 +1004,12 @@
     "Brands and names are fictional.",
     "Values are plausible for class and era."
    ],
-   "status": "in_progress",
-   "evidence": [],
+   "status": "in_review",
+   "evidence": [
+    "VEHICLE_DESIGN_BIBLE.md",
+    "tests/vehicles_catalog.spec.luau",
+    "commit:31a4ede"
+   ],
    "blocker": null,
    "acceptedBy": null
   },
@@ -942,6 +1017,7 @@
    "id": "T-04-02",
    "phase": 4,
    "title": "Design sheets for manufacturers and hero car",
+   "title_de": "Entwurfsblätter für Hersteller und Hauptfahrzeug",
    "owner": "RJ-025",
    "reviewer": "RJ-004",
    "priority": 1,
@@ -959,6 +1035,7 @@
    "id": "T-04-03",
    "phase": 4,
    "title": "Hero car exterior model",
+   "title_de": "Außenmodell des Hauptfahrzeugs",
    "owner": "RJ-026",
    "reviewer": "RJ-087",
    "priority": 1,
@@ -977,6 +1054,7 @@
    "id": "T-04-04",
    "phase": 4,
    "title": "Hero car interior and cockpit view",
+   "title_de": "Innenraum und Cockpitansicht des Hauptfahrzeugs",
    "owner": "RJ-027",
    "reviewer": "RJ-081",
    "priority": 2,
@@ -996,6 +1074,7 @@
    "id": "T-04-05",
    "phase": 4,
    "title": "Hero car mechanical parts and wheels",
+   "title_de": "Technik und Räder des Hauptfahrzeugs",
    "owner": "RJ-028",
    "reviewer": "RJ-082",
    "priority": 2,
@@ -1015,6 +1094,7 @@
    "id": "T-04-06",
    "phase": 4,
    "title": "Reproducible Blender export to chunked mesh modules",
+   "title_de": "Reproduzierbarer Blender-Export in Mesh-Module",
    "owner": "RJ-029",
    "reviewer": "RJ-087",
    "priority": 1,
@@ -1034,6 +1114,7 @@
    "id": "T-04-07",
    "phase": 4,
    "title": "Paint, rubber, glass and light materials",
+   "title_de": "Materialien für Lack, Gummi, Glas und Licht",
    "owner": "RJ-030",
    "reviewer": "RJ-081",
    "priority": 2,
@@ -1053,6 +1134,7 @@
    "id": "T-04-08",
    "phase": 4,
    "title": "Asset validator and manifests",
+   "title_de": "Asset-Prüfung und Manifeste",
    "owner": "RJ-032",
    "reviewer": "RJ-080",
    "priority": 1,
@@ -1072,6 +1154,7 @@
    "id": "T-04-09",
    "phase": 4,
    "title": "Tuning parts with real physics inputs",
+   "title_de": "Tuningteile mit echter Wirkung auf die Physik",
    "owner": "RJ-031",
    "reviewer": "RJ-082",
    "priority": 2,
@@ -1082,8 +1165,11 @@
     "Parts change spec fields only.",
     "Every part has a trade-off."
    ],
-   "status": "in_progress",
-   "evidence": [],
+   "status": "in_review",
+   "evidence": [
+    "tests/vehicles_tuning_parts.spec.luau",
+    "commit:31a4ede"
+   ],
    "blocker": null,
    "acceptedBy": null
   },
@@ -1091,6 +1177,7 @@
    "id": "T-04-10",
    "phase": 4,
    "title": "Engine and tire sound from telemetry",
+   "title_de": "Motor- und Reifenklang aus Telemetrie",
    "owner": "RJ-055",
    "reviewer": "RJ-082",
    "priority": 2,
@@ -1111,6 +1198,7 @@
    "id": "T-04-11",
    "phase": 4,
    "title": "Vehicle production line for the first five cars",
+   "title_de": "Produktionsablauf für die ersten fünf Autos",
    "owner": "RJ-025",
    "reviewer": "RJ-081",
    "priority": 3,
@@ -1131,6 +1219,7 @@
    "id": "T-05-01",
    "phase": 5,
    "title": "District concept and road graph",
+   "title_de": "Stadtteilkonzept und Straßennetz",
    "owner": "RJ-037",
    "reviewer": "RJ-091",
    "priority": 1,
@@ -1150,6 +1239,7 @@
    "id": "T-05-02",
    "phase": 5,
    "title": "Modular building and street kit",
+   "title_de": "Modularer Baukasten für Gebäude und Straßen",
    "owner": "RJ-036",
    "reviewer": "RJ-081",
    "priority": 2,
@@ -1170,6 +1260,7 @@
    "id": "T-05-03",
    "phase": 5,
    "title": "Terrain and landscape around the district",
+   "title_de": "Gelände und Landschaft um den Stadtteil",
    "owner": "RJ-038",
    "reviewer": "RJ-091",
    "priority": 3,
@@ -1189,6 +1280,7 @@
    "id": "T-05-04",
    "phase": 5,
    "title": "Day, night and weather with grip effect",
+   "title_de": "Tag, Nacht und Wetter mit Einfluss auf die Haftung",
    "owner": "RJ-039",
    "reviewer": "RJ-075",
    "priority": 2,
@@ -1209,6 +1301,7 @@
    "id": "T-05-05",
    "phase": 5,
    "title": "Streaming at top speed",
+   "title_de": "Nachladen der Welt bei Höchstgeschwindigkeit",
    "owner": "RJ-040",
    "reviewer": "RJ-091",
    "priority": 1,
@@ -1228,6 +1321,7 @@
    "id": "T-05-06",
    "phase": 5,
    "title": "District lighting and ambience",
+   "title_de": "Licht und Klangkulisse des Stadtteils",
    "owner": "RJ-034",
    "reviewer": "RJ-081",
    "priority": 2,
@@ -1247,6 +1341,7 @@
    "id": "T-06-01",
    "phase": 6,
    "title": "World clock, population budget and simulation tiers",
+   "title_de": "Weltuhr, Bevölkerungsbudget und Simulationsstufen",
    "owner": "RJ-041",
    "reviewer": "RJ-075",
    "priority": 1,
@@ -1266,6 +1361,7 @@
    "id": "T-06-02",
    "phase": 6,
    "title": "Navigation for road and sidewalk",
+   "title_de": "Wegfindung für Straße und Gehweg",
    "owner": "RJ-045",
    "reviewer": "RJ-091",
    "priority": 1,
@@ -1285,6 +1381,7 @@
    "id": "T-06-03",
    "phase": 6,
    "title": "Traffic with signals and junction rules",
+   "title_de": "Verkehr mit Ampeln und Vorfahrtsregeln",
    "owner": "RJ-044",
    "reviewer": "RJ-090",
    "priority": 1,
@@ -1305,6 +1402,7 @@
    "id": "T-06-04",
    "phase": 6,
    "title": "Pedestrians and crowds",
+   "title_de": "Fußgänger und Menschenmengen",
    "owner": "RJ-042",
    "reviewer": "RJ-088",
    "priority": 2,
@@ -1325,6 +1423,7 @@
    "id": "T-06-05",
    "phase": 6,
    "title": "Police perception, search and pursuit",
+   "title_de": "Polizei: Wahrnehmung, Suche und Verfolgung",
    "owner": "RJ-047",
    "reviewer": "RJ-088",
    "priority": 1,
@@ -1345,6 +1444,7 @@
    "id": "T-06-06",
    "phase": 6,
    "title": "Named locals and reputation",
+   "title_de": "Namentliche Einwohner und Ruf",
    "owner": "RJ-048",
    "reviewer": "RJ-088",
    "priority": 3,
@@ -1364,6 +1464,7 @@
    "id": "T-07-01",
    "phase": 7,
    "title": "Race loop with checkpoints, result and reward",
+   "title_de": "Rennablauf mit Kontrollpunkten, Ergebnis und Belohnung",
    "owner": "RJ-050",
    "reviewer": "RJ-075",
    "priority": 1,
@@ -1384,6 +1485,7 @@
    "id": "T-07-02",
    "phase": 7,
    "title": "Racing opponents using the same physics",
+   "title_de": "Renngegner mit derselben Physik",
    "owner": "RJ-046",
    "reviewer": "RJ-088",
    "priority": 1,
@@ -1404,6 +1506,7 @@
    "id": "T-07-03",
    "phase": 7,
    "title": "Workshop loop: earn, repair, tune, drive",
+   "title_de": "Werkstattkreislauf: verdienen, reparieren, tunen, fahren",
    "owner": "RJ-049",
    "reviewer": "RJ-099",
    "priority": 1,
@@ -1425,6 +1528,7 @@
    "id": "T-07-04",
    "phase": 7,
    "title": "Persistent profile in the slice",
+   "title_de": "Gespeichertes Profil im Kernausschnitt",
    "owner": "RJ-059",
    "reviewer": "RJ-076",
    "priority": 1,
@@ -1444,6 +1548,7 @@
    "id": "T-07-05",
    "phase": 7,
    "title": "Vertical slice playtest and verdict",
+   "title_de": "Spieltest und Urteil zum Kernausschnitt",
    "owner": "RJ-002",
    "reviewer": "RJ-099",
    "priority": 1,
@@ -1468,6 +1573,7 @@
    "id": "T-08-01",
    "phase": 8,
    "title": "Vehicle state replication",
+   "title_de": "Übertragung des Fahrzeugzustands",
    "owner": "RJ-058",
    "reviewer": "RJ-076",
    "priority": 1,
@@ -1488,6 +1594,7 @@
    "id": "T-08-02",
    "phase": 8,
    "title": "Server plausibility and anti-cheat",
+   "title_de": "Plausibilitätsprüfung und Betrugsschutz auf dem Server",
    "owner": "RJ-063",
    "reviewer": "RJ-076",
    "priority": 1,
@@ -1507,6 +1614,7 @@
    "id": "T-08-03",
    "phase": 8,
    "title": "Evaluation of server authority mode",
+   "title_de": "Bewertung des Modus Server Authority",
    "owner": "RJ-057",
    "reviewer": "RJ-092",
    "priority": 2,
@@ -1526,6 +1634,7 @@
    "id": "T-08-04",
    "phase": 8,
    "title": "Matchmaking, parties and rejoin",
+   "title_de": "Spielersuche, Gruppen und Wiederbeitritt",
    "owner": "RJ-060",
    "reviewer": "RJ-076",
    "priority": 2,
@@ -1545,6 +1654,7 @@
    "id": "T-09-01",
    "phase": 9,
    "title": "Ledger economy with balanced prices",
+   "title_de": "Wirtschaft mit Buchungsjournal und ausgewogenen Preisen",
    "owner": "RJ-061",
    "reviewer": "RJ-096",
    "priority": 1,
@@ -1564,6 +1674,7 @@
    "id": "T-09-02",
    "phase": 9,
    "title": "Trading, garage and property",
+   "title_de": "Handel, Garage und Immobilien",
    "owner": "RJ-061",
    "reviewer": "RJ-096",
    "priority": 3,
@@ -1584,6 +1695,7 @@
    "id": "T-09-03",
    "phase": 9,
    "title": "Receipts and optional purchases",
+   "title_de": "Kaufbelege und freiwillige Käufe",
    "owner": "RJ-062",
    "reviewer": "RJ-098",
    "priority": 2,
@@ -1605,6 +1717,7 @@
    "id": "T-10-01",
    "phase": 10,
    "title": "Complete menu, map and onboarding",
+   "title_de": "Vollständiges Menü, Karte und Einstieg",
    "owner": "RJ-065",
    "reviewer": "RJ-099",
    "priority": 1,
@@ -1624,6 +1737,7 @@
    "id": "T-10-02",
    "phase": 10,
    "title": "Phone and tablet tiers",
+   "title_de": "Qualitätsstufen für Handy und Tablet",
    "owner": "RJ-068",
    "reviewer": "RJ-094",
    "priority": 1,
@@ -1642,6 +1756,7 @@
    "id": "T-10-03",
    "phase": 10,
    "title": "Console and gamepad completion",
+   "title_de": "Vollständig spielbar auf Konsole und mit Gamepad",
    "owner": "RJ-069",
    "reviewer": "RJ-095",
    "priority": 2,
@@ -1660,6 +1775,7 @@
    "id": "T-10-04",
    "phase": 10,
    "title": "Accessibility and full localisation",
+   "title_de": "Barrierefreiheit und vollständige Übersetzung",
    "owner": "RJ-070",
    "reviewer": "RJ-099",
    "priority": 2,
@@ -1679,6 +1795,7 @@
    "id": "T-11-01",
    "phase": 11,
    "title": "Mountain pass and expressway regions",
+   "title_de": "Regionen Bergpass und Stadtautobahn",
    "owner": "RJ-037",
    "reviewer": "RJ-091",
    "priority": 2,
@@ -1699,6 +1816,7 @@
    "id": "T-11-02",
    "phase": 11,
    "title": "Port and rural regions",
+   "title_de": "Regionen Hafen und Land",
    "owner": "RJ-035",
    "reviewer": "RJ-081",
    "priority": 3,
@@ -1717,6 +1835,7 @@
    "id": "T-12-01",
    "phase": 12,
    "title": "Mission framework",
+   "title_de": "Missionssystem",
    "owner": "RJ-051",
    "reviewer": "RJ-075",
    "priority": 2,
@@ -1736,6 +1855,7 @@
    "id": "T-12-02",
    "phase": 12,
    "title": "Career story, chapter one",
+   "title_de": "Karrieregeschichte, Kapitel eins",
    "owner": "RJ-052",
    "reviewer": "RJ-097",
    "priority": 2,
@@ -1756,6 +1876,7 @@
    "id": "T-12-03",
    "phase": 12,
    "title": "Remaining chapters, cinematics and voices",
+   "title_de": "Weitere Kapitel, Zwischensequenzen und Stimmen",
    "owner": "RJ-054",
    "reviewer": "RJ-093",
    "priority": 3,
@@ -1776,6 +1897,7 @@
    "id": "T-13-01",
    "phase": 13,
    "title": "Optimisation pass against budgets",
+   "title_de": "Optimierung bis zur Einhaltung der Budgets",
    "owner": "RJ-071",
    "reviewer": "RJ-080",
    "priority": 1,
@@ -1796,6 +1918,7 @@
    "id": "T-13-02",
    "phase": 13,
    "title": "Security, licence and policy audit",
+   "title_de": "Prüfung von Sicherheit, Lizenzen und Richtlinien",
    "owner": "RJ-064",
    "reviewer": "RJ-080",
    "priority": 1,
@@ -1815,6 +1938,7 @@
    "id": "T-13-03",
    "phase": 13,
    "title": "Full regression and long-run test",
+   "title_de": "Vollständiger Regressions- und Dauertest",
    "owner": "RJ-073",
    "reviewer": "RJ-080",
    "priority": 1,
@@ -1834,6 +1958,7 @@
    "id": "T-14-01",
    "phase": 14,
    "title": "Closed beta with real players",
+   "title_de": "Geschlossene Beta mit echten Spielern",
    "owner": "RJ-002",
    "reviewer": "RJ-099",
    "priority": 1,
@@ -1854,6 +1979,7 @@
    "id": "T-14-02",
    "phase": 14,
    "title": "Release candidate and rollback rehearsal",
+   "title_de": "Veröffentlichungskandidat und geprobter Rückweg",
    "owner": "RJ-079",
    "reviewer": "RJ-100",
    "priority": 1,
@@ -1873,6 +1999,7 @@
    "id": "T-14-03",
    "phase": 14,
    "title": "Production release",
+   "title_de": "Öffentliche Veröffentlichung",
    "owner": "RJ-001",
    "reviewer": "RJ-100",
    "priority": 1,

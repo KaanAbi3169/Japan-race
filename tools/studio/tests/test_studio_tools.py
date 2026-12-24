@@ -3,7 +3,9 @@ import contextlib
 import copy
 import io
 import json
+import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -235,6 +237,53 @@ class Dashboard(Workspace):
         self.assertIn("default-src 'none'", page)
         for forbidden in ("<link", "@import", "fetch(", "XMLHttpRequest", "innerHTML", "src=\"http"):
             self.assertNotIn(forbidden, page)
+
+    def test_statuses_and_german_titles(self):
+        page = build_dashboard.build(self.root)
+        self.assertIn('<html lang="de">', page)
+        labels = re.search(r"const LABEL = \{(.*?)\};", page)[1]
+        self.assertEqual(re.findall(r'(\w+): "([^"]+)"', labels), [
+            ("planned", "Geplant"), ("ready", "Bereit"), ("in_progress", "In Bearbeitung"), ("waiting", "Wartet auf Abhängigkeit"),
+            ("in_review", "In Review"), ("in_test", "In Test"), ("blocked", "Blockiert"), ("accepted", "Abgenommen")])
+        data = load(TASKS)
+        for item in data["phases"] + data["gates"] + data["tasks"] + load(AGENTS)["agents"]:
+            self.assertTrue(item.get("title_de"), item["id"])
+        for name in ("AGENT_REGISTRY.md", "TASK_STATUS.md"):
+            self.assertNotIn(data["tasks"][0]["title_de"], (ROOT / name).read_text(encoding="utf-8"))
+
+    def test_empty_german_title_is_rejected(self):
+        data = load(TASKS)
+        data["gates"][0]["title_de"] = " "
+        self.assertIn("title_de", "\n".join(task_tool.validate(data, {a["id"] for a in load(AGENTS)["agents"]})))
+
+    def test_needle_has_no_motion(self):
+        """Runs everywhere: nothing in the page may move the gauge away from the value in the data."""
+        template = (ROOT / "tools/studio/dashboard_template.html").read_text(encoding="utf-8")
+        self.assertNotRegex(template, r"animation|@keyframes|<animate|\.animate\(")
+        for rule in re.findall(r"[^{}]*needle[^{}]*\{[^}]*\}", template.split("</style>")[0]):
+            self.assertNotRegex(rule, r"transform|transition|rotate")
+
+    def test_rendered_needle_and_layout(self):
+        """Compares the drawn needle with the data in Chromium, frame by frame, and checks four screen widths."""
+        node = shutil.which("node")
+        if not node or subprocess.run([node, "-e", "require('playwright')"], capture_output=True).returncode:
+            self.skipTest("node with playwright is not installed")
+        original = load(TASKS)
+        original["tasks"][0].pop("title_de")  # exercises the English fallback
+        for passed in (0, 3, 10):
+            data = copy.deepcopy(original)
+            done = {t for g in data["gates"][:passed] for t in g["tasks"]}
+            for task in data["tasks"]:
+                if task["id"] in done:
+                    task["status"] = "accepted"
+            (self.root / TASKS).write_text(json.dumps(data))
+            page = self.root / f"{passed}.html"
+            page.write_text(build_dashboard.build(self.root), encoding="utf-8")
+            angle = -120 + 240 * passed / len(data["gates"])
+            with self.subTest(passed=passed):
+                run = subprocess.run([node, str(Path(__file__).with_name("dashboard_browser.js")), str(page), str(angle), "T-00-01 " + original["tasks"][0]["title"]],
+                                     capture_output=True, text=True, timeout=180)
+                self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
 
     def test_empty_project_is_reported_as_empty(self):
         found = build_dashboard.collect(self.root)

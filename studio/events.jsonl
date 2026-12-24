@@ -13,3 +13,10 @@
 {"time": "2026-12-24T23:28:40.582Z", "agent": "core-reviewer", "roles": ["RJ-092"], "task": "T-01-01", "event": "reviewed", "note": "ACCEPT WITH CONDITIONS, 11 findings"}
 {"time": "2026-12-24T23:29:05.274Z", "agent": "studio-infra", "roles": ["RJ-006", "RJ-077", "RJ-079"], "task": "T-00-05", "event": "handed_over", "note": "registry, tasks, dashboard, CI and docs delivered"}
 {"time": "2026-12-24T23:29:54.949Z", "agent": "damage-reviewer", "roles": ["RJ-086"], "task": "T-03-01", "event": "reviewed", "note": "ACCEPT WITH CONDITIONS, 12 findings"}
+{"time": "2026-12-24T23:35:40Z", "agent": "core-runtime", "roles": ["RJ-005"], "task": "T-01-01", "event": "handed_over", "note": "11 review findings fixed, 100 core tests passing"}
+{"time": "2026-12-24T23:35:40Z", "agent": "core-reviewer", "roles": ["RJ-092"], "task": "T-01-01", "event": "started", "note": "re-review of the fixes"}
+{"time": "2026-12-24T23:38:30Z", "agent": "roblox-runtime", "roles": ["RJ-008"], "task": "T-02-09", "event": "handed_over", "note": "Roblox runtime delivered, builds and type-checks, not run in Studio"}
+{"time": "2026-12-24T23:39:59Z", "agent": "damage-model", "roles": ["RJ-017"], "task": "T-03-01", "event": "handed_over", "note": "12 review findings fixed, 62 damage tests passing"}
+{"time": "2026-12-24T23:39:59Z", "agent": "vehicle-data", "roles": ["RJ-009", "RJ-031"], "task": "T-04-01", "event": "handed_over", "note": "seven cars, 52 functional tuning parts, export check"}
+{"time": "2026-12-24T23:39:59Z", "agent": "studio-infra", "roles": ["RJ-006"], "task": "T-00-05", "event": "handed_over", "note": "dashboard in German, needle fixed"}
+{"time": "2026-12-24T23:39:59Z", "agent": "core-reviewer", "roles": ["RJ-092"], "task": "T-01-01", "event": "accepted", "note": "re-review of f97cd55: ACCEPT, offline only"}

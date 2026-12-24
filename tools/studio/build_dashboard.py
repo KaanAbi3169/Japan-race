@@ -3,7 +3,8 @@
 
 Usage: build_dashboard.py [--github-dir build/github] [--out dashboard/index.html]
 --github-dir may hold saved answers of the GitHub API: runs.json (/actions/runs) and pulls.json (/pulls).
-A source that is missing is shown as missing; nothing is estimated.
+A source that is missing is shown as missing; nothing is estimated. The page is in German because the owner reads it;
+it prefers title_de and falls back to the English title.
 """
 import argparse
 import base64
@@ -32,7 +33,7 @@ def iso(timestamp):
 
 def tail(path, limit=MAX_LOG):
     text = re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", path.read_text(encoding="utf-8", errors="replace"))
-    return text if len(text) <= limit else f"[first {len(text) - limit} characters omitted]\n{text[-limit:]}"
+    return text if len(text) <= limit else f"[die ersten {len(text) - limit} Zeichen fehlen hier]\n{text[-limit:]}"
 
 
 def safe_url(url):
@@ -98,7 +99,7 @@ def collect_assets(root):
     for path in sorted((base / "manifests").glob("**/*.json")):
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
-            error = None if isinstance(data, dict) else "manifest is not an object"
+            error = None if isinstance(data, dict) else "Das Manifest ist kein JSON-Objekt"
         except (json.JSONDecodeError, UnicodeDecodeError) as problem:
             data, error = {}, str(problem)
         data = data if isinstance(data, dict) else {}
@@ -112,7 +113,7 @@ def collect_assets(root):
         home = next((a for a in assets if a["key"] in name), None)
         if home is None:
             home = {"name": image.parent.relative_to(root).as_posix(), "key": image.parent.as_posix(), "file": None,
-                    "facts": {}, "error": "no manifest", "images": [], "time": iso(image.stat().st_mtime)}
+                    "facts": {}, "error": "Manifest fehlt", "images": [], "time": iso(image.stat().st_mtime)}
             assets.append(home)
         data = thumbnail(image) if used < MAX_IMAGES else None
         used += data is not None
@@ -188,11 +189,11 @@ def collect(root=ROOT, github_dir=None):
         "decisions": decisions, "issues": issues, "git": history,
         "sources": {
             "tasks": source(TASKS, True, mtime(TASKS)), "agents": source(AGENTS, True, mtime(AGENTS)),
-            "events": source(EVENTS, events, mtime(EVENTS)), "checks": source("build/check, written by tools/check.sh", checks, latest(checks)),
-            "runs": source("GitHub API answer saved in build/github", runs or pulls), "benchmarks": source("build/benchmarks, benchmarks/results", benchmarks, latest(benchmarks)),
-            "assets": source("assets/manifests and preview images in assets", assets, latest(assets)), "vehicles": source("src/vehicles/catalog, src/roblox/meshes", vehicles),
-            "decisions": source("MASTER_PLAN.md, docs/tech-decisions", decisions, mtime("MASTER_PLAN.md")),
-            "issues": source("KNOWN_ISSUES.md", issues, mtime("KNOWN_ISSUES.md")), "git": source("git log and git branch", history["commits"])}}
+            "events": source(EVENTS, events, mtime(EVENTS)), "checks": source("build/check, geschrieben von tools/check.sh", checks, latest(checks)),
+            "runs": source("gespeicherte Antwort der GitHub-API in build/github", runs or pulls), "benchmarks": source("build/benchmarks und benchmarks/results", benchmarks, latest(benchmarks)),
+            "assets": source("assets/manifests und Vorschaubilder in assets", assets, latest(assets)), "vehicles": source("src/vehicles/catalog und src/roblox/meshes", vehicles),
+            "decisions": source("MASTER_PLAN.md und docs/tech-decisions (englisch)", decisions, mtime("MASTER_PLAN.md")),
+            "issues": source("KNOWN_ISSUES.md (englisch)", issues, mtime("KNOWN_ISSUES.md")), "git": source("git log und git branch", history["commits"])}}
 
 
 def embed(data):

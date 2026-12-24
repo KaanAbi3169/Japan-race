@@ -41,6 +41,12 @@ def find_cycle(graph):
     return None
 
 
+def german_problems(items, key):
+    """title_de is optional, but an empty or non-text value would show up as a blank title."""
+    return [f"{item.get(key)}: title_de must be non-empty text or left out" for item in items
+            if "title_de" in item and not (isinstance(item["title_de"], str) and item["title_de"].strip())]
+
+
 def cell(text):
     """Escape text for a Markdown table cell."""
     return str(text).replace("|", "\\|").replace("\n", " ")

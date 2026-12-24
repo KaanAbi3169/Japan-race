@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from common import AGENTS, ROOT, cell, find_cycle, load, report, sync
+from common import AGENTS, ROOT, cell, find_cycle, german_problems, load, report, sync
 
 MARKER = "<!-- Generated from studio/agents.json by tools/studio/generate_agents.py. Do not edit. -->"
 KINDS = ("owner", "qa", "reviewer")
@@ -37,7 +37,7 @@ def overlaps(a, b):
 
 
 def validate(agents):
-    problems = []
+    problems = german_problems(agents, "id")
     by_id = {}
     seen = {"slug": {}, "name": {}, "path": {}, "mission": {}, "testDuty": {}, "improvementDuty": {}}
 
