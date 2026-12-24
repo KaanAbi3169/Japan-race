@@ -1,7 +1,7 @@
 --!strict
 --[[
 	2D grid (x, z) for "what is near this point". Items are circles; radius 0 = point.
-	Every item lives in exactly one cell (its centre) and queries grow by the largest radius ever inserted, so
+	Every item lives in exactly one cell (its centre) and queries grow by the largest radius present, so
 	results cannot contain duplicates. A few very large items make all queries slower: keep those in another grid.
 ]]
 local SpatialHash = {}
@@ -23,6 +23,7 @@ type Self = {
 	_entries: { Entry }, -- dense list of everything
 	_byItem: { [any]: Entry },
 	_maxRadius: number,
+	_maxCount: number, -- items that have exactly _maxRadius
 }
 
 local LIMIT = 2 ^ 25 -- cells per direction; keys stay exact integers below 2^53
@@ -76,6 +77,7 @@ end
 
 function methods.insert(self: Self, item: any, x: number, z: number, radius: number?)
 	local r = radius or 0
+	assert(item ~= nil and item == item, "item must not be nil or NaN")
 	assert(self._byItem[item] == nil, "item is already in the grid")
 	assert(r >= 0 and r < math.huge, "radius must be finite and not negative")
 	local key = keyAt(self, x, z)
@@ -83,7 +85,11 @@ function methods.insert(self: Self, item: any, x: number, z: number, radius: num
 	link(self, entry, key)
 	self._entries[entry.index] = entry
 	self._byItem[item] = entry
-	self._maxRadius = math.max(self._maxRadius, r)
+	if r > self._maxRadius then
+		self._maxRadius, self._maxCount = r, 1
+	elseif r == self._maxRadius then
+		self._maxCount += 1
+	end
 end
 
 function methods.move(self: Self, item: any, x: number, z: number)
@@ -108,6 +114,20 @@ function methods.remove(self: Self, item: any): boolean
 		self._entries[entry.index] = last
 		last.index = entry.index
 	end
+	if entry.radius == self._maxRadius then
+		self._maxCount -= 1
+		if self._maxCount == 0 then -- the last of the largest items is gone
+			local largest, count = 0, 0
+			for _, other in self._entries do
+				if other.radius > largest then
+					largest, count = other.radius, 1
+				elseif other.radius == largest then
+					count += 1
+				end
+			end
+			self._maxRadius, self._maxCount = largest, count
+		end
+	end
 	return true
 end
 
@@ -121,14 +141,16 @@ local function collect(entries: { Entry }, x: number, z: number, radius: number,
 end
 
 function methods.queryRadius(self: Self, x: number, z: number, radius: number, out: { any }?): { any }
-	assert(x == x and z == z and radius >= 0, "invalid query")
+	assert(math.abs(x) < math.huge and math.abs(z) < math.huge and radius >= 0, "invalid query")
 	local result = out or {}
 	table.clear(result)
 	local size, reach = self._cellSize, radius + self._maxRadius
 	local x0, x1 = math.floor((x - reach) / size), math.floor((x + reach) / size)
 	local z0, z1 = math.floor((z - reach) / size), math.floor((z + reach) / size)
-	if (x1 - x0 + 1) * (z1 - z0 + 1) >= #self._entries then
-		collect(self._entries, x, z, radius, result) -- cheaper than visiting mostly empty cells
+	local inGrid = x0 > -LIMIT and x1 < LIMIT and z0 > -LIMIT and z1 < LIMIT
+	-- Outside the grid cell indices lose precision and a loop over them may never end.
+	if not inGrid or (x1 - x0 + 1) * (z1 - z0 + 1) >= #self._entries then
+		collect(self._entries, x, z, radius, result) -- also cheaper than visiting mostly empty cells
 		return result
 	end
 	for cx = x0, x1 do
@@ -149,7 +171,8 @@ end
 -- Good cell size: about the typical query radius.
 function SpatialHash.new<T>(cellSize: number): SpatialHash<T>
 	assert(cellSize > 0 and cellSize < math.huge, "cellSize must be positive")
-	local self: Self = { _cellSize = cellSize, _cells = {}, _spare = {}, _entries = {}, _byItem = {}, _maxRadius = 0 }
+	local self: Self =
+		{ _cellSize = cellSize, _cells = {}, _spare = {}, _entries = {}, _byItem = {}, _maxRadius = 0, _maxCount = 0 }
 	return setmetatable(self, metatable) :: any
 end
 

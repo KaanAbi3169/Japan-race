@@ -39,9 +39,9 @@ function FeatureFlags.override(self: FeatureFlags, flag: string, enabled: boolea
 end
 
 -- Forces the flag off, whatever overrides say now or later, until revive() is called.
-function FeatureFlags.kill(self: FeatureFlags, flag: string, reason: string)
+function FeatureFlags.kill(self: FeatureFlags, flag: string, reason: string?)
 	known(self, flag)
-	self._killed[flag] = reason
+	self._killed[flag] = reason or "no reason given"
 end
 
 function FeatureFlags.revive(self: FeatureFlags, flag: string)

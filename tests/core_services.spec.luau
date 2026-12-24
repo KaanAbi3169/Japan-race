@@ -192,4 +192,95 @@ T.test("a registry can restart after a failed boot", function()
 	end, "already running")
 end)
 
+for _, phase in { "init", "start" } do
+	for _, yields in { false, true } do
+		T.test(`stop() {if yields then "while" else "inside"} a service's {phase} ends the boot cleanly`, function()
+			local trace: { string } = {}
+			local registry = ServiceRegistry.new(function() end)
+			local function interrupt()
+				if yields then
+					coroutine.yield()
+				else
+					registry:stop()
+				end
+			end
+			for _, name in { "db", "mid", "late" } do
+				registry:register({
+					name = name,
+					init = function()
+						table.insert(trace, `init:{name}`)
+						if name == "mid" and phase == "init" then
+							interrupt()
+						end
+						return {}
+					end,
+					start = function()
+						if name == "mid" then
+							table.insert(trace, "start:mid")
+						end
+						if name == "mid" and phase == "start" then
+							interrupt()
+						end
+					end,
+					stop = function()
+						table.insert(trace, `stop:{name}`)
+					end,
+				})
+			end
+			local ok: boolean?, reason: string? = nil, nil
+			local thread = coroutine.create(function()
+				ok, reason = registry:start()
+			end)
+			coroutine.resume(thread)
+			if yields then
+				registry:stop()
+				T.throws(function()
+					registry:start()
+				end, "already running", "a second boot must wait until the first has unwound")
+				coroutine.resume(thread)
+			end
+			T.equal(ok, false)
+			T.equal(reason, "stopped during start")
+			local started = if phase == "start" then "start:mid," else ""
+			T.equal(table.concat(trace, ","), `init:db,init:mid,{started}stop:mid,stop:db`)
+			T.equal((registry:status("mid")), "stopped")
+			local events = #trace
+			T.equal((registry:status("late")), "registered")
+			registry:stop()
+			T.equal(#trace, events)
+		end)
+	end
+end
+
+T.test("a boot whose thread was cancelled can be stopped and started again", function()
+	local stopped: { string } = {}
+	local sleep = true
+	local registry = ServiceRegistry.new(function() end)
+	for _, name in { "a", "b" } do
+		registry:register({
+			name = name,
+			init = function()
+				return {}
+			end,
+			start = function()
+				if name == "b" and sleep then
+					coroutine.yield()
+				end
+			end,
+			stop = function()
+				table.insert(stopped, name)
+			end,
+		})
+	end
+	local thread = coroutine.create(function()
+		registry:start()
+	end)
+	coroutine.resume(thread)
+	coroutine.close(thread)
+	registry:stop()
+	T.equal(table.concat(stopped, ","), "b,a")
+	sleep = false
+	T.equal((registry:start()), true)
+end)
+
 T.finish()

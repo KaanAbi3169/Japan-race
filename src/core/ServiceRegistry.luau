@@ -9,6 +9,8 @@
 	Failure of a required service: everything already running is stopped, start() returns false.
 	Failure of an `optional` service: it becomes "degraded" and booting continues. Services listing it in
 	`dependencies` fail as well (and degrade if optional); services listing it in `optionalDependencies` get nil.
+	stop() during start(), from another coroutine or from inside init/start: the service being booted finishes the
+	call it is in, nothing further boots, everything created is stopped, start() returns false "stopped during start".
 ]]
 local Call = require("./Call")
 
@@ -31,12 +33,24 @@ type Fields = {
 	_names: { string }, -- registration order
 	_running: { Record }, -- boot order
 	_active: boolean,
+	_booting: boolean,
+	_bootThread: thread?,
+	_stopRequested: boolean,
 	_onError: Call.ErrorReporter,
 }
 export type ServiceRegistry = typeof(setmetatable({} :: Fields, ServiceRegistry))
 
 function ServiceRegistry.new(onError: Call.ErrorReporter): ServiceRegistry
-	local self: Fields = { _records = {}, _names = {}, _running = {}, _active = false, _onError = onError }
+	local self: Fields = {
+		_records = {},
+		_names = {},
+		_running = {},
+		_active = false,
+		_booting = false,
+		_bootThread = nil,
+		_stopRequested = false,
+		_onError = onError,
+	}
 	return setmetatable(self, ServiceRegistry)
 end
 
@@ -140,7 +154,7 @@ local function boot(self: ServiceRegistry, record: Record): (boolean, string?)
 		return false, result
 	end
 	record.instance = result
-	if definition.start then
+	if definition.start and not self._stopRequested then
 		local started, err = Call.protected(definition.start, result)
 		if not started then
 			stopRecord(self, record)
@@ -155,6 +169,7 @@ function ServiceRegistry.start(self: ServiceRegistry): (boolean, string?)
 	assert(not self._active, "registry is already running")
 	local order = self:order()
 	self._active = true
+	self._booting, self._bootThread, self._stopRequested = true, coroutine.running(), false
 	for _, name in order do
 		local record = self._records[name]
 		record.status, record.reason = "registered", nil
@@ -172,16 +187,38 @@ function ServiceRegistry.start(self: ServiceRegistry): (boolean, string?)
 			record.reason = err
 			Call.report(self._onError, message)
 			if not optional then
+				self._booting = false
 				self:stop()
 				return false, message
 			end
 		end
+		if self._stopRequested then
+			self._booting = false
+			self:stop()
+			return false, "stopped during start"
+		end
 	end
+	self._booting = false
 	return true, nil
 end
 
 -- Safe to call repeatedly. The registry can be started again afterwards.
+-- While start() is still running this only requests the stop; start() carries it out and returns false.
 function ServiceRegistry.stop(self: ServiceRegistry)
+	if self._booting then
+		local thread = self._bootThread
+		if not (thread and coroutine.status(thread) == "dead") then
+			self._stopRequested = true
+			return
+		end
+		self._booting = false -- the booting thread was cancelled, nobody else will clean up
+		for _, record in self._records do
+			if record.status == "registered" and record.instance ~= nil then -- cancelled inside its start()
+				record.status = "stopped"
+				stopRecord(self, record)
+			end
+		end
+	end
 	while true do
 		local record = table.remove(self._running)
 		if not record then

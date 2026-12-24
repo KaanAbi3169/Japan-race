@@ -45,6 +45,7 @@ function Config.new(schema: Schema, layers: { string }): Config
 	for key, rule in schema do
 		local kind = type(rule.default)
 		assert(kind == "number" or kind == "string" or kind == "boolean", `{key}: default must be a scalar`)
+		assert(rule.min == rule.min and rule.max == rule.max, `{key}: min and max must not be NaN`)
 		local problem = check(key, rule, rule.default)
 		assert(problem == nil, `invalid default - {problem}`)
 	end

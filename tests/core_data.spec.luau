@@ -205,7 +205,8 @@ T.test("Pool: an object that cannot be reset is destroyed, not reused", function
 		pool:release(a)
 	end, "reset failed")
 	T.equal(destroyed[1], a.id)
-	T.truthy(pool:acquire() ~= a)
+	local replacement = pool:acquire()
+	T.truthy(replacement ~= nil and replacement ~= a, "the destroyed object must free its place")
 end)
 
 T.test("Pool: prewarm respects the limit, clearIdle leaves used objects alone", function()
@@ -388,6 +389,136 @@ T.test("SaveSchema: a missing migration step is found at construction", function
 	T.throws(function()
 		SaveSchema.new({ {}, {} })
 	end, "version 2 needs a migrate")
+end)
+
+T.test("Rng: weighted falls back to the last positive weight when rounding leaves a remainder", function()
+	local rng = Rng.new(1)
+	local forced = rng :: any
+	forced.next = function()
+		return 1 - 2 ^ -53
+	end
+	T.equal(rng:weighted({ 1, 2, 3, 4, 5, 6, 7, 8 }, { 8.4, 4.9, 2.7, 5, 7.5, 2.1, 9.8, 0 }), 7)
+end)
+
+T.test("Pool: destroy errors are counted and every idle object is still destroyed", function()
+	local calls = 0
+	local pool = Pool.new({
+		maxSize = 5,
+		create = function()
+			return {}
+		end,
+		destroy = function()
+			calls += 1
+			assert(calls ~= 2, "destroy broke")
+		end,
+	})
+	pool:prewarm(5)
+	pool:clearIdle()
+	T.equal(calls, 5)
+	T.equal(pool:stats().destroyFailures, 1)
+	T.equal(pool:stats().idle, 0)
+end)
+
+T.test("Pool: acquire inside reset cannot exceed maxSize", function()
+	local created = 0
+	local pool: Pool.Pool<{}>
+	local inner: any = "unset"
+	pool = Pool.new({
+		maxSize = 1,
+		create = function(): {}
+			created += 1
+			return {}
+		end,
+		reset = function()
+			inner = pool:acquire()
+		end,
+	})
+	pool:release(pool:acquire() :: {})
+	T.equal(inner, nil)
+	T.equal(created, 1)
+	T.equal(pool:stats().inUse, 0)
+	T.equal(pool:stats().idle, 1)
+end)
+
+T.test("SpatialHash: a rejected item leaves nothing behind", function()
+	local grid = SpatialHash.new(10) :: SpatialHash.SpatialHash<any>
+	for _, item in { false, 0 / 0 } :: { any } do
+		T.throws(function()
+			grid:insert(if item == false then nil else item, 0, 0)
+		end, "item must not be")
+	end
+	T.equal(grid:count(), 0)
+	T.equal(#grid:queryRadius(0, 0, 1), 0)
+	grid:insert("a", 0, 0)
+	T.equal(#grid:queryRadius(0, 0, 1), 1)
+end)
+
+T.test("SpatialHash: removing the largest items restores the narrow search", function()
+	local grid = SpatialHash.new(10) :: SpatialHash.SpatialHash<number>
+	for index = 1, 100 do
+		grid:insert(index, index * 100, 0, 2)
+	end
+	local maxRadius = function(): number
+		return (grid :: any)._maxRadius
+	end
+	grid:insert(1000, 0, 0, 500)
+	grid:insert(1001, 0, 0, 500)
+	grid:remove(1000)
+	T.equal(maxRadius(), 500)
+	T.equal(#grid:queryRadius(-500, 0, 0), 1)
+	grid:remove(1001)
+	T.equal(maxRadius(), 2)
+	T.equal(#grid:queryRadius(103, 0, 1), 1)
+	for index = 1, 100 do
+		grid:remove(index)
+	end
+	T.equal(maxRadius(), 0)
+	grid:insert(1, 0, 0, 3)
+	T.equal(#grid:queryRadius(4, 0, 1), 1)
+end)
+
+T.test("SaveSchema: NaN produced by a migration is refused, not handed to the game", function()
+	local schema = SaveSchema.new({
+		{},
+		{
+			migrate = function(old)
+				return { rate = old.cash / old.races }
+			end,
+		},
+	})
+	local result = schema:load({ version = 1, data = { cash = 0, races = 0 } })
+	assert(not result.ok, "NaN was accepted")
+	T.equal(result.code, "migration_failed")
+	T.truthy((string.find(result.message, "data.rate", 1, true)))
+	T.equal(schema:load({ version = 1, data = { cash = 4, races = 2 } }).ok, true)
+end)
+
+T.test("SaveSchema: strings and keys must be UTF-8", function()
+	local schema = SaveSchema.new({ {} })
+	T.equal(schema:pack({ name = "\255\254" }), nil)
+	T.equal(schema:pack({ ["\255"] = 1 }), nil)
+	T.truthy(schema:pack({ name = "赤線 é" }))
+end)
+
+-- Last on purpose: without the fix this call never returns.
+T.test("SpatialHash: far away and infinite queries return", function()
+	local grid = SpatialHash.new(10) :: SpatialHash.SpatialHash<number>
+	for index = 1, 100 do
+		grid:insert(index, index, 0)
+	end
+	for _, far in { 1e10, -1e18, 1e300 } do
+		T.equal(#grid:queryRadius(far, 0, 1), 0)
+		T.equal(#grid:queryRadius(0, far, 1), 0)
+	end
+	T.equal(#grid:queryRadius(0, 0, math.huge), 100)
+	for _, bad in { math.huge, -math.huge, 0 / 0 } do
+		T.throws(function()
+			grid:queryRadius(bad, 0, 1)
+		end, "invalid query")
+		T.throws(function()
+			grid:queryRadius(0, bad, 1)
+		end, "invalid query")
+	end
 end)
 
 T.finish()

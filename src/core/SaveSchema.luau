@@ -19,7 +19,7 @@ type Fields = { _versions: { Version }, version: number }
 export type SaveSchema = typeof(setmetatable({} :: Fields, SaveSchema))
 
 --[[
-	Deep copy restricted to what survives JSON / DataStores: finite numbers, strings, booleans and tables that are
+	Deep copy restricted to what survives JSON / DataStores: finite numbers, UTF-8 strings, booleans and tables that are
 	either dense arrays or string-keyed maps. Returns nil and the path of the first problem otherwise.
 ]]
 function SaveSchema.copy(value: any): (any, string?)
@@ -27,7 +27,12 @@ function SaveSchema.copy(value: any): (any, string?)
 
 	local function copy(v: any, path: string): any
 		local kind = type(v)
-		if kind == "string" or kind == "boolean" then
+		if kind == "string" then
+			if not utf8.len(v) then
+				error(`{path}: string is not valid UTF-8`, 0)
+			end
+			return v
+		elseif kind == "boolean" then
 			return v
 		elseif kind == "number" then
 			if v ~= v or math.abs(v) == math.huge then
@@ -50,6 +55,8 @@ function SaveSchema.copy(value: any): (any, string?)
 				end
 			elseif type(key) ~= "string" then
 				error(`{path}: key {tostring(key)} is not a string`, 0)
+			elseif not utf8.len(key) then
+				error(`{path}: a key is not valid UTF-8`, 0)
 			end
 			out[key] = copy(child, `{path}.{tostring(key)}`)
 		end
@@ -119,11 +126,15 @@ function SaveSchema.load(self: SaveSchema, stored: any): LoadResult
 			local reason = if ok then "migrate returned no table" else tostring(migrated)
 			return fail("migration_failed", `to version {version}: {reason}`)
 		end
-		problem = problemIn(self, version, migrated)
+		local clean, migratedProblem = SaveSchema.copy(migrated)
+		if migratedProblem then
+			return fail("migration_failed", `to version {version}: {migratedProblem}`)
+		end
+		problem = problemIn(self, version, clean)
 		if problem then
 			return fail("migration_failed", problem)
 		end
-		data = migrated
+		data = clean
 	end
 	return { ok = true :: true, data = data, fromVersion = from }
 end

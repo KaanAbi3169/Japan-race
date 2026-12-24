@@ -2,7 +2,8 @@
 --[[
 	Finite state machine driven by a declarative transition table.
 	Order of a transition: guard, exit(old), current = new, enter(new).
-	Handlers cannot start another transition; return a state name from `tick` to move on.
+	Guards, exit and enter cannot start another transition; return a state name from `tick` to move on.
+	A `tick` that returns a state without a listed transition throws; a guard may reject it silently.
 	Errors in handlers reach the caller: after a failed exit the old state stays, after a failed enter the new one.
 ]]
 local StateMachine = {}
@@ -48,7 +49,17 @@ function methods.can(self: Self, to: string): (boolean, string?)
 	if not rule then
 		return false, `no transition "{self.current}" -> "{to}"`
 	end
-	if type(rule) == "function" and rule(self._context) ~= true then
+	local allowed = rule == true
+	if type(rule) == "function" then
+		self._busy = true -- a guard that calls go() must not move the machine underneath this check
+		local ok, result = pcall(rule, self._context)
+		self._busy = false
+		if not ok then
+			error(result, 0)
+		end
+		allowed = result == true
+	end
+	if not allowed then
 		return false, `guard rejected "{self.current}" -> "{to}"`
 	end
 	return true, nil
@@ -85,6 +96,10 @@ function methods.tick(self: Self, dt: number)
 	local tick = self._definition.states[self.current].tick
 	local nextState = tick and tick(self._context, dt)
 	if nextState then
+		local targets = self._definition.transitions[self.current]
+		if self._definition.states[nextState] and not (targets and targets[nextState]) then
+			error(`tick requested "{nextState}", but there is no transition "{self.current}" -> "{nextState}"`, 0)
+		end
 		methods.go(self, nextState)
 	end
 end

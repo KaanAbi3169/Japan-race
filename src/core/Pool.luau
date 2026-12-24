@@ -19,6 +19,7 @@ export type Stats = {
 	created: number,
 	exhausted: number, -- acquire() calls that returned nil
 	badReleases: number, -- double releases and foreign objects
+	destroyFailures: number, -- destroy() calls that threw
 }
 export type Leak<T> = { object: T, age: number }
 export type Pool<T> = {
@@ -47,6 +48,13 @@ local function create(self: Self): any
 	return object
 end
 
+local function destroy(self: Self, object: any)
+	local fn = self._options.destroy
+	if fn and not pcall(fn, object) then
+		self._stats.destroyFailures += 1
+	end
+end
+
 function methods.acquire(self: Self): any
 	local stats = self._stats
 	local object = table.remove(self._idle)
@@ -69,17 +77,17 @@ function methods.release(self: Self, object: any): boolean
 		return false
 	end
 	self._acquiredAt[object] = nil
-	self._stats.inUse -= 1
-	local reset, destroy = self._options.reset, self._options.destroy
+	-- The object keeps its place in the limit until reset is done: reset may call acquire().
+	local reset = self._options.reset
 	if reset then
 		local ok, err = pcall(reset, object)
 		if not ok then
-			if destroy then
-				destroy(object)
-			end
+			self._stats.inUse -= 1
+			destroy(self, object)
 			error(`pool reset failed: {err}`, 2)
 		end
 	end
+	self._stats.inUse -= 1
 	table.insert(self._idle, object)
 	return true
 end
@@ -91,12 +99,10 @@ function methods.prewarm(self: Self, count: number)
 end
 
 function methods.clearIdle(self: Self)
-	local idle, destroy = self._idle, self._options.destroy
+	local idle = self._idle
 	self._idle = {}
-	if destroy then
-		for _, object in idle do
-			destroy(object)
-		end
+	for _, object in idle do
+		destroy(self, object)
 	end
 end
 
@@ -127,7 +133,15 @@ function Pool.new<T>(options: Options<T>): Pool<T>
 		_clock = options.clock or os.clock,
 		_idle = {},
 		_acquiredAt = {},
-		_stats = { inUse = 0, idle = 0, peakInUse = 0, created = 0, exhausted = 0, badReleases = 0 },
+		_stats = {
+			inUse = 0,
+			idle = 0,
+			peakInUse = 0,
+			created = 0,
+			exhausted = 0,
+			badReleases = 0,
+			destroyFailures = 0,
+		},
 	}
 	return setmetatable(self, metatable) :: any
 end

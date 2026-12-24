@@ -275,4 +275,84 @@ T.test("Watchdog: slow continuous movement is fine, trembling is stuck, NaN is i
 	T.equal(tremble:check(0.1, NAN, true), "invalid")
 end)
 
+T.test("StateMachine: a guard cannot move the machine and an error in it does not lock it", function()
+	local machine: StateMachine.StateMachine<any>
+	local inner: boolean?
+	local fail = false
+	machine = StateMachine.new(
+		{
+			initial = "a",
+			states = { a = {}, b = {}, c = {} },
+			transitions = {
+				a = {
+					b = function()
+						assert(not fail, "guard broke")
+						inner = machine:go("c")
+						return true
+					end,
+					c = true,
+				},
+			},
+		} :: StateMachine.Definition<any>,
+		nil
+	)
+	fail = true
+	T.throws(function()
+		machine:go("b")
+	end, "guard broke")
+	fail = false
+	T.equal((machine:go("b")), true)
+	T.equal(inner, false)
+	T.equal(machine.current, "b")
+end)
+
+T.test("StateMachine: tick asking for an unlisted transition throws, a rejecting guard does not", function()
+	local target = "c"
+	local machine = StateMachine.new(
+		{
+			initial = "a",
+			states = {
+				a = {
+					tick = function(): string?
+						return target
+					end,
+				},
+				b = {},
+				c = {},
+			},
+			transitions = {
+				a = {
+					b = function()
+						return false
+					end,
+				},
+			},
+		} :: StateMachine.Definition<any>,
+		nil
+	)
+	T.throws(function()
+		machine:tick(1)
+	end, 'tick requested "c"')
+	target = "b"
+	machine:tick(1)
+	T.equal(machine.current, "a")
+end)
+
+T.test("FeatureFlags: kill without a reason still kills", function()
+	local flags = FeatureFlags.new({ police = true })
+	flags:kill("police")
+	T.equal(flags:isEnabled("police"), false)
+	T.truthy(flags:killReason("police") ~= nil)
+	flags:revive("police")
+	T.equal(flags:isEnabled("police"), true)
+end)
+
+T.test("Config: NaN limits in the schema are rejected", function()
+	for _, rule in { { default = 5, min = NAN }, { default = 5, max = NAN } } :: { Config.Rule } do
+		T.throws(function()
+			Config.new({ a = rule }, {})
+		end, "must not be NaN")
+	end
+end)
+
 T.finish()
