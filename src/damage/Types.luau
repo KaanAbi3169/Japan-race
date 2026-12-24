@@ -11,12 +11,20 @@ export type Impact = {
 	-- Velocity of the car's contact point relative to the other object, taken BEFORE the engine
 	-- resolved the collision. Its component across the normal is the tangential (scraping) speed.
 	relativeVelocity: vector,
-	otherMass: number, -- kg, math.huge = static
+	-- kg, math.huge = static. EFFECTIVE mass of the other body at this contact, not its weight: a
+	-- body hit off-centre yields by rotating. Compute it with ImpactAnalysis.contactMass; only then do
+	-- both cars of a collision see the same impulse and is energy conserved.
+	otherMass: number,
 	otherMaterial: Material,
 	time: number, -- s, any monotonic clock
 	otherId: number?, -- identifies the other object; contacts with the same id belong together
 	width: number?, -- m, contact width across the face if known
-	scrapeEnergy: number?, -- J of friction work measured by the host during a sustained slide
+	scrapeEnergy: number?, -- J of friction work measured by the host; replaces the estimate
+	-- Set by the merger when the contact continues from an earlier impact. The energy of
+	-- `countedSpeed` (m/s along the normal) was already applied; `pressSpeed` is the lowest closing
+	-- speed since then, i.e. what keeps pressing the car against the object while it slides.
+	countedSpeed: number?,
+	pressSpeed: number?,
 }
 
 export type Dent = {

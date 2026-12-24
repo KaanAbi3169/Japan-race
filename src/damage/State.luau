@@ -110,7 +110,9 @@ function State.sanitize(input: any): DamageState
 			end
 			local depth = number(source.depth, 0, DamageTypes.MAX_CRUSH, 0)
 			local radius = number(source.radius, 0, DamageTypes.MAX_DENT_RADIUS, 0)
-			if depth > 0 and radius > 0 then
+			-- The codec would round these to zero, which its decoder rejects.
+			local unit = DamageTypes.DENT_LENGTH_UNIT
+			if math.round(depth / unit) >= 1 and math.round(radius / unit) >= 1 then
 				table.insert(state.dents, {
 					x = number(source.x, -limit, limit, 0),
 					y = number(source.y, -limit, limit, 0),
@@ -155,7 +157,8 @@ end
 
 -- Writes the state into the physics contract. In modes without mechanical damage the car drives as new.
 function State.toCondition(state: DamageState, out: PhysicsTypes.Condition, settings: Settings.Settings?)
-	local mechanical = (settings or Settings.DEFAULT).mechanical > 0
+	local mode = settings or Settings.DEFAULT
+	local mechanical = mode.mechanical > 0
 	local C, health = DamageTypes.Component, state.health
 	local function value(x: number): number
 		return if mechanical then x else 1
@@ -167,7 +170,8 @@ function State.toCondition(state: DamageState, out: PhysicsTypes.Condition, sett
 	out.clutch = value(health[C.clutch])
 	out.steering = value(health[C.steering])
 	out.electronics = value(health[C.electronics])
-	out.aero = value(State.aero(state))
+	-- Component health was scaled when it was damaged; aero is derived, so it is scaled here.
+	out.aero = 1 - (1 - State.aero(state)) * mode.mechanical
 	for i, wheel in state.wheels do
 		local target = out.wheels[i]
 		target.inflation = value(wheel.inflation)

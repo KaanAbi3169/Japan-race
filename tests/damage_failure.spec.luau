@@ -283,4 +283,68 @@ T.test("selected and partial repairs", function()
 	T.equal(untouched.frame, base.frame)
 end)
 
+T.test("tiny repairs are no loophole", function()
+	local base = State.new()
+	strike(base, V(0, 0, FRONT), V(0, 0, 1), 22)
+	strike(base, V(-W, 0, -0.2), V(1, 0, 0), 12, "pole")
+	local bumper = DamageTypes.Part.bumperFront
+	T.equal(base.parts[bumper], 1)
+	local fullCost = Repair.total(Repair.estimate(base))
+
+	local s = State.clone(base)
+	local spent = 0
+	for _ = 1, 200 do
+		spent += Repair.apply(s, profile, nil, 0.002).costFactor
+	end
+	-- 0.998^200 = 0.67 of the damage is left; replacements have not been done at all
+	for i, d in s.dents do
+		T.truthy(d.depth >= 0.6 * base.dents[i].depth, "dents vanished")
+	end
+	T.equal(#s.dents, #base.dents)
+	T.equal(s.parts[bumper], 1, "a detached part cannot be refitted in part")
+	T.truthy(base.health[C.radiator] < 0.4)
+	T.equal(s.health[C.radiator], base.health[C.radiator])
+	local rest = Repair.apply(s, profile)
+	T.truthy(spent + rest.costFactor >= fullCost - 1e-9)
+	T.equal(#s.dents, 0)
+
+	-- Whatever is done in part never contains a replacement
+	for _, job in Repair.estimate(base) do
+		local copy = State.clone(base)
+		T.equal(#Repair.apply(copy, profile, { job.id }, 0.99).jobs, if job.replace then 0 else 1, job.id)
+	end
+end)
+
+T.test("job ids from outside may be anything", function()
+	local s = State.new()
+	strike(s, V(0, 0, FRONT), V(0, 0, 1), 18)
+	local ids: any = { 0 / 0, 5, {}, true, "nonsense", vector.zero, "component:radiator" }
+	T.equal(#Repair.apply(s, profile, ids).jobs, 1)
+	T.equal(s.health[C.radiator], 1)
+end)
+
+T.test("write-off: repair dearer than the car", function()
+	local s = State.new()
+	T.equal(Repair.isWriteOff(s), false)
+	strike(s, V(0, 0, FRONT), V(0, 0, 1), 18)
+	T.equal(Repair.isWriteOff(s), false)
+	for _, n in { V(0, 0, 1), V(0, 0, -1), V(1, 0, 0), V(-1, 0, 0) } do
+		strike(s, V(-n.x * W, 0, profile.centerZ - n.z * profile.halfLength), n, 40)
+	end
+	T.truthy(Repair.total(Repair.estimate(s)) > 1)
+	T.equal(Repair.isWriteOff(s), true)
+	Repair.apply(s, profile)
+	T.equal(Repair.isWriteOff(s), false)
+end)
+
+T.test("reduced mode halves the aero loss as well", function()
+	local s = State.new()
+	strike(s, V(0, 0, FRONT), V(0, 0, 1), 22)
+	local full, reduced = Vehicle.newCondition(), Vehicle.newCondition()
+	State.toCondition(s, full, Settings.get("full"))
+	State.toCondition(s, reduced, Settings.get("reduced"))
+	T.truthy(full.aero < 0.8)
+	T.near(1 - reduced.aero, 0.5 * (1 - full.aero), 1e-9)
+end)
+
 T.finish()

@@ -179,7 +179,7 @@ end
 -- Volume swept by the contact: the loaded width, moving `depth` into the car.
 local function sweep(a: Analysis, depth: number): (vector, vector)
 	local center = a.position + a.normal * (depth / 2)
-	local half = vector.abs(a.tangent) * (a.width / 2) + vector.abs(a.normal) * (depth / 2)
+	local half = a.patch * (a.width / 2) + vector.abs(a.normal) * (depth / 2)
 	return center, half
 end
 
@@ -299,21 +299,55 @@ local function worsen(current: number, delta: number, limit: number): number
 	return current
 end
 
-local function damageWheels(state: DamageState, profile: Profile.Profile, a: Analysis, settings: Settings.Settings)
-	local n, p, depth = a.normal, a.position, a.crush
+-- Crush that reaches each wheel, m.
+local function wheelHits(profile: Profile.Profile, a: Analysis): { number }
+	local n, depth = a.normal, a.crush
 	local center, half = sweep(a, depth)
+	local hits, gaps = { 0, 0, 0, 0 }, { 0, 0, 0, 0 }
+	local nearest = math.huge
 	for i, wheelBox in profile.wheels do
-		local offset = wheelBox.center - p
-		local standoff = vector.dot(offset, n) - vector.dot(wheelBox.half, vector.abs(n))
-		local distance = boxDistance(center - wheelBox.center, half + wheelBox.half)
-		local hit = math.max(0, depth - math.max(standoff, 0)) * math.exp(-(distance / WHEEL_SPREAD) ^ 2)
+		local support = vector.dot(wheelBox.half, vector.abs(n))
+		local gap = vector.dot(wheelBox.center - a.position, n) - support
+		gaps[i] = gap
+		-- A kerb passes under the body and meets the first wheel in its way, wherever on the outline
+		-- the contact was reported.
+		local shift = if a.kerb then n * math.max(gap, 0) else vector.zero
+		local standoff = if a.kerb then 0 else math.max(gap, 0)
+		local distance = boxDistance(center + shift - wheelBox.center, half + wheelBox.half)
+		local falloff = math.exp(-(distance / WHEEL_SPREAD) ^ 2)
+		if not a.kerb or gap > -2 * support then
+			hits[i] = math.max(0, depth - standoff) * falloff
+			-- In line with the contact? Must not depend on the depth, or a faster hit could pick
+			-- another wheel.
+			local offset = a.position + shift - wheelBox.center
+			if a.kerb and boxDistance(offset, a.patch * (a.width / 2) + wheelBox.half) < WHEEL_SPREAD then
+				nearest = math.min(nearest, gap)
+			end
+		end
+	end
+	if a.kerb then
+		for i, gap in gaps do
+			if gap > nearest + 0.5 then
+				hits[i] = 0
+			end
+		end
+	end
+	return hits
+end
+
+local function damageWheels(state: DamageState, profile: Profile.Profile, a: Analysis, settings: Settings.Settings)
+	local n, hits = a.normal, wheelHits(profile, a)
+	for i, wheelBox in profile.wheels do
+		local offset = wheelBox.center - a.position
+		local hit = hits[i]
 		hit = (hit - TIRE_COMPLIANCE) * settings.mechanical
 		if hit > 0 then
 			local wheel = state.wheels[i]
 			local side = if i % 2 == 1 then -1 else 1
 			local radius = wheelBox.half.y
 			-- A push ahead of the hub turns the wheel with the push, behind it against. Even a
-			-- centred one bends the track rod (0.3). End-on hits tear at the outer edge: toe-out.
+			-- centred one bends the track rod (0.3). End-on hits tear at the outer edge: toe-out at
+			-- the front, toe-in at the rear.
 			local ahead = math.clamp(offset.z / radius, -1, 1)
 			local toe = 0.5 * hit * (n.x * (0.3 + 0.7 * ahead) + 0.8 * side * n.z)
 			wheel.toe = worsen(wheel.toe, toe, DamageTypes.MAX_TOE)
@@ -396,8 +430,9 @@ function DamageModel.apply(
 		end
 	end
 	raise(state.glass, GLASS)
+	local shock = a.deltaV * a.bodyShare
 	local windshield = DamageTypes.Glass.windshield
-	state.glass[windshield] = math.min(1, state.glass[windshield] + 0.6 * Mathx.smoothstep(12, 25, a.deltaV))
+	state.glass[windshield] = math.min(1, state.glass[windshield] + 0.6 * Mathx.smoothstep(12, 25, shock))
 	raise(state.lights, LIGHTS)
 	raise(state.mirrors, MIRRORS)
 	for i, list in PARTS do
@@ -423,7 +458,7 @@ function DamageModel.apply(
 		for component, list in POWERTRAIN[profile.engineBay] do
 			harm(component, added(list))
 		end
-		harm(C.electronics, 0.3 * Mathx.smoothstep(12, 30, a.deltaV))
+		harm(C.electronics, 0.3 * Mathx.smoothstep(12, 30, shock))
 
 		local bent = added(FRAME) * mode.mechanical
 		state.frame = math.min(1, state.frame + bent)

@@ -5,6 +5,7 @@
 	Price and labour of a job follow min(1, s / 0.6)^0.7 of its full amount for a severity s: above
 	0.6 the part is replaced. The curve rises monotonically, is zero for zero damage, and is
 	concave, so splitting a repair into partial ones never costs less than doing it at once.
+	Replacing is all or nothing: half a new gearbox cannot be fitted.
 	`costFactor` is a fraction of the car's value; the economy turns it into money.
 ]]
 local DamageModel = require("./DamageModel")
@@ -148,13 +149,19 @@ function Repair.total(jobs: { Job }): (number, number)
 	return cost, minutes
 end
 
+-- Economic write-off: putting everything right costs more than the car is worth.
+function Repair.isWriteOff(state: DamageState): boolean
+	return (Repair.total(Repair.estimate(state))) > 1
+end
+
 local function repairBody(state: DamageState, profile: Profile.Profile, zone: number, remaining: number)
 	state.zones[zone] *= remaining
 	local unit = DamageTypes.DENT_LENGTH_UNIT
 	for i = #state.dents, 1, -1 do
 		local dent = state.dents[i]
 		if DamageModel.dentZone(profile, dent) == zone then
-			dent.depth = math.floor(dent.depth * remaining / unit + 1e-6) * unit
+			-- Rounded up: only finishing the panel removes the dent, not a series of tiny repairs.
+			dent.depth = math.ceil(dent.depth * remaining / unit - 1e-6) * unit
 			if dent.depth < unit then
 				table.remove(state.dents, i)
 			end
@@ -164,8 +171,8 @@ end
 
 --[[
 	Carries out jobs in place and returns the bill. `ids` nil = everything. `fraction` 0..1 does
-	only part of the work and is billed accordingly; a torn-off wheel can only be fitted completely
-	and is skipped (and not billed) at fractions below 1.
+	only part of the work and is billed accordingly; jobs that replace a part are skipped (and not
+	billed) at fractions below 1. The returned bill names the jobs that were done.
 ]]
 function Repair.apply(state: DamageState, profile: Profile.Profile, ids: { string }?, fraction: number?): Bill
 	local f = fraction or 1
@@ -178,7 +185,9 @@ function Repair.apply(state: DamageState, profile: Profile.Profile, ids: { strin
 	if ids then
 		local set: { [string]: boolean } = {}
 		for _, id in ids do
-			set[id] = true
+			if type(id) == "string" then -- client input may contain anything, NaN keys would raise
+				set[id] = true
+			end
 		end
 		wanted = set
 	end
@@ -188,7 +197,7 @@ function Repair.apply(state: DamageState, profile: Profile.Profile, ids: { strin
 	end
 
 	for _, job in Repair.estimate(state) do
-		if (wanted and not wanted[job.id]) or (job.kind == "hub" and f < 1) then
+		if (wanted and not wanted[job.id]) or (job.replace and f < 1) then
 			continue
 		end
 		local i, kind = job.index, job.kind

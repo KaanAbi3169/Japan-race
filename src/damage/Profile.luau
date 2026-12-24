@@ -9,7 +9,7 @@ local Mathx = require("../physics/Mathx")
 local PhysicsTypes = require("../physics/Types")
 
 export type EngineBay = "front" | "mid" | "rear"
-export type Options = { engineBay: EngineBay? }
+export type Options = { engineBay: EngineBay? } -- overrides spec.enginePosition
 
 export type Box = { center: vector, half: vector }
 
@@ -117,7 +117,7 @@ function Profile.fromSpec(spec: PhysicsTypes.VehicleSpec, options: Options?): Pr
 		height = h,
 		zones = zones,
 		wheels = wheels,
-		engineBay = if options and options.engineBay then options.engineBay else "front",
+		engineBay = if options and options.engineBay then options.engineBay else spec.enginePosition or "front",
 		forcedInduction = spec.engine.aspiration == "turbo" or spec.engine.aspiration == "supercharged",
 		electric = spec.engine.aspiration == "electric",
 		overheatTemperature = spec.engine.overheatTemperature,

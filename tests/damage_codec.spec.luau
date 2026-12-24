@@ -195,4 +195,15 @@ T.test("a crash pushes the nose backwards by about the crush depth", function()
 	T.near(Deformation.displace(nose, s.dents).z - nose.z, s.zones[DamageTypes.Zone.frontCenter], 0.02)
 end)
 
+T.test("dents that would round to zero are dropped, not written", function()
+	for _, bad in { { 0.002, 0.3 }, { 0.1, 0.001 } } do
+		local s = State.new()
+		s.dents = { dent(0, bad[1], bad[2]), dent(1, 0.1, 0.3) }
+		local decoded, reason = Codec.decode(Codec.encode(s))
+		assert(decoded, reason)
+		T.equal(#decoded.dents, 1)
+		T.near(decoded.dents[1].x, 1, 1e-6)
+	end
+end)
+
 T.finish()
