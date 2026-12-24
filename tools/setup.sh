@@ -22,7 +22,7 @@ fi
 if [ ! -x "$bin/luau-lsp" ]; then
 	fetch https://github.com/JohnnyMorganz/luau-lsp "$LSP_REV" "$src/luau-lsp"
 	git -C "$src/luau-lsp" submodule update -q --init --recursive --depth 1
-	cmake -S "$src/luau-lsp" -B "$src/luau-lsp/build" -DCMAKE_BUILD_TYPE=Release >/dev/null
+	cmake -S "$src/luau-lsp" -B "$src/luau-lsp/build" -DCMAKE_BUILD_TYPE=Release -DLSP_WERROR=OFF >/dev/null # GCC reports a false maybe-uninitialized
 	cmake --build "$src/luau-lsp/build" --target Luau.LanguageServer.CLI -j"$(nproc)"
 	cp "$src/luau-lsp/build/luau-lsp" "$bin/"
 	cp "$src/luau-lsp/scripts/globalTypes.d.luau" .tools/globalTypes.d.luau
