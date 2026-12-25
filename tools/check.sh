@@ -10,7 +10,7 @@ stage() { # name, command...
 	local name=$1; shift
 	"$@" >"$out/$name.log" 2>&1; echo $? >"$out/$name.code"
 }
-pure=(src/core src/shared src/physics src/vehicles src/damage src/profile src/world src/network tests benchmarks)
+pure=(src/core src/shared src/physics src/vehicles src/damage src/profile src/race src/world src/network tests benchmarks)
 pure_existing=(); for d in "${pure[@]}"; do compgen -G "$d/**" >/dev/null && pure_existing+=("$d"); done
 
 stage types-pure luau-analyze "${pure_existing[@]}" &
