@@ -7,16 +7,15 @@
 ## Next up
 
 1. **T-02-05** Engine, gearbox and differential calibration (Drivetrain Engineer; unlocks 22)
-2. **T-01-03** Versioned profile schema and migration (Persistence & Database Engineer; unlocks 21)
-3. **T-02-03** Tire model review and sweep (Tire Physics Specialist; unlocks 21)
-4. **T-02-02** Independent physics test suite (Vehicle Physics QA Engineer; unlocks 0)
-5. **T-04-02** Design sheets for manufacturers and hero car (Automotive Design Director; unlocks 0)
-6. **T-03-06** Inspection, repair and replacement (Repair System Architect; unlocks 22)
-7. **T-00-09** Security and permission baseline (Security & Compliance Engineer; unlocks 0)
-8. **T-02-04** Suspension model separated and verified (Suspension Engineer; unlocks 0)
-9. **T-02-06** Aero, brakes and assists verification (Braking & Driving Assists Engineer; unlocks 0)
-10. **T-02-13** Physics performance benchmark (Performance Engineer; unlocks 0)
-11. **T-01-06** Localisation base with German, English, Japanese (Accessibility & Localization Engineer; unlocks 0)
+2. **T-02-03** Tire model review and sweep (Tire Physics Specialist; unlocks 21)
+3. **T-02-02** Independent physics test suite (Vehicle Physics QA Engineer; unlocks 0)
+4. **T-04-02** Design sheets for manufacturers and hero car (Automotive Design Director; unlocks 0)
+5. **T-03-06** Inspection, repair and replacement (Repair System Architect; unlocks 22)
+6. **T-00-09** Security and permission baseline (Security & Compliance Engineer; unlocks 0)
+7. **T-02-04** Suspension model separated and verified (Suspension Engineer; unlocks 0)
+8. **T-02-06** Aero, brakes and assists verification (Braking & Driving Assists Engineer; unlocks 0)
+9. **T-02-13** Physics performance benchmark (Performance Engineer; unlocks 0)
+10. **T-01-06** Localisation base with German, English, Japanese (Accessibility & Localization Engineer; unlocks 0)
 
 ## Waiting for independent review
 
@@ -29,6 +28,7 @@
 * **T-00-07** Dry-run capable publish workflow (Security & Compliance Engineer)
 * **T-01-01** Core runtime: signals, scheduler, services, logging, random (Architecture Reviewer)
 * **T-01-02** Shared units and types (Architecture Reviewer)
+* **T-01-03** Versioned profile schema and migration (Multiplayer QA Engineer)
 * **T-01-04** Network protocol validation helpers (Multiplayer QA Engineer)
 * **T-02-01** Vehicle physics core (Physics Mathematics Reviewer)
 * **T-02-08** Virtual proving ground (Vehicle Physics QA Engineer)
@@ -82,7 +82,7 @@
 |---|---|---|---|---|
 | T-01-01 Core runtime: signals, scheduler, services, logging, random | in review | Chief Software Architect | Architecture Reviewer | T-00-02 |
 | T-01-02 Shared units and types | in review | Chief Software Architect | Architecture Reviewer | T-00-02 |
-| T-01-03 Versioned profile schema and migration | ready | Persistence & Database Engineer | Multiplayer QA Engineer | T-01-01 |
+| T-01-03 Versioned profile schema and migration | in review | Persistence & Database Engineer | Multiplayer QA Engineer | T-01-01 |
 | T-01-04 Network protocol validation helpers | in review | Multiplayer Architect | Multiplayer QA Engineer | T-01-01 |
 | T-01-05 Roblox boot path and service adapters | in progress | Integration Manager | Architecture Reviewer | T-01-01, T-01-02 |
 | T-01-06 Localisation base with German, English, Japanese | ready | Accessibility & Localization Engineer | Player Experience Reviewer | T-01-01 |

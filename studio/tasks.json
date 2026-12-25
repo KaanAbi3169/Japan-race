@@ -467,8 +467,12 @@
     "Every version migrates forward.",
     "Unknown fields survive a downgrade read or are rejected clearly."
    ],
-   "status": "ready",
-   "evidence": [],
+   "status": "in_review",
+   "evidence": [
+    "tests/profile_data.spec.luau",
+    "tests/profile_store.spec.luau",
+    "commit:577ae8a"
+   ],
    "blocker": null,
    "acceptedBy": null
   },

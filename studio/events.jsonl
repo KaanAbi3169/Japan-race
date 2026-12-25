@@ -20,3 +20,6 @@
 {"time": "2026-12-24T23:39:59Z", "agent": "vehicle-data", "roles": ["RJ-009", "RJ-031"], "task": "T-04-01", "event": "handed_over", "note": "seven cars, 52 functional tuning parts, export check"}
 {"time": "2026-12-24T23:39:59Z", "agent": "studio-infra", "roles": ["RJ-006"], "task": "T-00-05", "event": "handed_over", "note": "dashboard in German, needle fixed"}
 {"time": "2026-12-24T23:39:59Z", "agent": "core-reviewer", "roles": ["RJ-092"], "task": "T-01-01", "event": "accepted", "note": "re-review of f97cd55: ACCEPT, offline only"}
+{"time": "2026-12-25T10:30:53Z", "agent": "security-reviewer", "roles": ["RJ-064"], "task": "T-02-09", "event": "reviewed", "note": "ACCEPT WITH CONDITIONS, 5 high and 7 medium findings"}
+{"time": "2026-12-25T10:30:53Z", "agent": "roblox-runtime", "roles": ["RJ-008"], "task": "T-02-09", "event": "started", "note": "fixing security review findings"}
+{"time": "2026-12-25T10:30:53Z", "agent": "main-session", "roles": ["RJ-059"], "task": "T-01-03", "event": "handed_over", "note": "player profile and session lock, 19 tests"}
