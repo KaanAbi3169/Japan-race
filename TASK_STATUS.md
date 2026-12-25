@@ -28,6 +28,7 @@
 * **T-01-04** Network protocol validation helpers (Multiplayer QA Engineer)
 * **T-02-08** Virtual proving ground (Vehicle Physics QA Engineer)
 * **T-03-06** Inspection, repair and replacement (World & Gameplay QA Engineer)
+* **T-05-01** District concept and road graph (Map Connectivity Inspector)
 
 ## In progress
 
@@ -130,7 +131,7 @@
 
 | Task | Status | Owner | Reviewer | Depends on |
 |---|---|---|---|---|
-| T-05-01 District concept and road graph | planned | Road Network Engineer | Map Connectivity Inspector | T-02-09 |
+| T-05-01 District concept and road graph | in review | Road Network Engineer | Map Connectivity Inspector | T-02-09 |
 | T-05-02 Modular building and street kit | planned | Urban Architecture Designer | Visual Inspector | T-04-08, T-05-01 |
 | T-05-03 Terrain and landscape around the district | planned | Terrain & Landscape Engineer | Map Connectivity Inspector | T-05-01 |
 | T-05-04 Day, night and weather with grip effect | planned | Weather & Atmosphere Engineer | World & Gameplay QA Engineer | T-05-01, T-02-03 |

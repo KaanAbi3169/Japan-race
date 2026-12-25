@@ -1251,8 +1251,12 @@
     "Lane graph is connected.",
     "Continuous curvature and height."
    ],
-   "status": "planned",
-   "evidence": [],
+   "status": "in_review",
+   "evidence": [
+    "tests/world_roads.spec.luau",
+    "tests/world_roads_drive.spec.luau",
+    "docs/world-design/first-district.md"
+   ],
    "blocker": null,
    "acceptedBy": null
   },
