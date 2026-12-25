@@ -1420,8 +1420,16 @@ return function(place: any, ...: string)
 	print("HEADLESS STAND-IN FOR THE ROBLOX API - NOT RUN IN STUDIO, NOT A DEVICE TEST")
 	local started = os.clock()
 	local ran = 0
-	for _, entry in scenarios do
-		if #wanted == 0 or table.find(wanted, entry[1]) then
+	-- "2/3" = the second of three shares of all scenarios, for parallel runs
+	local share, shares = string.match(wanted[1] or "", "^(%d+)/(%d+)$")
+	for i, entry in scenarios do
+		local mine: any
+		if share then
+			mine = i % tonumber(shares) == tonumber(share) % tonumber(shares)
+		else
+			mine = #wanted == 0 or table.find(wanted, entry[1])
+		end
+		if mine then
 			ran += 1
 			current = entry[1]
 			print(current)

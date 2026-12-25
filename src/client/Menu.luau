@@ -11,7 +11,7 @@ local Menu = {}
 Menu.__index = Menu
 
 local HEIGHT = 430 -- offset units at which the design is drawn 1:1
-local ROW_HEIGHT, ROW_GAP = 72, 6
+local ROW_HEIGHT, TALL_ROW, ROW_GAP = 72, 92, 6 -- tall: the dealer's descriptions need three lines
 local CONFIRM_TIME = 3 -- s
 
 local rgb = Color3.fromRGB
@@ -233,11 +233,12 @@ function Menu.refresh(self: Menu)
 		child:Destroy()
 	end
 	local rows = MenuRows.list(self._tab, self.state, text(self))
+	local height = if self._tab == "dealer" then TALL_ROW else ROW_HEIGHT
 	for i, row in rows do
 		local frame = Instance.new("Frame")
 		frame.Name = `Row_{i}`
-		frame.Position = UDim2.fromOffset(0, (i - 1) * (ROW_HEIGHT + ROW_GAP))
-		frame.Size = UDim2.new(1, -12, 0, ROW_HEIGHT)
+		frame.Position = UDim2.fromOffset(0, (i - 1) * (height + ROW_GAP))
+		frame.Size = UDim2.new(1, -12, 0, height)
 		frame.BorderSizePixel = 0
 		frame.BackgroundColor3 = PANEL
 		frame.Parent = self._list
@@ -248,7 +249,7 @@ function Menu.refresh(self: Menu)
 		mark.Parent = frame
 		local buttons = #row.buttons * 148
 		label(frame, UDim2.fromOffset(16, 4), UDim2.new(1, -buttons - 200, 0, 24), row.title, 20, PAPER)
-		label(frame, UDim2.fromOffset(16, 28), UDim2.new(1, -buttons - 200, 0, 40), row.note, 16, DIM)
+		label(frame, UDim2.fromOffset(16, 28), UDim2.new(1, -buttons - 200, 0, height - 32), row.note, 16, DIM)
 		local value = label(frame, UDim2.new(1, -buttons - 180, 0, 0), UDim2.new(0, 170, 1, 0), row.value, 18, PAPER)
 		value.TextXAlignment = Enum.TextXAlignment.Right
 		for k, data in row.buttons do
@@ -283,7 +284,7 @@ function Menu.refresh(self: Menu)
 			DIM
 		)
 	end
-	self._list.CanvasSize = UDim2.fromOffset(0, #rows * (ROW_HEIGHT + ROW_GAP))
+	self._list.CanvasSize = UDim2.fromOffset(0, #rows * (height + ROW_GAP))
 end
 
 return Menu

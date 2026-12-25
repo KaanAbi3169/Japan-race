@@ -24,7 +24,7 @@ Phone: needs a published private place; publishing requires the owner's approval
 
 | # | Do | Expected | Measured | OK? |
 |---|---|---|---|---|
-| 1 | Hold the phone in landscape | Game stays in landscape; cluster bottom centre, one panel top left, six buttons top right |  |  |
+| 1 | Hold the phone in landscape | Game stays in landscape; cluster bottom centre, one panel top left, seven buttons top right |  |  |
 | 2 | Look for overlaps with notch, Roblox menu and thumbs | None; every text readable at arm's length |  |  |
 | 3 | Slide the left thumb on the steering strip | Red marker follows; wheels steer the same way, proportionally; centre on release |  |  |
 | 4 | Slide off the strip while steering | Steering keeps following the finger |  |  |
@@ -33,7 +33,7 @@ Phone: needs a published private place; publishing requires the owner's approval
 | 7 | BRAKE to standstill and keep holding | Stops, about 0.25 s later R, then drives backwards; GAS brakes first, then goes forward |  |  |
 | 8 | P while turning at 50 km/h | Rear steps out, P lamp red |  |  |
 | 9 | DATA three times | Results, tires and condition, no panel |  |  |
-| 10 | TEST | Next test station, car upright and repaired, toast with its name |  |  |
+| 10 | TEST | Next test station, car upright, damage kept, toast with its name |  |  |
 | 11 | Lock the phone while on GAS, return | No stuck pedal |  |  |
 | 12 | DATA until the condition panel shows | Last lines like `own=true anch=false age=0.00 pause=false dt=16.7ms F=... gnd=4 faults=0`; take a screenshot if the car does not move |  |  |
 | 13 | Pair a gamepad or keyboard, use it, then touch the screen | Touch controls disappear, then come back on the first touch |  |  |
@@ -41,6 +41,20 @@ Phone: needs a published private place; publishing requires the owner's approval
 | 15 | Memory in the performance overlay after joining; note the persistent part count of the `[world]` line | Baseline for deciding whether the 4,653 persistent parts must be reduced |  |  |
 | 16 | Frame rate, 5 min on the oval (Shift+F5 in Studio device emulation or the performance overlay) | 60 fps wanted, 30 fps minimum; memory stable |  |  |
 | 17 | Set language to German and Japanese | All HUD and sign texts follow, nothing cut off |  |  |
+
+### Garage, races and saving
+
+A new player starts with the Kobune Sanpo and little money. Data stores need a published place.
+
+| # | Do | Expected | Measured | OK? |
+|---|---|---|---|---|
+| 1 | MENU, look at all five tabs, scroll the lists with a finger | Every row readable, no text cut off, list scrolls, car gets no input |  |  |
+| 2 | Races, join the quarter mile, wait | Countdown on screen, car is put on the strip and held, GO, result with time and prize |  |  |
+| 3 | Race on the oval, miss a gate, drive back through it | Text says so, race goes on |  |  |
+| 4 | Crash, then Workshop, repair | Price as shown is taken, bars full, car drives straight |  |  |
+| 5 | Install a part, then remove it | Car is rebuilt in the paddock within 2 s, part refunded at 40 % |  |  |
+| 6 | Leave the game, join again | Money, cars, parts and damage as before |  |  |
+| 7 | Leave and join another server at once | Profile loads after the first server has saved; nothing lost or doubled |  |  |
 
 ## C. Driving physics
 
