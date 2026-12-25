@@ -521,7 +521,11 @@
     "Missing service stops the boot with a readable message."
    ],
    "status": "in_progress",
-   "evidence": [],
+   "evidence": [
+    "tests/headless/smoke.luau",
+    "commit:4c42757",
+    "commit:d84bb28"
+   ],
    "blocker": null,
    "acceptedBy": null
   },

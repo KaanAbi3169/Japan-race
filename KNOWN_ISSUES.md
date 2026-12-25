@@ -47,3 +47,12 @@ No device has been measured and no baseline device is chosen. The numbers in `PE
 * Slicks are the best value of all parts. Events must check `streetLegal`, tire wear must reach the simulation (T-03-05).
 * Race classes need a performance index computed by the server after every change of parts or settings.
 * Repairing a wreck costs more than a new cheap car, and a player with one wrecked car and no money is stuck (T-09-01).
+
+## Open points of the security review
+
+* A speed hack just above the car's top speed can still win the oval alone. Needs a simulated lap time per car.
+* A solo driver who crawls occupies an event until its time limit.
+* A client that withholds its impact reports pays about half of the repair bill (the server infers the crash from the loss of speed).
+* `ProvingGround.acceleration` stops after 6 s without a gain; one tuned Sanpo was measured 3 % too slow.
+* Slipstream is not simulated. When it is added, check the speed bounds in `Race.luau` again.
+* Replication, change of network owner and the order of shutdown are not checked in real Roblox.
