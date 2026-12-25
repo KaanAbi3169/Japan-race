@@ -3,28 +3,32 @@
 Only results of commands that were actually run. **Nothing has been executed in Roblox Studio, on a phone, or on a console.**
 A pass below means the pure Luau code behaves as tested in the plain `luau` CLI, or that the place file builds and type-checks.
 
-## Full check of commit f336b94, 2026-12-25
+## Full check of commit 2bda6d4, 2026-12-25
 
-`tools/check.sh` in a clean export of the commit (cloud container, Linux): all stages passed in 42 s.
+`tools/check.sh` in the working tree (cloud container, Linux; it also held the car model committed right after): all stages passed in 38 s.
 
 | Stage | Result |
 |---|---|
 | Types of pure packages, format, lint | passed |
 | Rojo build and type check against the Roblox API definitions | passed |
+| Headless scenarios against a stand-in for the Roblox API | 212 checks passed, 0 failed |
+
+The stand-in is our own model of the engine. It finds wrong API use and broken wiring, it does not prove behaviour on Roblox.
+Its scenarios include a new player, buying and tuning a car, repair, a complete quarter mile race with prize, saving, a refused
+data store, a profile taken over by another server, and shutdown.
 
 | Package | Passed | Failed |
 |---|---|---|
 | core | 100 | 0 |
 | damage | 62 | 0 |
-| network | 20 | 0 |
-| physics | 64 | 0 |
-| profile | 36 | 0 |
-| race | 7 | 0 |
-| vehicles | 133 | 0 |
-| world | 30 | 0 |
-| **Total** | **452** | **0** |
-
-GitHub Actions ran the same script successfully for commit d8db5a2. Later commits: see the Actions tab.
+| localization, shared | 7 | 0 |
+| network | 39 | 0 |
+| physics | 69 | 0 |
+| profile | 56 | 0 |
+| race | 32 | 0 |
+| vehicles | 141 | 0 |
+| world | 31 | 0 |
+| **Total** | **537** | **0** |
 
 ## Simulated performance of the first car
 
@@ -40,15 +44,16 @@ Tsurugane Setsuna RS on the virtual proving ground (`tests/vehicles_performance.
 |---|---|---|
 | Architecture (T-00-02) | accepted | document against code |
 | Core (T-01-01) | accepted | offline only |
-| Damage (T-03-01) | accepted by its reviewer | offline only; the task waits for the physics task it depends on |
-| Physics (T-02-01 and following) | re-review running | |
-| Vehicles (T-04-01 and following) | review running | |
-| Roblox runtime (T-02-09), security | accepted with conditions | 5 high and 7 medium findings, being fixed |
-| Roblox runtime (T-02-09), API use | accepted with conditions | 4 findings block the first phone test, being fixed |
-| Profile, workshop, race | review running | |
+| Shared units (T-01-02) | accepted | offline only |
+| Physics core (T-02-01) | accepted | offline only, after a fix for pulling away on snow |
+| Damage (T-03-01) | accepted | offline only |
+| Vehicles, tuning parts (T-04-01, T-04-09) | accepted | offline only |
+| Profile, workshop, race rules | accepted as modules | offline only |
+| Garage, profiles and races on the server, security | review running | |
+| Hero car model (T-04-03, T-04-06) | review running | |
 
 ## Not tested
 
 * Everything that needs the engine: contacts, suspension on real parts, network ownership, streaming, touch controls, data stores, frame rate, memory. The plan is in `docs/STUDIO_TEST_PLAN.md`.
 * Several players at once.
-* Profiles, workshop and race rules are not wired into the game server yet.
+* Whether long German and Japanese texts fit into the menu on a real phone.
