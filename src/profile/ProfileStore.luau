@@ -41,7 +41,9 @@ function ProfileStore.new(
 	return setmetatable(
 		{
 			_backend = backend,
-			_clock = clock,
+			_clock = function()
+				return math.floor(clock()) -- stored dates are whole seconds
+			end,
 			_create = create,
 			lockTimeout = lockTimeout or ProfileStore.LOCK_TIMEOUT,
 		} :: Fields,
@@ -128,6 +130,20 @@ function ProfileStore.save(
 		return { ok = false :: false, code = "lost" :: SaveCode, message = "another server owns the profile" }
 	end
 	return { ok = true :: true }
+end
+
+-- Gives a lock back without touching the data: for a load whose answer got lost but that was written after all.
+function ProfileStore.unlock(self: ProfileStore, key: string, session: string): boolean
+	return (
+		self._backend.update(key, function(old)
+			if ownerOf(old) ~= session then
+				return nil
+			end
+			local document = table.clone(old)
+			document.lock = nil
+			return document
+		end)
+	)
 end
 
 return table.freeze(ProfileStore)
