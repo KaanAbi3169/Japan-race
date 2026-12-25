@@ -440,6 +440,22 @@ T.test("automatic: shifts up when a climb ends, also with a weak or hot engine",
 	end
 end)
 
+T.test("gearbox: a damaged engine keeps the gear that climbs faster, a wild pedal value does not stick", function()
+	-- 12 % climb at 40 % engine health: 3rd gear only looks strong enough to a gearbox that ignores the damage.
+	local climb = ProvingGround.new(spec, { speed = 20, slope = math.atan(0.12) })
+	climb.controls.throttle = 1
+	climb.sim.condition.engine = 0.4
+	ProvingGround.run(climb, 40)
+	T.equal(climb.sim.drivetrain.gear, 2)
+	T.truthy(ProvingGround.speed(climb) > 32.5, `{ProvingGround.speed(climb)} m/s`)
+	local w = ProvingGround.new(spec)
+	w.controls.throttle = math.huge
+	ProvingGround.run(w, 0.05)
+	w.controls.throttle = 0.5
+	ProvingGround.run(w, 20)
+	T.truthy(w.sim.drivetrain.gear >= 3, `gear {w.sim.drivetrain.gear}`)
+end)
+
 T.test("automatic: tapping the throttle does not cause constant shifting", function()
 	local pedals: { (number) -> number } = {
 		function(t)

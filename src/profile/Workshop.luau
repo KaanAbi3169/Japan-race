@@ -99,6 +99,11 @@ function Workshop.repair(profile: Profile.Profile, carId: string, ids: { string 
 	if not car then
 		return "unknown_car"
 	end
+	local day = Profile.date(date)
+	if not day then
+		return "invalid_date"
+	end
+	date = day
 	local offer = Workshop.repairQuote(car, ids)
 	if #offer.offers == 0 then
 		return "nothing_to_do"
@@ -144,6 +149,11 @@ function Workshop.maintain(profile: Profile.Profile, carId: string, ids: { strin
 	if not car then
 		return "unknown_car"
 	end
+	local day = Profile.date(date)
+	if not day then
+		return "invalid_date"
+	end
+	date = day
 	local offer = Workshop.maintenanceQuote(car, ids)
 	if #offer.offers == 0 then
 		return "nothing_to_do"
@@ -187,6 +197,11 @@ local function tune(
 	elseif not part then
 		return "unknown_part"
 	end
+	local day = Profile.date(date)
+	if not day then
+		return "invalid_date"
+	end
+	date = day
 	if (table.find(car.record.setup.parts, partId) ~= nil) == (action == "install") then
 		return if action == "install" then "already_installed" else "not_installed"
 	end
@@ -219,6 +234,9 @@ function Workshop.setSettings(profile: Profile.Profile, carId: string, settings:
 	local car = profile.cars[carId]
 	if not car then
 		return "unknown_car"
+	end
+	if type(settings) ~= "table" then
+		return "malformed"
 	end
 	local result = Tuning.apply(entryOf(car).spec, { parts = car.record.setup.parts, settings = settings })
 	if not result.ok then

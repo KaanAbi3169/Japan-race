@@ -41,7 +41,7 @@ T.test("gates count only in order, forwards and inside their width", function()
 		local race = sprint(0)
 		Race.join(race, "a", 1e6)
 		for i, point in points do
-			Race.sample(race, "a", point, i * 10)
+			Race.sample(race, "a", point, i * 0.1)
 		end
 		return (assert(Race.find(race, "a"))).passed
 	end
@@ -74,6 +74,29 @@ T.test("impossible sectors disqualify, a server reset crosses nothing", function
 	T.equal((assert(Race.find(race, "reset"))).passed, 1)
 end)
 
+T.test("a missed gate is shown until the car returns to it", function()
+	local race = sprint(0)
+	Race.join(race, "a", 1e6)
+	local entrant = assert(Race.find(race, "a"))
+	local time = 0
+	local function go(x: number, z: number)
+		time += 0.1
+		Race.sample(race, "a", vector.create(x, 0, z), time)
+	end
+	go(0, 5)
+	go(0, -5)
+	go(9, -490)
+	go(9, -900)
+	T.equal(entrant.missed, false, "still before the gate after next")
+	go(0, -1001)
+	T.equal(entrant.missed, true)
+	T.equal(entrant.status, "racing")
+	go(0, -490)
+	go(0, -501)
+	T.equal(entrant.missed, false)
+	T.equal(entrant.passed, 2)
+end)
+
 T.test("a jump start costs time but waiting on the grid does not", function()
 	local race = sprint(10)
 	Race.join(race, "early", 80)
@@ -91,6 +114,42 @@ T.test("a jump start costs time but waiting on the grid does not", function()
 	local standings = Race.standings(race)
 	T.equal(standings[1].id, "calm", "the penalty decides the order")
 	T.near(standings[2].time :: number, 1010 / 50 + 5, 0.1)
+end)
+
+T.test("no jump start is faster than an honest start", function()
+	-- 6 m/s^2 up to 60 m/s, from 10 m before the line
+	local function position(t: number): vector
+		t = math.max(t, 0)
+		return vector.create(0, 0, 10 - (if t < 10 then 3 * t * t else 300 + 60 * (t - 10)))
+	end
+	local function run(early: number): (number?, Race.Entrant)
+		local race = sprint(20)
+		Race.join(race, "a", 80)
+		for i = 0, 20 * 80 do
+			local t = i / 20
+			Race.sample(race, "a", position(t - 20 + early), t)
+		end
+		return Race.standings(race)[1].time, assert(Race.find(race, "a"))
+	end
+	local honest = run(0) :: number
+	for early = 0.3, 12, 0.3 do
+		local time, entrant = run(early)
+		T.truthy(not time or time > honest, `{early} s early: {time} against {honest}`)
+		if early > 2 then
+			T.equal(entrant.missed, true, "crossed the line before green")
+			T.equal(entrant.passed, 0)
+		end
+	end
+end)
+
+T.test("a car placed on the grid after its first position gets no penalty", function()
+	local race = sprint(10)
+	Race.join(race, "a", 80)
+	Race.sample(race, "a", vector.create(50, 0, 80), 1)
+	Race.moved(race, "a")
+	Race.sample(race, "a", vector.create(0, 0, 10), 2)
+	Race.sample(race, "a", vector.create(0, 0, 10), 3)
+	T.equal((assert(Race.find(race, "a"))).penalty, 0)
 end)
 
 T.test("order while racing, end after the grace time, reward once", function()
@@ -120,6 +179,37 @@ T.test("order while racing, end after the grace time, reward once", function()
 	T.equal(Race.takeReward(race, "b"), true)
 	T.equal(Race.takeReward(race, "b"), false)
 	T.equal(Race.takeReward(race, "nobody"), false)
+	T.equal(Race.competitors(race), 1, "a retired before half of the distance, d never left the grid")
+	T.equal(pcall(Race.join, race, "late", 80), false)
+end)
+
+T.test("equal times share the place, an empty race does not end, nobody joins a running one", function()
+	local race = sprint(0)
+	T.equal(Race.step(race, 1), false)
+	for _, id in { "zoe", "adam", "carl" } do
+		Race.join(race, id, 80)
+		Race.sample(race, id, vector.create(0, 0, 10), 0.001)
+	end
+	drive(race, "zoe", 50, 20, 25)
+	T.equal(pcall(Race.join, race, "late", 80), false)
+	drive(race, "adam", 50, 20, 25)
+	drive(race, "carl", 45, 20, 25)
+	local result = Race.standings(race)
+	T.equal(result[1].place, 1)
+	T.equal(result[2].place, 1)
+	T.equal(result[3].place, 3)
+	T.equal(Race.competitors(race), 3)
+end)
+
+T.test("the time limit holds, also when somebody finishes shortly before it", function()
+	local race = Race.new(SPRINT, { laps = 1, greenAt = 0, timeLimit = 21, graceAfterFirst = 20 })
+	for _, id in { "a", "b" } do
+		Race.join(race, id, 80)
+		Race.sample(race, id, vector.create(0, 0, 10), 0.001)
+	end
+	drive(race, "a", 50, 20, 21)
+	T.equal(Race.step(race, 20.9), false)
+	T.equal(Race.step(race, 21), true)
 end)
 
 T.test("laps on the real oval: a clean drive counts, the infield and reversing do not", function()
@@ -152,12 +242,121 @@ T.test("laps on the real oval: a clean drive counts, the infield and reversing d
 	T.truthy(circling.passed <= 1, "driving circles over the line is no lap")
 end)
 
+T.test("lag neither disqualifies nor loses gates", function()
+	local oval = Track.oval(Layout.OVAL)
+	for _, case in { { 8, 72, 3 }, { 8, 81, 2 }, { 16, 72, 2 }, { 32, 72, 1 }, { 32, 81, 0.8 }, { 8, 72, 4 } } do
+		local count, speed, freeze = case[1], case[2], case[3]
+		local course = Course.fromTrack(oval, count)
+		local lap = oval.length / speed
+		for start = 0.5, lap, 0.5 do
+			local race = Race.new(course, { laps = 1, greenAt = 0, timeLimit = 1000 })
+			Race.join(race, "a", 90)
+			for i = 0, math.ceil((lap + 5) * 20) do
+				local t = i / 20
+				if t <= start or t >= start + freeze then
+					local s = (-20 + speed * t) % oval.length
+					Race.sample(race, "a", Track.point(oval, s, 6), t + 0.001)
+				end
+			end
+			local entrant = assert(Race.find(race, "a"))
+			local name = `{count} gates, {speed} m/s, {freeze} s at {start}`
+			T.equal(entrant.status, "finished", name)
+			T.near(entrant.finishTime :: number, (oval.length + 20) / speed, freeze, name)
+		end
+	end
+end)
+
+T.test("jumping from gate to gate is not faster than the speed bound", function()
+	local oval = Track.oval(Layout.OVAL)
+	for _, count in { 8, 64 } do
+		for _, pause in { 0.05, 0.5 } do
+			for _, factor in { 1.3, 2 } do -- times the bound of 90 m/s
+				local course = Course.fromTrack(oval, count)
+				local race = Race.new(course, { laps = 3, greenAt = 0, timeLimit = 1000 })
+				Race.join(race, "bot", 90)
+				local time = 0.001
+				Race.sample(race, "bot", Track.point(oval, oval.length - 5, 6), time)
+				local travel = oval.length / count
+				for i = 0, 3 * count do
+					time += math.max(pause * 2, travel / (90 * factor))
+					local s = i * travel
+					Race.moved(race, "bot")
+					Race.sample(race, "bot", Track.point(oval, (s - 2) % oval.length, 6), time - 0.01)
+					Race.sample(race, "bot", Track.point(oval, (s + 2) % oval.length, 6), time)
+				end
+				local entrant = assert(Race.find(race, "bot"))
+				local limit = 3 * oval.length * 0.9 / (90 * 1.1) - 1
+				T.truthy(
+					entrant.status == "disqualified" or time > limit,
+					`{count} gates, pause {pause}, factor {factor}: {entrant.status} after {time} s`
+				)
+			end
+		end
+	end
+end)
+
+T.test("late, early and out-of-order positions", function()
+	-- 500 m at the assumed 88 m/s take 5.68 s; 0.5 s of that may be jitter.
+	for _, case in { { 5.3, "racing" }, { 5, "disqualified" } } :: { { any } } do
+		local race = sprint(0)
+		Race.join(race, "a", 80)
+		Race.sample(race, "a", vector.create(0, 0, 0.001), 0.001)
+		Race.sample(race, "a", vector.create(0, 0, -0.001), 0.002)
+		Race.moved(race, "a")
+		Race.sample(race, "a", vector.create(0, 0, -499.999), case[1] - 0.01)
+		Race.sample(race, "a", vector.create(0, 0, -500.001), case[1])
+		T.equal((assert(Race.find(race, "a"))).status, case[2], `{case[1]} s`)
+	end
+
+	local race = sprint(10)
+	Race.join(race, "a", 80)
+	local entrant = assert(Race.find(race, "a"))
+	Race.sample(race, "a", vector.create(0, 0, 1), 9)
+	Race.sample(race, "a", vector.create(0, 0, -9), 11)
+	T.equal(entrant.passed, 1)
+	T.equal(entrant.lapStart, 10, "no time before green")
+	Race.sample(race, "a", vector.create(0, 0, -499), 20)
+	Race.sample(race, "a", vector.create(0, 0, -501), 19)
+	T.equal(entrant.passed, 1, "an older position is ignored")
+	Race.sample(race, "a", vector.create(0, 0, -501), 20.1)
+	T.equal(entrant.passed, 2)
+end)
+
+T.test("gates crossed in the wrong order within one movement do not count", function()
+	local race = Race.new(Course.new("reversed", false, { gate(0), gate(-20), gate(-10) }), {
+		laps = 1,
+		greenAt = 0,
+		timeLimit = 100,
+	})
+	Race.join(race, "a", 80)
+	Race.sample(race, "a", vector.create(0, 0, 5), 1)
+	Race.sample(race, "a", vector.create(0, 0, -30), 1.3)
+	T.equal((assert(Race.find(race, "a"))).passed, 2)
+end)
+
+T.test("best lap and lap counter", function()
+	local oval = Track.oval(Layout.OVAL)
+	local race = Race.new(Course.fromTrack(oval, 8), { laps = 3, greenAt = 0, timeLimit = 1000 })
+	Race.join(race, "a", 90)
+	local entrant = assert(Race.find(race, "a"))
+	local s, t, laps = -20, 0.001, {}
+	while entrant.status == "racing" and t < 600 do
+		Race.sample(race, "a", Track.point(oval, s % oval.length, 6), t)
+		laps[entrant.lap] = true
+		t += 0.05
+		s += (if s > oval.length and s < 2 * oval.length then 60 else 40) * 0.05
+	end
+	T.equal(entrant.status, "finished")
+	T.equal(#laps, 3)
+	T.near(entrant.bestLap :: number, oval.length / 60, 0.1)
+end)
+
 T.test("rewards: better results pay more, finishing always pays, nothing for quitting", function()
 	local event = { purse = 100000, referenceTime = 100 }
 	local function amount(place: number, starters: number, time: number?, status: Race.Status?): number
 		return Rewards.amount(
 			event,
-			{ place = place, id = "x", status = status or "finished", time = time or 100, penalty = 0 },
+			{ place = place, id = "x", status = status or "finished", time = time or 100, penalty = 0, passed = 9 },
 			starters
 		)
 	end
@@ -168,6 +367,9 @@ T.test("rewards: better results pay more, finishing always pays, nothing for qui
 	end
 	T.truthy(amount(1, 2) < amount(1, 6))
 	T.equal(amount(1, 1), 60000)
+	T.equal(amount(1, 6, 108), 100000)
+	T.truthy(amount(1, 6, 125) < 80000, "a slow win pays less")
+	T.equal(amount(1, 6, 400), 40000)
 	T.equal(amount(1, 1, 1000), 20000)
 	T.equal(amount(1, 1, 1), 80000)
 	T.equal(amount(1, 6, 100, "retired"), 0)

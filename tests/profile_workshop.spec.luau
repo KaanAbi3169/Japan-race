@@ -132,9 +132,11 @@ T.test("parts: price, refund, compatibility and settings", function()
 	T.equal(Workshop.installPart(p, "car1", "nope", DATE), "unknown_part")
 	T.equal(Workshop.removePart(p, "car1", Tuning.parts()[1].id, DATE), "not_installed")
 	T.equal(Workshop.setSettings(p, "car1", { boost = 99 }) ~= nil, true)
+	T.equal(Workshop.setSettings(p, "car1", nil :: any), "malformed")
+	T.equal(Workshop.PART_REFUND, 0.4, "refund and appraisal must agree")
 end)
 
-T.test("no money machine: buying, restoring, tuning, crashing and selling always costs money", function()
+T.test("no money machine: buying, restoring, tuning, crashing and selling a car without wins costs money", function()
 	for _, entry in Catalog.list() do
 		for variant = 1, 5 do
 			local p = Profile.new(DATE, RICH, 3)
@@ -168,6 +170,21 @@ T.test("no money machine: buying, restoring, tuning, crashing and selling always
 			T.truthy(p.money < start, `{entry.id} variant {variant}: profit {p.money - start}`)
 		end
 	end
+end)
+
+T.test("servicing often is not cheaper than servicing once, and an old car sells for less", function()
+	local p = owner(CAR)
+	local record = p.cars.car1.record :: any
+	local function cost(wear: number): number
+		record = table.clone(record)
+		record.wear = table.clone(record.wear)
+		record.wear.engine = wear
+		return Workshop.maintenanceQuote({ record = record, damage = p.cars.car1.damage }).total
+	end
+	T.truthy(2 * cost(0.25) > cost(0.5) * 1.1)
+	local car = p.cars.car1
+	T.truthy(Workshop.salePrice(car, DATE + 3 * 31556952) < Workshop.salePrice(car, DATE))
+	T.near(Workshop.salePrice(car, DATE), 4600000 * Workshop.DEALER_SHARE, 1)
 end)
 
 T.test("a wreck is worth less than a sound car but never nothing", function()

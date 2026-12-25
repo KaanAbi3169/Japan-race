@@ -64,6 +64,7 @@ local backend: ProfileStore.Backend = {
 
 local serial = 0
 local lost: { ProfileSessions.Visit } = {}
+local loaded: { ProfileSessions.Visit } = {}
 local function server(): ProfileSessions.ProfileSessions
 	return ProfileSessions.new({
 		store = ProfileStore.new(backend, function()
@@ -82,7 +83,11 @@ local function server(): ProfileSessions.ProfileSessions
 			return time
 		end,
 		wait = wait,
+		spawn = spawn,
 		report = function() end,
+		onLoaded = function(visit)
+			table.insert(loaded, visit)
+		end,
 		onLost = function(visit)
 			table.insert(lost, visit)
 		end,
@@ -90,7 +95,7 @@ local function server(): ProfileSessions.ProfileSessions
 end
 
 local function reset()
-	documents, failure, latency, sleeping, lost = {}, "no", 0.2, {}, {}
+	documents, failure, latency, sleeping, lost, loaded = {}, "no", 0.2, {}, {}, {}
 end
 local function join(host: ProfileSessions.ProfileSessions, key: string): ProfileSessions.Visit
 	local visit = host:open(key)
@@ -120,14 +125,12 @@ T.test("money survives leaving and joining another server at once", function()
 	local first = join(a, "p")
 	advance(1)
 	T.equal(first.status, "active")
-	T.truthy(first.isNew)
 	earn(first, 500)
 	local answer = leave(a, first)
 	local second = join(b, "p")
 	advance(20)
 	T.equal(answer.stored, true)
 	T.equal(second.status, "active")
-	T.equal(second.isNew, false)
 	T.equal(moneyOf(second), 1500)
 end)
 
@@ -143,11 +146,11 @@ T.test("autosave limits the loss of a crashed server", function()
 	advance(60)
 	T.equal(early.status, "temporary", "the lock of the crashed server still counts")
 	T.equal(early.problem, "locked")
+	T.equal(moneyOf(early), 1000)
 	advance(ProfileStore.LOCK_TIMEOUT)
-	local later = join(server(), "p")
-	advance(5)
-	T.equal(later.status, "active")
-	T.equal(moneyOf(later), 1500)
+	T.equal(early.status, "active", "loaded once the lock is old enough")
+	T.equal(moneyOf(early), 1500)
+	T.equal(#loaded, 1)
 end)
 
 T.test("without a data store the visit is temporary and writes nothing", function()
@@ -158,10 +161,10 @@ T.test("without a data store the visit is temporary and writes nothing", functio
 	advance(60)
 	T.equal(visit.status, "temporary")
 	T.equal(moneyOf(visit), 1000)
-	failure = "no"
 	earn(visit, 99)
 	advance(500)
 	local answer = leave(host, visit)
+	failure = "no"
 	advance(30)
 	T.equal(answer.stored, false)
 	T.equal(documents.p, nil)
@@ -175,9 +178,13 @@ T.test("a load with a lost answer leaves no lock behind", function()
 	advance(60)
 	T.equal(visit.status, "temporary")
 	T.truthy(documents.p.lock)
-	failure = "no"
 	leave(host, visit)
-	advance(5)
+	advance(2)
+	documents.p.lock = { session = visit.session, time = EPOCH + time } -- the first unlock fails as well
+	failure = "before"
+	advance(1)
+	failure = "no"
+	advance(15)
 	T.equal(documents.p.lock, nil)
 	local again = join(server(), "p")
 	advance(2)
@@ -247,6 +254,111 @@ T.test("the final save survives a short outage and an unanswered release", funct
 	end
 end)
 
+T.test("a request that never answers blocks neither later saves nor leaving", function()
+	reset()
+	local host = server()
+	local visit = join(host, "p")
+	advance(1)
+	latency = 1e6
+	local confirmed: boolean? = nil
+	spawn(function()
+		confirmed = host:save(visit)
+	end)
+	advance(1)
+	latency = 0.2
+	earn(visit, 500)
+	advance(ProfileStore.SAVE_INTERVAL + 1)
+	T.equal(confirmed, false)
+	T.equal(documents.p.data.money, 1500)
+
+	latency = 1e6
+	spawn(function()
+		host:save(visit)
+	end)
+	latency = 6
+	earn(visit, 1)
+	local answer = leave(host, visit)
+	advance(13)
+	T.equal(answer.stored, true)
+	T.equal(documents.p.data.money, 1501)
+	T.equal(#lost, 0)
+end)
+
+T.test("an overtaken older save does not replace a newer one", function()
+	reset()
+	local host = server()
+	local visit = join(host, "p")
+	advance(1)
+	latency = 10
+	spawn(function()
+		host:save(visit)
+	end)
+	latency = 0.2
+	earn(visit, 500)
+	spawn(function()
+		host:save(visit)
+	end)
+	advance(1)
+	T.equal(documents.p.data.money, 1500)
+	advance(30)
+	T.equal(documents.p.data.money, 1500)
+	T.equal(visit.status, "active")
+end)
+
+T.test("a load that answers after the visit was closed gives its lock back", function()
+	reset()
+	latency = 28
+	local host = server()
+	local visit = join(host, "p")
+	advance(1)
+	local answer = leave(host, visit)
+	latency = 0.2
+	advance(120)
+	T.equal(visit.status, "closed")
+	T.equal(answer.stored, false)
+	T.equal(documents.p.lock, nil)
+end)
+
+T.test("joining a closing server loads nothing", function()
+	reset()
+	local host = server()
+	local first = join(host, "p")
+	advance(1)
+	spawn(function()
+		host:closeAll()
+	end)
+	local late = join(host, "q")
+	advance(10)
+	T.equal(first.status, "closed")
+	T.equal(late.status, "closed")
+	T.equal(documents.q, nil)
+end)
+
+T.test("closing twice gives the same answer", function()
+	reset()
+	local host = server()
+	local visit = join(host, "p")
+	advance(1)
+	local first, second = leave(host, visit), leave(host, visit)
+	T.equal(second.stored, nil, "waits for the first")
+	advance(5)
+	T.equal(first.stored, true)
+	T.equal(second.stored, true)
+end)
+
+T.test("a failed autosave is repeated soon", function()
+	reset()
+	local host = server()
+	local visit = join(host, "p")
+	advance(1)
+	earn(visit, 500)
+	failure = "before"
+	advance(ProfileStore.SAVE_INTERVAL + 1)
+	failure = "no"
+	advance(ProfileSessions.SAVE_RETRY + 1)
+	T.equal(documents.p.data.money, 1500)
+end)
+
 T.test("a takeover is reported once and the outdated copy is not saved", function()
 	reset()
 	local host = server()
@@ -281,7 +393,7 @@ T.test("a closing server stores everybody within 30 s, even in an outage it retu
 		leave(host, visits[1])
 		local started, finished = time, nil :: number?
 		spawn(function()
-			host:closeAll(spawn)
+			host:closeAll()
 			finished = time
 		end)
 		advance(60)

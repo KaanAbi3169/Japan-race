@@ -184,4 +184,44 @@ T.test("a full garage stays far below the 4 MB limit of a data store entry", fun
 	T.equal(#DamageState.new().parts > 0, true)
 end)
 
+T.test("nothing that the save format refuses gets into a profile", function()
+	local day = 1_798_000_000
+	local p = Profile.new(day, 1_000_000_000, 3)
+	T.equal(Profile.credit(p, 500, "race", day + 0.37), nil, "server clocks return fractions")
+	T.equal(p.ledger[1].date, day)
+	T.truthy(Profile.buyCar(p, "kobune_piko", 1, day + 0.5))
+	T.truthy(Profile.pack(p))
+	local money, entries = p.money, #p.ledger
+	for _, date in { 0 / 0, math.huge, -5, "x", false } :: { any } do
+		T.equal(Profile.credit(p, 1, "race", date), "invalid_date")
+		T.equal(Profile.debit(p, 1, "race", date), "invalid_date")
+		T.equal(select(2, Profile.buyCar(p, "kobune_piko", 2, date)), "invalid_date")
+	end
+	for _, reason in { "", string.rep("x", 65), "\xff", 5 } :: { any } do
+		T.equal(Profile.credit(p, 1, reason, day), "invalid_reason")
+	end
+	for _, id in { "", string.rep("x", 129), 5 } :: { any } do
+		T.equal(pcall(Profile.claimReceipt, p, id), false)
+	end
+	for _, key in { 0 / 0, 5, {} } :: { any } do
+		T.truthy(Profile.setSetting(p, key, true))
+	end
+	T.truthy(Profile.setSetting(p, nil :: any, true))
+	T.equal(p.money, money)
+	T.equal(#p.ledger, entries)
+	T.truthy(Profile.pack(p))
+end)
+
+T.test("money and receipts stay within their limits", function()
+	local p = Profile.new(0, 0, 1)
+	T.equal(Profile.credit(p, Profile.MAX_MONEY, "gift", 0), nil)
+	T.equal(Profile.credit(p, 1, "gift", 0), "limit")
+	for i = 1, Profile.MAX_RECEIPTS + 10 do
+		T.equal(Profile.claimReceipt(p, `r{i}`), true)
+	end
+	T.equal(#p.receipts, Profile.MAX_RECEIPTS)
+	T.equal(Profile.claimReceipt(p, `r{Profile.MAX_RECEIPTS + 10}`), false)
+	T.truthy(Profile.pack(p))
+end)
+
 T.finish()

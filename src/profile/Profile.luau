@@ -35,6 +35,7 @@ local Profile = {}
 
 Profile.MAX_LEDGER = 50
 Profile.MAX_RECEIPTS = 200
+Profile.MAX_RECEIPT_LENGTH = 128
 Profile.MAX_MONEY = 1e12
 Profile.MAX_GARAGE = 60
 local MAX_SETTINGS = 128
@@ -43,8 +44,16 @@ local function isWhole(value: any, low: number, high: number): boolean
 	return type(value) == "number" and value >= low and value <= high and value % 1 == 0
 end
 
-local function isText(value: any): boolean
-	return type(value) == "string" and #value > 0 and #value <= 64
+local function isText(value: any, maxLength: number?): boolean
+	return type(value) == "string" and #value > 0 and #value <= (maxLength or 64) and utf8.len(value) ~= nil
+end
+
+local MAX_DATE = 1e11
+
+-- Whole seconds as stored, nil if this is no usable date. Server clocks may return fractions.
+function Profile.date(value: number): number?
+	local whole = if type(value) == "number" then math.floor(value) else nil
+	return if isWhole(whole, 0, MAX_DATE) then whole else nil
 end
 
 local function countKeys(map: { [any]: any }): number
@@ -95,7 +104,7 @@ local function validateStored(data: any): string?
 	for i, entry in data.ledger do
 		if
 			type(entry) ~= "table"
-			or not isWhole(entry.date, 0, 1e11)
+			or not isWhole(entry.date, 0, MAX_DATE)
 			or not isWhole(entry.amount, -Profile.MAX_MONEY, Profile.MAX_MONEY)
 			or not isText(entry.reason)
 		then
@@ -106,7 +115,7 @@ local function validateStored(data: any): string?
 		return "receipts must be a bounded list"
 	end
 	for i, id in data.receipts do
-		if not isText(id) then
+		if not isText(id, Profile.MAX_RECEIPT_LENGTH) then
 			return `receipts[{i}] is malformed`
 		end
 	end
@@ -209,10 +218,18 @@ end
 -- Money ------------------------------------------------------------------------------------------
 
 local function book(profile: Profile, amount: number, reason: string, date: number)
-	table.insert(profile.ledger, { date = date, amount = amount, reason = reason })
+	table.insert(profile.ledger, { date = Profile.date(date) :: number, amount = amount, reason = reason })
 	if #profile.ledger > Profile.MAX_LEDGER then
 		table.remove(profile.ledger, 1)
 	end
+end
+
+-- Checked before every change: an entry the save format refuses would block all later saves.
+local function entryProblem(reason: string, date: number): string?
+	if not Profile.date(date) then
+		return "invalid_date"
+	end
+	return if isText(reason) then nil else "invalid_reason"
 end
 
 local function creditProblem(profile: Profile, amount: number): string?
@@ -236,7 +253,7 @@ local function debitProblem(profile: Profile, amount: number): string?
 end
 
 function Profile.credit(profile: Profile, amount: number, reason: string, date: number): string?
-	local problem = creditProblem(profile, amount)
+	local problem = creditProblem(profile, amount) or entryProblem(reason, date)
 	if not problem then
 		profile.money += amount
 		profile.earned += amount
@@ -246,7 +263,7 @@ function Profile.credit(profile: Profile, amount: number, reason: string, date: 
 end
 
 function Profile.debit(profile: Profile, amount: number, reason: string, date: number): string?
-	local problem = debitProblem(profile, amount)
+	local problem = debitProblem(profile, amount) or entryProblem(reason, date)
 	if not problem then
 		profile.money -= amount
 		profile.spent += amount
@@ -257,6 +274,8 @@ end
 
 -- True exactly once per purchase id. Grant the product in the same step and confirm only after a successful save.
 function Profile.claimReceipt(profile: Profile, purchaseId: string): boolean
+	-- An error leaves the purchase unconfirmed, so it is offered again; `false` would confirm it without goods.
+	assert(isText(purchaseId, Profile.MAX_RECEIPT_LENGTH), "malformed purchase id")
 	if table.find(profile.receipts, purchaseId) then
 		return false
 	end
@@ -269,6 +288,9 @@ end
 
 -- Settings may come from the client; an invalid value here would make every later save fail.
 function Profile.setSetting(profile: Profile, key: string, value: Setting): string?
+	if type(key) ~= "string" then
+		return "settings need text keys"
+	end
 	local candidate = table.clone(profile.settings)
 	candidate[key] = value
 	local problem = flatMapProblem(candidate, "settings")
@@ -301,13 +323,14 @@ function Profile.buyCar(
 		return nil, "garage_full"
 	end
 	local cost = price or entry.basePrice
-	local problem = debitProblem(profile, cost)
+	local day = Profile.date(date)
+	local problem = if day then debitProblem(profile, cost) else "invalid_date"
 	if problem then
 		return nil, problem
 	end
 	local id = `car{profile.nextCarNumber}`
 	-- Everything that can fail happens before the first change.
-	local record = VehicleRecord.create(catalogId, { id = id, serial = serial, date = date, price = cost })
+	local record = VehicleRecord.create(catalogId, { id = id, serial = serial, date = day :: number, price = cost })
 	profile.nextCarNumber += 1
 	profile.cars[id] = { record = record, damage = DamageState.new() }
 	if cost > 0 then

@@ -136,7 +136,8 @@ function Drivetrain.updateControl(
 	local delivered = deliveredTorque * Drivetrain.totalRatio(spec, state.gear) * box.efficiency
 	state.pull = Mathx.damp(state.pull, delivered / wheelRadius / spec.mass, 4, dt)
 	-- Lifting briefly must not cause an upshift that the next tap of the pedal takes back.
-	state.load = math.max(controls.throttle, Mathx.damp(state.load, controls.throttle, 0.7, dt))
+	local pedal = math.clamp(controls.throttle, 0, 1)
+	state.load = math.max(pedal, Mathx.damp(state.load, pedal, 0.7, dt))
 
 	if state.shiftTimer > 0 then
 		state.shiftTimer = math.max(0, state.shiftTimer - dt)

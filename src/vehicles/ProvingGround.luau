@@ -211,7 +211,8 @@ export type SkidpadResult = {
 	understeer: number,
 	rollAngle: number,
 	speed: number,
-	-- false: engine power or time ran out first, lateralAccel is only a lower bound
+	-- false: engine power or time ran out first. True means that this controller reached the limit of an axle;
+	-- above 100 m radius a weak car can still corner harder in a short sweep.
 	limitReached: boolean,
 }
 

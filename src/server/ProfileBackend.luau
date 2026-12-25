@@ -27,7 +27,11 @@ function ProfileBackend.new(): ProfileStore.Backend
 						return nil :: any
 					end
 					-- Keep the user id attached: Roblox uses it for data deletion requests.
-					return new, if info then info:GetUserIds() else { tonumber(string.match(key, "%d+$")) :: number }
+					if info then
+						return new, info:GetUserIds()
+					end
+					local userId = tonumber(string.match(key, "-?%d+$")) :: number
+					return new, if userId > 0 then { userId } else {} -- Studio test players have negative ids
 				end)
 			end)
 			return ok, if ok then nil else tostring(message)

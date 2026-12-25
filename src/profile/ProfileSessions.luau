@@ -1,10 +1,16 @@
 --!strict
 --[[
 	The life of a profile during one player visit: load with retries, autosave, final save with release.
-	Free of Roblox APIs: `wait` yields the running thread, everything else is plain code. open, run and close yield.
+	Free of Roblox APIs: `wait` yields the running thread, `spawn` starts one. load, run, save and close yield.
 
-	If a profile cannot be loaded the visit is "temporary": the player can drive with a fresh profile that is never
-	stored, so nothing on the server is overwritten. Purchases with Robux must be refused in that state.
+	While the profile cannot be loaded the visit is "temporary": the player can drive with a fresh profile that is
+	never stored, so nothing on the server is overwritten. Purchases with Robux must be refused in that state.
+	`run` keeps trying; when the real profile arrives it REPLACES visit.profile and onLoaded is called. Always read
+	visit.profile anew instead of keeping a reference.
+
+	A request may take arbitrarily long or never answer. It counts as failed after REQUEST_TIMEOUT; whatever it does
+	later is harmless, because the store ignores overtaken saves and a late load gives its lock back.
+	A profile without cars belongs to a new player; there is no other reliable sign of a first visit.
 ]]
 local Profile = require("./Profile")
 local ProfileStore = require("./ProfileStore")
@@ -17,10 +23,9 @@ export type Visit = {
 	status: Status,
 	profile: Profile.Profile?, -- nil while loading or when the player left during loading
 	problem: string?, -- why the visit is temporary or lost
-	isNew: boolean,
 	lastSaved: number, -- `now` of the last confirmed save
 	_leaving: boolean,
-	_saving: boolean,
+	_stored: boolean, -- result of `close`
 }
 export type Options = {
 	store: ProfileStore.ProfileStore,
@@ -28,10 +33,12 @@ export type Options = {
 	newSession: () -> string, -- globally unique
 	now: () -> number, -- monotonic seconds
 	wait: (seconds: number) -> (),
+	spawn: (() -> ()) -> (),
 	report: (key: string, message: string) -> (),
+	onLoaded: (visit: Visit) -> (), -- a temporary visit became active
 	onLost: (visit: Visit) -> (),
 }
-type Fields = { _options: Options, _open: { [Visit]: boolean } }
+type Fields = { _options: Options, _open: { [Visit]: boolean }, _closing: boolean }
 
 local ProfileSessions = {}
 ProfileSessions.__index = ProfileSessions
@@ -39,111 +46,161 @@ export type ProfileSessions = typeof(setmetatable({} :: Fields, ProfileSessions)
 
 ProfileSessions.LOAD_RETRY = 5 -- s
 ProfileSessions.LOAD_ATTEMPTS = 6 -- a server the player has just left releases the profile within seconds
+ProfileSessions.TEMPORARY_RETRY = 30 -- s
 ProfileSessions.SAVE_RETRY = 15 -- s
+ProfileSessions.REQUEST_TIMEOUT = 30 -- s
 ProfileSessions.RELEASE_TIME = 24 -- s; Roblox ends a closing server after 30
 local RELEASE_RETRY = 3 -- s
 local POLL = 0.1 -- s
 
 function ProfileSessions.new(options: Options): ProfileSessions
-	return setmetatable({ _options = options, _open = {} } :: Fields, ProfileSessions)
+	return setmetatable({ _options = options, _open = {}, _closing = false } :: Fields, ProfileSessions)
+end
+
+-- Runs a store request in its own thread. nil = no answer in time.
+local function request<T>(self: ProfileSessions, timeout: number, call: () -> T): T?
+	local options = self._options
+	local done, answer = false, nil :: T?
+	options.spawn(function()
+		answer = call()
+		done = true
+	end)
+	local deadline = options.now() + timeout
+	while not done and options.now() < deadline do
+		options.wait(POLL)
+	end
+	return answer
 end
 
 -- Registers the visit at once, so that `close` works while it is still loading. Continue with `load`.
+-- On a closing server the visit is closed from the beginning and nothing is loaded.
 function ProfileSessions.open(self: ProfileSessions, key: string): Visit
 	local visit: Visit = {
 		key = key,
 		session = self._options.newSession(),
-		status = "loading",
-		isNew = false,
+		status = if self._closing then "closed" else "loading",
 		lastSaved = self._options.now(),
-		_leaving = false,
-		_saving = false,
+		_leaving = self._closing,
+		_stored = false,
 	}
-	self._open[visit] = true
+	if not self._closing then
+		self._open[visit] = true
+	end
 	return visit
+end
+
+-- One attempt. Returns nil on success, otherwise the reason.
+local function tryLoad(self: ProfileSessions, visit: Visit): string?
+	local options = self._options
+	local result = request(self, ProfileSessions.REQUEST_TIMEOUT, function(): ProfileStore.LoadResult
+		local answer = options.store:load(visit.key, visit.session)
+		if answer.ok and visit.status == "closed" then
+			options.store:unlock(visit.key, visit.session)
+		end
+		return answer
+	end)
+	if visit.status == "closed" then
+		return "closed"
+	elseif not result then
+		options.report(visit.key, "load: no answer")
+		return "unavailable"
+	elseif not result.ok then
+		options.report(visit.key, `load: {result.code}, {result.message}`)
+		return result.code
+	end
+	visit.profile, visit.problem = result.profile, nil
+	visit.lastSaved = options.now()
+	visit.status = "active" -- a waiting `close` releases the lock now
+	return nil
 end
 
 -- Yields until the visit is active or temporary, or closed because the player left meanwhile.
 function ProfileSessions.load(self: ProfileSessions, visit: Visit)
-	local options = self._options
-	local problem = "unavailable"
+	local problem: string? = "unavailable"
 	for attempt = 1, ProfileSessions.LOAD_ATTEMPTS do
 		if visit._leaving then
 			break
 		end
-		local result = options.store:load(visit.key, visit.session)
-		if result.ok then
-			visit.profile, visit.isNew = result.profile, result.isNew
-			visit.lastSaved = options.now()
-			visit.status = "active" -- a waiting `close` releases the lock now
+		problem = tryLoad(self, visit)
+		if not problem then
 			return
-		end
-		options.report(visit.key, `load {attempt}: {result.code}, {result.message}`)
-		problem = result.code
-		if result.code == "unreadable" then
+		elseif problem == "unreadable" then
 			break
 		elseif attempt < ProfileSessions.LOAD_ATTEMPTS and not visit._leaving then
-			options.wait(ProfileSessions.LOAD_RETRY)
+			self._options.wait(ProfileSessions.LOAD_RETRY)
 		end
 	end
-	visit.problem = problem
-	if visit._leaving then
-		visit.status = "temporary" -- without a profile, `close` finishes the visit
+	if visit.status == "closed" then
 		return
 	end
-	visit.profile = options.create()
-	visit.isNew = true
-	visit.status = "temporary"
-end
-
-local function save(self: ProfileSessions, visit: Visit, release: boolean): ProfileStore.SaveResult
-	visit._saving = true
-	local result = self._options.store:save(visit.key, visit.session, visit.profile :: Profile.Profile, release)
-	visit._saving = false
-	if result.ok then
-		visit.lastSaved = self._options.now()
-	else
-		self._options.report(visit.key, `save: {result.code}, {result.message}`)
+	visit.problem = problem
+	if not visit._leaving then
+		visit.profile = self._options.create()
 	end
-	return result
+	visit.status = "temporary" -- if the player is leaving, `close` finishes the visit
 end
 
---[[
-	Saves now, for example after a purchase. Returns true when the current state is stored.
-	A save that is already running took an older snapshot, so this one waits and saves again.
-]]
+local function save(
+	self: ProfileSessions,
+	visit: Visit,
+	release: boolean,
+	timeout: number
+): "ok" | ProfileStore.SaveCode
+	local options = self._options
+	local result = request(self, timeout, function(): ProfileStore.SaveResult
+		return options.store:save(visit.key, visit.session, visit.profile :: Profile.Profile, release)
+	end)
+	if not result then
+		options.report(visit.key, "save: no answer")
+		return "unavailable"
+	elseif not result.ok then
+		options.report(visit.key, `save: {result.code}, {result.message}`)
+		return result.code
+	end
+	visit.lastSaved = options.now()
+	return "ok"
+end
+
+-- Saves now, for example after a purchase. Returns true when the current state, or a newer one, is stored.
 function ProfileSessions.save(self: ProfileSessions, visit: Visit): boolean
-	while visit._saving do
-		self._options.wait(POLL)
-	end
 	if visit.status ~= "active" or visit._leaving then
 		return false
 	end
-	local result = save(self, visit, false)
-	if not result.ok and result.code == "lost" and visit.status == "active" then
+	local code = save(self, visit, false, ProfileSessions.REQUEST_TIMEOUT)
+	-- While leaving, "lost" only means that the release was faster.
+	if code == "lost" and visit.status == "active" and not visit._leaving then
 		visit.status, visit.problem = "lost", "lost"
-		if not visit._leaving then
-			self._options.onLost(visit)
-		end
+		self._options.onLost(visit)
 	end
-	return result.ok
+	return code == "ok"
 end
 
--- Autosave loop, run in its own thread; ends with the visit.
+-- Autosave loop, and further load attempts of a temporary visit. Run in its own thread; ends with the visit.
 function ProfileSessions.run(self: ProfileSessions, visit: Visit)
 	local pause = ProfileStore.SAVE_INTERVAL
 	while true do
-		self._options.wait(pause)
-		if visit.status ~= "active" or visit._leaving then
+		local temporary = visit.status == "temporary" and visit.problem ~= "unreadable"
+		self._options.wait(if temporary then ProfileSessions.TEMPORARY_RETRY else pause)
+		if visit._leaving or not (temporary or visit.status == "active") then
 			return
+		elseif temporary then
+			local problem = tryLoad(self, visit)
+			if not problem and not visit._leaving then
+				self._options.onLoaded(visit)
+			elseif problem and visit.status == "temporary" then
+				visit.problem = problem
+			end
+		else
+			local stored = ProfileSessions.save(self, visit)
+			pause = if stored then ProfileStore.SAVE_INTERVAL else ProfileSessions.SAVE_RETRY
 		end
-		pause = if ProfileSessions.save(self, visit) then ProfileStore.SAVE_INTERVAL else ProfileSessions.SAVE_RETRY
 	end
 end
 
 --[[
 	Ends the visit: from here on the profile must not change. Yields until the final save is confirmed or the
-	time is up. Returns whether nothing was lost. Safe to call twice; the second call waits for the first.
+	time is up. Returns whether everything was stored. Safe to call twice; the second call waits for the first.
+	It does not wait for a running autosave: once the release is written, an older save is refused.
 ]]
 function ProfileSessions.close(self: ProfileSessions, visit: Visit): boolean
 	local options = self._options
@@ -152,36 +209,43 @@ function ProfileSessions.close(self: ProfileSessions, visit: Visit): boolean
 		while self._open[visit] and options.now() < deadline do
 			options.wait(POLL)
 		end
-		return not self._open[visit] and visit.problem == nil
+		return visit._stored
 	end
 	visit._leaving = true
-	while (visit.status == "loading" or visit._saving) and options.now() < deadline do
+	while visit.status == "loading" and options.now() < deadline do
 		options.wait(POLL)
 	end
-	if visit.status == "temporary" and visit.problem == "unavailable" then
-		-- The load may have been written although its answer got lost.
-		options.store:unlock(visit.key, visit.session)
-	end
-	local stored = false
-	while visit.status == "active" and not stored do
-		local result = save(self, visit, true)
-		stored = result.ok
-		if not result.ok and (result.code ~= "unavailable" or options.now() + RELEASE_RETRY >= deadline) then
-			visit.problem = result.code
-			break
-		elseif not stored then
-			options.wait(RELEASE_RETRY)
+	local active = visit.status == "active"
+	-- A temporary visit may still own a lock, if a load was written but its answer got lost.
+	local owed = active or (visit.status == "temporary" and visit.problem == "unavailable")
+	while owed and options.now() < deadline do
+		local rest = deadline - options.now()
+		local done, final
+		if active then
+			local code = save(self, visit, true, rest)
+			visit._stored = code == "ok"
+			done, final = visit._stored, code ~= "unavailable"
+			visit.problem = if done then nil else code
+		else
+			done = request(self, rest, function()
+				return options.store:unlock(visit.key, visit.session)
+			end) == true
 		end
+		if done or final or options.now() + RELEASE_RETRY >= deadline then
+			break
+		end
+		options.wait(RELEASE_RETRY)
 	end
 	visit.status = "closed"
 	self._open[visit] = nil
-	return stored
+	return visit._stored
 end
 
--- For a closing server: ends all visits at the same time. `spawn` starts a thread.
-function ProfileSessions.closeAll(self: ProfileSessions, spawn: (() -> ()) -> ())
+-- For a closing server: refuses new visits and ends all others at the same time.
+function ProfileSessions.closeAll(self: ProfileSessions)
+	self._closing = true
 	for visit in table.clone(self._open) do
-		spawn(function()
+		self._options.spawn(function()
 			ProfileSessions.close(self, visit)
 		end)
 	end

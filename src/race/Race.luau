@@ -2,8 +2,10 @@
 --[[
 	Referee of one race, run by the server from the positions it sees itself. Nothing is taken from clients.
 
-	Gates must be passed in order and forwards. A sector faster than the car could possibly drive in a straight line
-	disqualifies. Leaving the start area before green costs a time penalty.
+	Gates must be passed in order and forwards. The start line counts from green on: whoever crosses it early has to
+	go back, and leaving the grid early costs time as well. Better hold the cars on the grid until green.
+	Being faster since green than the car could possibly drive disqualifies. The time is measured over the whole
+	race, because lag shortens single sectors but never the total.
 	The race ends when everybody has finished or given up, a while after the first finisher, or at the time limit.
 ]]
 local Course = require("./Course")
@@ -20,11 +22,13 @@ export type Entrant = {
 	bestLap: number?,
 	finishTime: number?, -- s since green, without penalty
 	penalty: number, -- s
+	missed: boolean, -- drove on without the expected gate and has to go back; for the display
 	reward: "open" | "taken",
 	_grid: vector?,
+	_speed: number, -- m/s between the last two positions before green
 	_position: vector?,
 	_time: number,
-	_gateTime: number,
+	_driven: number, -- m, straight lines between the gates passed since the start line
 }
 export type Options = {
 	laps: number,
@@ -41,14 +45,25 @@ export type Race = {
 	_deadline: number,
 	_grace: number,
 }
-export type Standing = { place: number, id: string, status: Status, time: number?, bestLap: number?, penalty: number }
+export type Standing = {
+	place: number, -- equal times share the better place
+	id: string,
+	status: Status,
+	time: number?,
+	bestLap: number?,
+	penalty: number,
+	passed: number,
+}
 
 local Race = {}
 
 Race.JUMP_START_PENALTY = 5 -- s
-Race.JUMP_START_DISTANCE = 1.5 -- m
-local SPEED_MARGIN = 1.15 -- network jitter on the measured sector time
-local TIME_MARGIN = 0.3 -- s
+Race.JUMP_START_DISTANCE = 1.5 -- m from the grid position before green
+Race.JUMP_START_SPEED = 0.5 -- m/s at green, for starts too short to cover that distance
+local ROCKING = 0.15 -- m a waiting car may sway; about a quarter of a second of head start stays unnoticed
+local SPEED_MARGIN = 1.1
+local TIME_MARGIN = 0.5 -- s, jitter of the measured time
+local GAP = 0.4 -- s without a new position that count as lag
 
 function Race.new(course: Course.Course, options: Options): Race
 	assert(options.laps >= 1 and options.laps % 1 == 0, "laps must be a positive integer")
@@ -76,6 +91,10 @@ end
 function Race.join(race: Race, id: string, topSpeed: number)
 	assert(not Race.find(race, id), "already in the race")
 	assert(topSpeed > 0, "topSpeed must be positive")
+	assert(not race.over, "the race is over")
+	for _, other in race.entrants do
+		assert(other.passed == 0, "the race has started")
+	end
 	table.insert(race.entrants, {
 		id = id,
 		topSpeed = topSpeed,
@@ -85,9 +104,11 @@ function Race.join(race: Race, id: string, topSpeed: number)
 		passed = 0,
 		lapStart = race.greenAt,
 		penalty = 0,
+		missed = false,
 		reward = "open" :: "open" | "taken",
 		_time = 0,
-		_gateTime = race.greenAt,
+		_driven = 0,
+		_speed = 0,
 	})
 end
 
@@ -102,14 +123,13 @@ local function pass(race: Race, entrant: Entrant, at: number)
 	local gates = #course.gates
 	local index = entrant.gate
 	if entrant.passed > 0 then
-		local distance = course.distances[if index == 1 then gates else index - 1]
-		local possible = distance / (entrant.topSpeed * SPEED_MARGIN) - TIME_MARGIN
-		if at - entrant._gateTime < possible then
+		entrant._driven += course.distances[if index == 1 then gates else index - 1]
+		if at - race.greenAt < entrant._driven / (entrant.topSpeed * SPEED_MARGIN) - TIME_MARGIN then
 			entrant.status = "disqualified"
 			return
 		end
 	end
-	entrant._gateTime = at
+	entrant.missed = false
 	entrant.passed += 1
 	entrant.gate = index % gates + 1
 	local lapsDone = (entrant.passed - 1) // gates
@@ -130,6 +150,55 @@ local function pass(race: Race, entrant: Entrant, at: number)
 	end
 end
 
+--[[
+	After lag the straight line between two known positions cuts corners and may miss gates the car drove through.
+	Looks for the section between two gates in which the car is now; if it can have driven there through the gates
+	in the time available, those gates count. Returns false when no section fits.
+]]
+local function catchUp(race: Race, entrant: Entrant, a: vector, b: vector, since: number, now: number): boolean
+	local course = race.course
+	local gates = #course.gates
+	local reach = entrant.topSpeed * SPEED_MARGIN * (now - since)
+	local index = entrant.gate
+	local path = vector.magnitude(course.gates[index].center - a)
+	local at = { path } -- metres driven at each gate
+	for _ = 1, gates - 1 do
+		local gate = course.gates[index]
+		local following = course.gates[index % gates + 1]
+		local rest = vector.magnitude(b - gate.center)
+		if path + rest > reach + gate.halfWidth then
+			return false
+		end
+		local isLast = not course.circuit and index == gates
+		local section = following.center - gate.center
+		local length = vector.magnitude(section)
+		local along = math.clamp(vector.dot(b - gate.center, section) / (length * length), 0, 1)
+		local aside = vector.magnitude(b - gate.center - section * along)
+		if
+			vector.dot(b - gate.center, gate.forward) >= 0
+			and (
+				isLast
+				or (vector.dot(b - following.center, following.forward) < 0 and aside <= gate.halfWidth + length / 4)
+			)
+		then
+			local total = math.max(path + rest, 1e-6)
+			for _, distance in at do
+				pass(race, entrant, math.max(since + (now - since) * distance / total, race.greenAt))
+				if entrant.status ~= "racing" then
+					break
+				end
+			end
+			return true
+		elseif isLast then
+			return false
+		end
+		path += length
+		table.insert(at, path)
+		index = index % gates + 1
+	end
+	return false
+end
+
 -- Feed every entrant with the position the server knows, at any rate. Out-of-order times are ignored.
 function Race.sample(race: Race, id: string, position: vector, now: number)
 	local entrant = Race.find(race, id)
@@ -146,15 +215,32 @@ function Race.sample(race: Race, id: string, position: vector, now: number)
 		if entrant.penalty == 0 and vector.magnitude(position - grid) > Race.JUMP_START_DISTANCE then
 			entrant.penalty = Race.JUMP_START_PENALTY
 		end
-		-- The start line itself may be crossed early, that is what the penalty is for.
+		local rolling = previous and vector.magnitude(position - grid) > ROCKING
+		entrant._speed = if rolling then vector.magnitude(position - previous :: vector) / (now - before) else 0
+	elseif before <= race.greenAt and entrant._speed > Race.JUMP_START_SPEED then
+		entrant.penalty = Race.JUMP_START_PENALTY
 	end
 	if not previous then
 		return
 	end
+	local gates = race.course.gates
+	if now <= race.greenAt then
+		local start = gates[1]
+		if Course.crossing(start, previous, position) then
+			entrant.missed = true
+		elseif vector.dot(position - start.center, start.forward) < 0 then
+			entrant.missed = false
+		end
+		return
+	end
+	if now - before > GAP and entrant.passed > 0 and catchUp(race, entrant, previous, position, before, now) then
+		return
+	end
+	local expected = entrant.gate
 	-- A long movement (lag) can cross several gates.
 	local from = 0
-	for _ = 1, #race.course.gates do
-		local fraction = Course.crossing(race.course.gates[entrant.gate], previous, position)
+	for _ = 1, #gates do
+		local fraction = Course.crossing(gates[entrant.gate], previous, position)
 		if not fraction or fraction < from then
 			break
 		end
@@ -164,13 +250,17 @@ function Race.sample(race: Race, id: string, position: vector, now: number)
 			break
 		end
 	end
+	local after = gates[entrant.gate % #gates + 1]
+	if entrant.gate == expected and #gates > 2 and Course.crossing(after, previous, position) then
+		entrant.missed = true
+	end
 end
 
 -- The server moved the car (reset, correction): the jump crosses no gate.
 function Race.moved(race: Race, id: string)
 	local entrant = Race.find(race, id)
 	if entrant then
-		entrant._position = nil
+		entrant._position, entrant._grid, entrant._speed = nil, nil, 0
 	end
 end
 
@@ -186,7 +276,7 @@ function Race.step(race: Race, now: number): boolean
 	if race.over then
 		return false
 	end
-	local racing = false
+	local racing = #race.entrants == 0 -- an empty race waits for its time limit
 	for _, entrant in race.entrants do
 		racing = racing or entrant.status == "racing"
 	end
@@ -231,8 +321,13 @@ function Race.standings(race: Race): { Standing }
 		return a.id < b.id
 	end)
 	local standings: { Standing } = {}
-	for place, entrant in order do
+	for i, entrant in order do
 		local time = entrant.finishTime
+		local place = i
+		local previous = standings[i - 1]
+		if time and previous and previous.time == time + entrant.penalty then
+			place = previous.place
+		end
 		table.insert(standings, {
 			place = place,
 			id = entrant.id,
@@ -240,9 +335,23 @@ function Race.standings(race: Race): { Standing }
 			time = if time then time + entrant.penalty else nil,
 			bestLap = entrant.bestLap,
 			penalty = entrant.penalty,
+			passed = entrant.passed,
 		})
 	end
 	return standings
+end
+
+-- Cars that made it a contest: finished, or drove at least half the distance. Idle ones do not raise the prize.
+function Race.competitors(race: Race): number
+	local gates = #race.course.gates
+	local needed = (if race.course.circuit then race.laps * gates + 1 else gates) / 2
+	local count = 0
+	for _, entrant in race.entrants do
+		if entrant.status == "finished" or (entrant.status ~= "disqualified" and entrant.passed >= needed) then
+			count += 1
+		end
+	end
+	return count
 end
 
 -- Marks the reward as paid. True exactly once per entrant, and only after the race.

@@ -7,6 +7,7 @@
 	  update(key, transform) -> (true) | (false, message)
 	  `transform(old)` returns the new document or nil to write nothing. It may be called several times and must
 	  not yield, so every call sets the result again.
+	Saves of one session are numbered. Requests may overtake each other; an older snapshot never replaces a newer one.
 	A failed update may still have been written. That is safe: a save always writes the complete state, and a
 	repeated load by the same session gets its own lock again.
 ]]
@@ -14,15 +15,18 @@ local Profile = require("./Profile")
 
 export type Backend = { update: (key: string, transform: (old: any) -> any) -> (boolean, string?) }
 export type LoadCode = "locked" | "unavailable" | "unreadable"
-export type LoadResult =
-	{ ok: true, profile: Profile.Profile, isNew: boolean }
-	| { ok: false, code: LoadCode, message: string }
+export type LoadResult = { ok: true, profile: Profile.Profile } | { ok: false, code: LoadCode, message: string }
 -- "lost": another server owns the profile now. Stop saving and end the player's session.
 export type SaveCode = "lost" | "unavailable" | "invalid"
 export type SaveResult = { ok: true } | { ok: false, code: SaveCode, message: string }
 
-type Fields =
-	{ _backend: Backend, _clock: () -> number, _create: (now: number) -> Profile.Profile, lockTimeout: number }
+type Fields = {
+	_backend: Backend,
+	_clock: () -> number,
+	_create: (now: number) -> Profile.Profile,
+	lockTimeout: number,
+	_sequence: number,
+}
 
 local ProfileStore = {}
 ProfileStore.__index = ProfileStore
@@ -45,6 +49,7 @@ function ProfileStore.new(
 				return math.floor(clock()) -- stored dates are whole seconds
 			end,
 			_create = create,
+			_sequence = 0,
 			lockTimeout = lockTimeout or ProfileStore.LOCK_TIMEOUT,
 		} :: Fields,
 		ProfileStore
@@ -86,7 +91,7 @@ function ProfileStore.load(self: ProfileStore, key: string, session: string): Lo
 			return nil
 		end
 		document.lock = { session = session, time = now }
-		result = { ok = true :: true, profile = profile, isNew = old == nil }
+		result = { ok = true :: true, profile = profile }
 		return document
 	end)
 	if not ok then
@@ -108,6 +113,8 @@ function ProfileStore.save(
 	if not packed then
 		return { ok = false :: false, code = "invalid" :: SaveCode, message = tostring(problem) }
 	end
+	self._sequence += 1
+	local sequence = self._sequence
 	local lost = false
 	local ok, message = self._backend.update(key, function(old)
 		lost = ownerOf(old) ~= session
@@ -115,12 +122,14 @@ function ProfileStore.save(
 			-- Repeated release after an answer that got lost: the first attempt was written.
 			lost = not (release and type(old) == "table" and old.lock == nil and old.releasedBy == session)
 			return nil
+		elseif not release and type(old.lock.sequence) == "number" and old.lock.sequence > sequence then
+			return nil -- a newer state is stored already
 		end
 		local document = table.clone(packed) :: any
 		if release then
 			document.releasedBy = session
 		else
-			document.lock = { session = session, time = self._clock() }
+			document.lock = { session = session, time = self._clock(), sequence = sequence }
 		end
 		return document
 	end)
