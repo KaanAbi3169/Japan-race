@@ -70,6 +70,32 @@ function Geometry.remove(index: any, shape: Shape)
 end
 
 -- All shapes whose bounding box touches low..high
+-- Do the boxes of two shapes overlap? Separating axes.
+function Geometry.overlap(a: any, b: any): boolean
+	local between = b.p - a.p
+	local function apart(axis: vector): boolean
+		if dot(axis, axis) < 1e-9 then
+			return false
+		end
+		local function reach(s: any): number
+			return s.half.x * abs(dot(s.r, axis)) + s.half.y * abs(dot(s.u, axis)) + s.half.z * abs(dot(s.b, axis))
+		end
+		return abs(dot(between, axis)) > reach(a) + reach(b)
+	end
+	local mine, other = { a.r, a.u, a.b }, { b.r, b.u, b.b }
+	for i = 1, 3 do
+		if apart(mine[i]) or apart(other[i]) then
+			return false
+		end
+		for k = 1, 3 do
+			if apart(vector.cross(mine[i], other[k])) then
+				return false
+			end
+		end
+	end
+	return true
+end
+
 function Geometry.near(index: any, low: vector, high: vector): { Shape }
 	index.stamp += 1
 	local stamp, out = index.stamp, {}

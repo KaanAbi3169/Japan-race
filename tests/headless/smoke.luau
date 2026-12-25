@@ -1804,6 +1804,39 @@ scenario("district drive", function(place)
 	noErrors(rig)
 end)
 
+scenario("district kerb", function(place)
+	-- From the lane of a town street over the kerb onto the sidewalk
+	local rig = start(place, "district")
+	local client = phone(rig, "phone", 101)
+	ready(rig, client)
+	goTo(rig, client, "station_square")
+	local from = rig:car(client)
+	local gas = press(client, "touch.gas", 0.5, 0.5)
+	rig:run(20, function()
+		return rig:car(client).speed > 8
+	end)
+	release(client, gas)
+	local strip = press(client, nil, 0.5 - 0.42 * 0.25, 0.5) -- traffic keeps left, the kerb is on the left
+	local highest = 0
+	local world = worldOf(client)
+	local surface = client.peer:require(client.peer.game, "@game/ReplicatedStorage/Redline/world/roads/RoadSurface")
+	local hint = surface.newHint()
+	local off = false
+	rig:run(3, function()
+		local p = rig:car(client).p
+		highest = math.max(highest, p.y - from.p.y)
+		off = off or not surface.sample(world.network.field, p.x, p.y + 1, p.z, hint)
+		return off
+	end)
+	release(client, strip)
+	rig:run(1)
+	check("the car reaches the sidewalk", off, `{f(vector.magnitude(rig:car(client).p - from.p))} m from the start`)
+	check("the kerb does not launch it", highest < 1, `{f(highest)} m`)
+	check("it stands on its wheels", rig:car(client).up.y > 0.9)
+	noCorrection(rig)
+	noErrors(rig)
+end)
+
 scenario("district ground", function(place)
 	-- Off the road the car lands on the terrain, and beyond the map it is brought back.
 	local rig = start(place, "district")

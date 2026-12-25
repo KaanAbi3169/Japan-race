@@ -324,6 +324,18 @@ method["WorldRoot.GetPartBoundsInRadius"] = function(self, center, radius, param
 	end
 	return out
 end
+method["WorldRoot.GetPartBoundsInBox"] = function(self, frame, size, params)
+	local box: any = {}
+	Geometry.place(box, frame, size)
+	local out, accept = {}, Physics.filter(params)
+	local limit = if params and params.MaxParts > 0 then params.MaxParts else math.huge
+	for _, shape in Geometry.near(self._i.peer.physics.index, box.low, box.high) do
+		if accept(shape.part) and #out < limit and Geometry.overlap(box, shape) then
+			table.insert(out, shape.part)
+		end
+	end
+	return out
+end
 method["WorldRoot.BulkMoveTo"] = function(self, parts, frames)
 	if #parts ~= #frames then
 		error(`BulkMoveTo: {#parts} parts, but {#frames} CFrames`, 3)
