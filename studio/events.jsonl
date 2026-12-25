@@ -36,3 +36,6 @@
 {"time": "2026-12-25T12:01:34Z", "agent": "vehicle-data-reviewer", "roles": ["RJ-082"], "task": "T-04-09", "event": "accepted", "note": "ACCEPT at 8451a11, offline only"}
 {"time": "2026-12-25T12:01:34Z", "agent": "hero-car-artist", "roles": ["RJ-026", "RJ-027", "RJ-029"], "task": "T-04-03", "event": "handed_over", "note": "3 LODs, 26 runtime parts, validator 2321/2321; not run in Studio"}
 {"time": "2026-12-25T12:01:52Z", "agent": "main-session", "roles": ["RJ-008", "RJ-059", "RJ-065"], "task": "T-07-04", "event": "progress", "note": "profiles, garage, races and menu wired; 212 headless checks; not run in Studio"}
+{"time": "2026-12-25T12:06:49Z", "agent": "asset-inspector", "roles": ["RJ-087"], "task": "T-04-06", "event": "accepted", "note": "ACCEPT: 31 files byte-identical over two runs; .blend differs"}
+{"time": "2026-12-25T12:06:49Z", "agent": "asset-inspector", "roles": ["RJ-087"], "task": "T-04-03", "event": "rejected", "note": "small rework: LOD1 highlights, sill and belt rows, arch liner spikes, folded trunk corners, ducktail kink"}
+{"time": "2026-12-25T12:06:59Z", "agent": "hero-car-artist", "roles": ["RJ-026", "RJ-029"], "task": "T-04-03", "event": "started", "note": "rework after inspection"}

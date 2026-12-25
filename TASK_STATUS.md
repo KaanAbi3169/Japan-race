@@ -2,7 +2,7 @@
 
 <!-- Generated from studio/tasks.json by tools/studio/tasks.py. Do not edit. -->
 
-7 of 86 tasks accepted. Only accepted tasks count as progress: accepted means evidence exists and a role other than the owner confirmed it.
+8 of 86 tasks accepted. Only accepted tasks count as progress: accepted means evidence exists and a role other than the owner confirmed it.
 
 ## Next up
 
@@ -28,13 +28,12 @@
 * **T-01-04** Network protocol validation helpers (Multiplayer QA Engineer)
 * **T-02-08** Virtual proving ground (Vehicle Physics QA Engineer)
 * **T-03-06** Inspection, repair and replacement (World & Gameplay QA Engineer)
-* **T-04-03** Hero car exterior model (Asset Topology Inspector)
-* **T-04-06** Reproducible Blender export to chunked mesh modules (Asset Topology Inspector)
 
 ## In progress
 
 * **T-01-05** Roblox boot path and service adapters (Integration Manager)
 * **T-02-09** Vehicle controller and proving ground in Roblox (Integration Manager)
+* **T-04-03** Hero car exterior model (Exterior Modeling Agent)
 
 ## Blocked
 
@@ -111,16 +110,16 @@
 | T-03-07 Damage codec and late-join sync | planned | Damage Synchronization Engineer | Multiplayer QA Engineer | T-01-04, T-03-01 |
 | T-03-08 Crash matrix from 5 to 250 km/h | planned | Collision QA Specialist | Vehicle Physics QA Engineer | T-03-02, T-03-03 |
 
-## Phase 4: Vehicle production (2 of 11 accepted)
+## Phase 4: Vehicle production (3 of 11 accepted)
 
 | Task | Status | Owner | Reviewer | Depends on |
 |---|---|---|---|---|
 | T-04-01 Vehicle data schema and catalog of fictional cars | accepted | Vehicle Dynamics Engineer | Automotive Accuracy Reviewer | T-02-01 |
 | T-04-02 Design sheets for manufacturers and hero car | ready | Automotive Design Director | Creative Director | - |
-| T-04-03 Hero car exterior model | in review | Exterior Modeling Agent | Asset Topology Inspector | - |
+| T-04-03 Hero car exterior model | in progress | Exterior Modeling Agent | Asset Topology Inspector | - |
 | T-04-04 Hero car interior and cockpit view | planned | Interior Modeling Agent | Visual Inspector | T-04-03 |
 | T-04-05 Hero car mechanical parts and wheels | planned | Mechanical Modeling Agent | Automotive Accuracy Reviewer | T-04-03 |
-| T-04-06 Reproducible Blender export to chunked mesh modules | in review | Blender Automation Engineer | Asset Topology Inspector | T-00-02 |
+| T-04-06 Reproducible Blender export to chunked mesh modules | accepted | Blender Automation Engineer | Asset Topology Inspector | T-00-02 |
 | T-04-07 Paint, rubber, glass and light materials | planned | Texture & Material Artist | Visual Inspector | T-04-03 |
 | T-04-08 Asset validator and manifests | planned | Asset Validation Engineer | Independent Quality Auditor | T-04-06 |
 | T-04-09 Tuning parts with real physics inputs | accepted | Vehicle Customization Designer | Automotive Accuracy Reviewer | T-04-01 |

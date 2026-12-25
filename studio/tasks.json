@@ -1056,7 +1056,7 @@
     "At most 20 000 triangles per part.",
     "Turntable renders pass visual inspection."
    ],
-   "status": "in_review",
+   "status": "in_progress",
    "evidence": [
     "commit:db368f2",
     "docs/VEHICLE_ASSET_PIPELINE.md"
@@ -1119,13 +1119,13 @@
     "Repeated export is identical.",
     "Decoded counts match the source."
    ],
-   "status": "in_review",
+   "status": "accepted",
    "evidence": [
     "commit:db368f2",
     "docs/VEHICLE_ASSET_PIPELINE.md"
    ],
    "blocker": null,
-   "acceptedBy": null
+   "acceptedBy": "RJ-087"
   },
   {
    "id": "T-04-07",
