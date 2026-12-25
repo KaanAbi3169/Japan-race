@@ -7,6 +7,8 @@ Status: binding contract for all modules. Change it only through the Chief Softw
 ```
  src/client  src/server            Roblox adapters + presentation (may use Roblox APIs)
         \     /
+      src/roblox                   shared Roblox adapters: chassis, meshes, world building (may use Roblox APIs)
+          |
       src/network                  wire formats + validation (pure)
           |
       src/profile                  player save data, session lock (pure)
@@ -18,7 +20,7 @@ Status: binding contract for all modules. Change it only through the Chief Softw
         src/core   src/shared       runtime services, units (pure)
 ```
 
-* Dependencies point downwards only. No cycles.
+* Dependencies point downwards only, skipping layers is allowed. No cycles. `src/roblox` never requires client or server.
 * **Pure** = runs unmodified in the plain `luau` CLI. No `game`, `Instance`, `Vector3`, `task`, `RunService`.
 * Files that touch Roblox live only in `src/client`, `src/server` and `src/roblox` (shared Roblox helpers).
 * `--!strict` everywhere. Requires use relative string paths (`require("../physics/Types")`), which resolve
@@ -30,6 +32,7 @@ Status: binding contract for all modules. Change it only through the Chief Softw
 SI everywhere in pure code. `src/shared/Units.luau` is the only conversion point (1 stud = 0.28 m,
 1 RMU = 21.952 kg). `workspace.Gravity` = `Units.ROBLOX_GRAVITY` (35.02).
 Frame: +X right, +Y up, **-Z forward** (Roblox convention). Wheels: 1 FL, 2 FR, 3 RL, 4 RR.
+Signs: steer +1 = right; heading and yaw positive = left (counter-clockwise from above).
 Vectors are the Luau `vector` primitive (identical to `Vector3` at runtime in Roblox).
 
 ## 3. Simulation model
@@ -61,7 +64,7 @@ through `EditableMesh` without any uploaded asset.
 * `init.luau` returns `{ version = 1, vehicle = id, parts = { Part... } }`
 * `Part = { name, material, pivot = {x,y,z}, vertices = n, triangles = n, chunks = { "chunk module name", ... } }`
 * Every chunk module returns a base64 string (< 190 000 characters). Concatenated and decoded they form, little-endian:
-  `positions i16*3` (unit 0.1 mm, relative to pivot), `normals i8*3` (/127), `uvs u16*2` (/65535), `indices u16*3`.
+  `positions i16*3` (unit 0.1 mm, relative to pivot), `normals i8*3` (/127), `uvs u16*2` (/65535), `indices u16*3` (0-based). A part reaches at most 3.27 m from its pivot.
   Blocks are stored one after another in that order, each block covering all vertices / triangles.
 * Limits: <= 20 000 triangles and <= 60 000 vertices per part (EditableMesh limit).
 * Materials: `paint, glass, black_trim, chrome, rubber, rim, brake_disc, caliper, light_front, light_rear, light_indicator,
