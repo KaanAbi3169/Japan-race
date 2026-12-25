@@ -8,7 +8,8 @@ local RoadClasses = require("./RoadClasses")
 
 local GradeLine = {}
 
-export type Point = { s: number, y: number }
+-- `room` limits how far the vertical curve may reach to either side of the point.
+export type Point = { s: number, y: number, room: number? }
 export type GradeLine = { base: number, profile: Profile.Profile, points: { Point } }
 
 -- Vertical curves are up to this much larger than the ordinance asks for, where there is room (judgement).
@@ -31,6 +32,11 @@ function GradeLine.new(id: string, points: { Point }, length: number, rule: Road
 			local radius = if change < 0 then rule.crest else rule.sag
 			least[i] = math.max(rule.verticalLength, math.abs(change) * radius) / 2
 			half[i] = math.max(rule.verticalLength, math.abs(change) * radius * GENEROUS) / 2
+			local room = points[i].room
+			if room then
+				assert(least[i] <= room, `{id}: vertical curve at {points[i].s} m reaches {least[i] - room} m too far`)
+				half[i] = math.min(half[i], room)
+			end
 		end
 	end
 	-- Neighbouring curves share the room between them, but none falls below the rule.

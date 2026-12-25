@@ -15,6 +15,7 @@ export type ArmShape = {
 }
 
 local STRAIGHT = math.rad(12) -- arms closer than this to a straight line have no corner between them
+local STRAIGHT_ON = math.rad(35) -- a way through that bends less counts as straight
 local ARC_POINTS = 6
 local MIN_TRIM = 5 -- m; also covers the rails of a level crossing
 local MARGIN = 1 -- m past the end of the kerb arc
@@ -131,7 +132,7 @@ end
 
 function Junctions.movement(ax: number, az: number, bx: number, bz: number): RoadTypes.Movement
 	local turn = turnBetween(ax, az, bx, bz)
-	if math.abs(turn) < math.rad(35) then
+	if math.abs(turn) < STRAIGHT_ON then
 		return "straight"
 	elseif math.abs(turn) > math.rad(165) then
 		return "turnaround"
@@ -162,7 +163,7 @@ function Junctions.controls(p0: vector, a: vector, p3: vector, b: vector): (vect
 	local d = p3 - p0
 	local turn = turnBetween(a.x, a.z, b.x, b.z)
 	local size = math.sqrt(d.x * d.x + d.z * d.z)
-	if math.abs(turn) < math.rad(20) or math.abs(turn) > math.rad(150) then
+	if math.abs(turn) < STRAIGHT_ON or math.abs(turn) > math.rad(150) then
 		local handle = if math.abs(turn) > 2 then math.max(size, 6) * 0.9 else size / 3
 		return p0 + a * handle, p3 - b * handle
 	end
@@ -170,9 +171,76 @@ function Junctions.controls(p0: vector, a: vector, p3: vector, b: vector): (vect
 	local cross = a.x * b.z - a.z * b.x
 	local m = (d.x * b.z - d.z * b.x) / cross
 	local n = (a.x * d.z - a.z * d.x) / cross
-	-- 0.55 would be a circular arc. Left turns swing wider, or the rear wheel would cut across the kerb.
-	local share = if turn > 0 then 0.67 else 0.55
-	return p0 + a * (math.max(m, 0.5) * share), p3 - b * (math.max(n, 0.5) * share)
+	-- Both control points keep the same distance from that corner: straight ahead first, then an even curve. A share of
+	-- 0.55 would be a circular arc; left turns swing wider, or the rear wheel would cut across the kerb.
+	local rest = math.max(math.min(m, n), 0.5) * (if turn > 0 then 0.4 else 0.45)
+	return p0 + a * (math.max(m, 0.5) - rest), p3 - b * (math.max(n, 0.5) - rest)
+end
+
+--[[
+	Way to turn round on a lot, relative to the end of the arriving lane: { forward, right, turn } - a bend to the left,
+	a full loop to the right and a bend back to the leaving lane, which lies `gap` metres to the right.
+	All three arcs have the same radius. Needs about 2.6 radii ahead and one radius (plus half a car) on both sides.
+]]
+function Junctions.loop(radius: number, gap: number, step: number): { { number } }
+	local swing = math.acos((radius + gap / 2) / (2 * radius))
+	local points: { { number } } = {}
+	local reach = 2 * radius * math.sin(swing) -- forward distance of the centre of the loop
+	local function arc(forward: number, right: number, from: number, sweep: number)
+		local n = math.ceil(math.abs(sweep) * radius / step)
+		for i = if #points == 0 then 0 else 1, n do
+			local angle = from + sweep * i / n
+			table.insert(points, { forward + radius * math.sin(angle), right + radius * math.cos(angle) })
+		end
+	end
+	-- Angles: 0 = right of the arc centre, + = towards forward
+	arc(0, -radius, 0, swing)
+	arc(reach, gap / 2, math.pi + swing, -math.pi - 2 * swing)
+	arc(0, gap + radius, math.pi - swing, swing)
+	return points
+end
+
+-- Place on a link at the share t (0..1) of its way. Links with a `path` do not follow their Bezier points.
+function Junctions.linkPoint(link: RoadTypes.Link, t: number): vector
+	local path = link.path
+	if not path then
+		return Junctions.bezier(link.p0, link.p1, link.p2, link.p3, t)
+	end
+	local at = math.clamp(t, 0, 1) * (#path - 1)
+	local i = math.min(math.floor(at), #path - 2)
+	return path[i + 1] + (path[i + 2] - path[i + 1]) * (at - i)
+end
+
+-- Signal groups by arm: the main road is 1, an arm opposite another shares its group, all others get their own.
+function Junctions.signalGroups(arms: { RoadTypes.Arm }): { number }
+	local groups: { number } = table.create(#arms, 0)
+	for i, arm in arms do
+		if arm.main then
+			groups[i] = 1
+		end
+	end
+	local function opposite(i: number): number?
+		for k, other in arms do
+			local a = arms[i]
+			if k ~= i and Junctions.movement(-a.dx, -a.dz, other.dx, other.dz) == "straight" then
+				return k
+			end
+		end
+		return nil
+	end
+	local count = 1
+	for i in arms do
+		if groups[i] == 0 then
+			local partner = opposite(i)
+			if partner and groups[partner] > 0 then
+				groups[i] = groups[partner]
+			else
+				count += 1
+				groups[i] = count
+			end
+		end
+	end
+	return groups
 end
 
 return table.freeze(Junctions)

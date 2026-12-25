@@ -519,6 +519,19 @@ function Values.setup(definitions: any): { [string]: any }
 			return color((r or 0) / 255, (g or 0) / 255, (b or 0) / 255)
 		end,
 	})
+	local region3 = datatype("Region3", {
+		Size = function(self)
+			return self._high - self._low
+		end,
+	}, {}, {})
+	G.Region3 = statics("Region3", {
+		new = function(low, high)
+			if vector.min(low, high) ~= low then
+				error("Region3.new: the first corner has to be the lower one", 3)
+			end
+			return table.freeze(setmetatable({ _low = low, _high = high }, region3))
+		end,
+	})
 	local vector2 = record("Vector2", { "X", "Y" })
 	G.Vector2 = statics("Vector2", {
 		zero = vector2(0, 0),

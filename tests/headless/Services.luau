@@ -6,6 +6,7 @@
 local Geometry = require("./Geometry")
 local Peer = require("./Peer")
 local Physics = require("./Physics")
+local Terrain = require("./Terrain")
 local Values = require("./Values")
 
 local Services = {}
@@ -281,6 +282,23 @@ end
 
 -- World queries -----------------------------------------------------------------------------------
 
+get["Workspace.Terrain"] = function(_, i)
+	local physics = i.peer.physics
+	if not physics.terrainPart then
+		physics.terrainPart = i.peer:create("Terrain")
+		physics.terrainPart._i.parent = i.peer.workspace
+	end
+	return physics.terrainPart
+end
+method["Terrain.SetMaterialColor"] = function() end
+method["Terrain.WriteVoxelChannels"] = function(self, region, resolution, channels)
+	if resolution ~= 4 then
+		error("WriteVoxelChannels: resolution must be 4", 3)
+	elseif not self._i.peer.isServer then
+		error("stand-in: terrain is written by the server", 3)
+	end
+	Terrain.write(self._i.peer.physics.terrain, region._low, region._high - region._low, channels, Values.enums)
+end
 method["WorldRoot.Raycast"] = function(self, origin, direction, params)
 	return self._i.peer.physics:raycast(origin, direction, params)
 end

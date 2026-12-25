@@ -29,12 +29,15 @@
 * **T-02-08** Virtual proving ground (Vehicle Physics QA Engineer)
 * **T-03-06** Inspection, repair and replacement (World & Gameplay QA Engineer)
 * **T-05-01** District concept and road graph (Map Connectivity Inspector)
+* **T-05-03** Terrain and landscape around the district (Map Connectivity Inspector)
 
 ## In progress
 
 * **T-01-05** Roblox boot path and service adapters (Integration Manager)
 * **T-02-09** Vehicle controller and proving ground in Roblox (Integration Manager)
 * **T-04-03** Hero car exterior model (Exterior Modeling Agent)
+* **T-05-02** Modular building and street kit (Urban Architecture Designer)
+* **T-06-03** Traffic with signals and junction rules (Traffic AI Engineer)
 
 ## Blocked
 
@@ -132,8 +135,8 @@
 | Task | Status | Owner | Reviewer | Depends on |
 |---|---|---|---|---|
 | T-05-01 District concept and road graph | in review | Road Network Engineer | Map Connectivity Inspector | T-02-09 |
-| T-05-02 Modular building and street kit | planned | Urban Architecture Designer | Visual Inspector | T-04-08, T-05-01 |
-| T-05-03 Terrain and landscape around the district | planned | Terrain & Landscape Engineer | Map Connectivity Inspector | T-05-01 |
+| T-05-02 Modular building and street kit | in progress | Urban Architecture Designer | Visual Inspector | T-04-08, T-05-01 |
+| T-05-03 Terrain and landscape around the district | in review | Terrain & Landscape Engineer | Map Connectivity Inspector | T-05-01 |
 | T-05-04 Day, night and weather with grip effect | planned | Weather & Atmosphere Engineer | World & Gameplay QA Engineer | T-05-01, T-02-03 |
 | T-05-05 Streaming at top speed | planned | World Streaming Engineer | Map Connectivity Inspector | T-05-01 |
 | T-05-06 District lighting and ambience | planned | Lighting Artist | Visual Inspector | T-05-02, T-05-04 |
@@ -144,7 +147,7 @@
 |---|---|---|---|---|
 | T-06-01 World clock, population budget and simulation tiers | planned | World Simulation Architect | World & Gameplay QA Engineer | T-05-01 |
 | T-06-02 Navigation for road and sidewalk | planned | Navigation & Pathfinding Engineer | Map Connectivity Inspector | T-05-01 |
-| T-06-03 Traffic with signals and junction rules | planned | Traffic AI Engineer | Traffic QA Specialist | T-06-01, T-06-02 |
+| T-06-03 Traffic with signals and junction rules | in progress | Traffic AI Engineer | Traffic QA Specialist | T-06-01, T-06-02 |
 | T-06-04 Pedestrians and crowds | planned | Pedestrian AI Engineer | NPC Behavior Reviewer | T-06-01, T-06-02 |
 | T-06-05 Police perception, search and pursuit | planned | Police & Emergency AI Engineer | NPC Behavior Reviewer | T-06-02, T-06-03 |
 | T-06-06 Named locals and reputation | planned | NPC Social Simulation Designer | NPC Behavior Reviewer | T-06-01 |

@@ -221,6 +221,20 @@ T.test("automatic: brake stops, then reverses after a delay, then pedals swap ba
 	T.equal(c.throttle, 1)
 end)
 
+T.test("automatic: a standing car without pedals is held, a rolling one is not", function()
+	local raw, run = rig(true)
+	T.equal(run(0.1, 5, 1).handbrake, 0, "coasting")
+	T.equal(run(0.1, 0, 1).handbrake, 1)
+	T.equal(run(0.1, 0.5, 1).handbrake, 1, "a push does not release it")
+	raw.throttle = 0.5
+	T.equal(run(0.1, 0, 1).handbrake, 0, "GAS releases it")
+	raw.throttle = 0
+	raw.brake = 1
+	T.equal(run(1, 0, 1).handbrake, 0, "reversing")
+	local _, manual = rig(false)
+	T.equal(manual(0.1, 0, 1).handbrake, 0, "manual drivers use the lever")
+end)
+
 T.test("manual: reverse only from neutral at standstill, clutch aid prevents stalling", function()
 	local raw, run, state, out = rig(false)
 	InputLogic.update(state, raw, false, true, false, 10, 0, 3000, 850, 7200, 1 / 60, out)

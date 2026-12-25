@@ -20,9 +20,8 @@ export type Limits = {
 	topSpeed: number, -- m/s of this vehicle, simulated or measured
 	maxGain: number, -- m/s^2, strongest plausible gain of speed
 	latency: number, -- s of motion that may arrive at once
-	bounds: number, -- m, half extent of the world
-	floor: number, -- m, below this the car fell out of the world
-	roof: number, -- m, no jump gets this high
+	low: vector, -- m, a car outside of this box has left the world
+	high: vector,
 }
 
 -- What the server found out around the sample; everything is optional.
@@ -82,8 +81,8 @@ local AIR_TIME = 3 -- s; from any honest jump a car falls at more than 15 m/s by
 local AIR_WINDOW = 0.5 -- s
 local MIN_DESCENT = 8 -- m/s
 
-function MovementValidator.defaultLimits(topSpeed: number): Limits
-	return { topSpeed = topSpeed, maxGain = 16, latency = 0.8, bounds = 1000, floor = -20, roof = 80 }
+function MovementValidator.defaultLimits(topSpeed: number, low: vector, high: vector): Limits
+	return { topSpeed = topSpeed, maxGain = 16, latency = 0.8, low = low, high = high }
 end
 
 -- Speed at which peak crank power equals air drag: no gearing or tire can beat it on the level.
@@ -142,7 +141,7 @@ local function finite(v: vector): boolean
 end
 
 local function outside(limits: Limits, p: vector): boolean
-	return p.y < limits.floor or p.y > limits.roof or math.abs(p.x) > limits.bounds or math.abs(p.z) > limits.bounds
+	return vector.clamp(p, limits.low, limits.high) ~= p
 end
 
 -- Adds the penalty to the score and picks the reaction.

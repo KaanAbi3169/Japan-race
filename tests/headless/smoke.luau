@@ -265,8 +265,10 @@ local function noErrors(rig: any)
 end
 
 local latest: any
-local function start(place: any): any
+-- Most scenarios measure on the proving ground; the game itself starts in the district.
+local function start(place: any, world: string?): any
 	local rig = Rig.new(place)
+	rig.server.workspace:SetAttribute("World", world or "proving_ground")
 	latest = rig
 	rig.peers = { rig.server }
 	local join = rig.join
@@ -288,10 +290,15 @@ local function ready(rig: any, client: any): boolean
 	return car ~= nil and hudGui(client) ~= nil and car.root.ReceiveAge == 0
 end
 
-local function stationIndex(client: any, id: string): number
+-- The world the client drives in
+local function worldOf(client: any): any
 	local peer = client.peer
-	local layout = peer:require(peer.game, "@game/ReplicatedStorage/Redline/world/ProvingGroundLayout").generate()
-	for i, station in layout.stations do
+	local id = peer.game.ReplicatedStorage.RedlineRemotes:GetAttribute("World")
+	return peer:require(peer.game, "@game/ReplicatedStorage/Redline/world/World").load(id)
+end
+
+local function stationIndex(client: any, id: string): number
+	for i, station in worldOf(client).stations do
 		if station.id == id then
 			return i
 		end
@@ -1435,8 +1442,8 @@ local function raceLog(client: any): any
 end
 local function eventGates(client: any, id: string): any
 	local peer = client.peer
-	local layout = peer:require(peer.game, "@game/ReplicatedStorage/Redline/world/ProvingGroundLayout").generate()
-	for _, event in peer:require(peer.game, "@game/ReplicatedStorage/Redline/race/Events").list(layout) do
+	local world = worldOf(client)
+	for _, event in peer:require(peer.game, "@game/ReplicatedStorage/Redline/race/Events").list(world) do
 		if event.id == id then
 			return event.course.gates
 		end
@@ -1682,6 +1689,139 @@ scenario("rating queue", function(place)
 		return rated ~= nil
 	end)
 	check("somebody else's tuning does not hold up the queue", waited < 8, `{f(waited)} s`)
+	noErrors(rig)
+end)
+
+-- The first district --------------------------------------------------------------------------------
+
+local function noCorrection(rig: any)
+	local lines = serverLog(rig, "[movement]")
+	check("no correction by the server", #lines == 0, table.concat(lines, "; "))
+end
+
+scenario("district", function(place)
+	local rig = start(place, "district")
+	local client = phone(rig, "phone", 101)
+	check("the car is ready", ready(rig, client))
+	local world = worldOf(client)
+	check("the client knows the world", world.id == "district")
+	rig:run(1)
+	local bad = {}
+	for i = 1, #world.stations do
+		local station = world.stations[i % #world.stations + 1]
+		tap(rig, client, "touch.station")
+		rig:run(2.2)
+		local car = rig:car(client)
+		local off = vector.magnitude((car.p - station.position) * vector.create(1, 0, 1))
+		local height = car.p.y - station.position.y
+		if off > 0.5 or math.abs(height - 0.47) > 0.15 or vector.magnitude(car.v) > 0.1 then
+			table.insert(bad, `{station.id}: {f(off)} m off, {f(height)} m high, {f(vector.magnitude(car.v))} m/s`)
+		end
+	end
+	check(`TEST visits all {#world.stations} places and the car rests there`, #bad == 0, table.concat(bad, "; "))
+	rig:run(60, function()
+		return #serverLog(rig, "terrain:") > 0
+	end)
+	local written = serverLog(rig, "terrain:")
+	check("the terrain is complete", #written == 1, written[1])
+	noCorrection(rig)
+	noErrors(rig)
+end)
+
+scenario("district drive", function(place)
+	-- A thumb on the steering strip follows the town circuit, no assistance beyond that of the game.
+	local rig = start(place, "district")
+	local client = phone(rig, "phone", 101)
+	ready(rig, client)
+	local peer, world = client.peer, worldOf(client)
+	local Routes = peer:require(peer.game, "@game/ReplicatedStorage/Redline/world/roads/Routes")
+	local plans = peer:require(peer.game, "@game/ReplicatedStorage/Redline/world/roads/FirstDistrict").routes
+	local route
+	for _, plan in plans do
+		if plan.id == "town_circuit" then
+			route = Routes.build(world.network, plan)
+		end
+	end
+	local path = Routes.path(world.network, route, 1)
+	local log = toGrid(rig, client, "town_circuit")
+	check("the race is on", log.grid ~= nil)
+	local flat = vector.create(1, 0, 1)
+	local at, nearest = 1, math.huge
+	for i, p in path do
+		local d = vector.magnitude((p - rig:car(client).p) * flat)
+		if d < nearest then
+			at, nearest = i, d
+		end
+	end
+	check("the grid is on the route", nearest < 6, `{f(nearest)} m from it`)
+	local strip = press(client, nil, 0.5, 0.5)
+	local pedal, pressed = nil, nil
+	local widest, lowest, highest = 0, math.huge, -math.huge
+	local took = rig:run(260, function()
+		local car = rig:car(client)
+		while true do
+			local after = path[at % #path + 1]
+			if vector.magnitude((after - car.p) * flat) > vector.magnitude((path[at] - car.p) * flat) then
+				break
+			end
+			at = at % #path + 1
+		end
+		widest = math.max(widest, vector.magnitude((path[at] - car.p) * flat))
+		lowest = math.min(lowest, car.p.y - path[at].y)
+		highest = math.max(highest, car.p.y - path[at].y)
+		local function ahead(distance: number): vector
+			return path[(at + math.round(distance) - 1) % #path + 1]
+		end
+		local aim = (ahead(5 + car.speed * 0.6) - car.p) * flat
+		local side = vector.dot(aim, car.right) / math.max(vector.dot(aim, aim), 1)
+		local x, y = point(client, nil, 0.5 + 0.42 * math.clamp(side * 2 * 2.6 / 0.55, -1, 1), 0.5)
+		Services.touch(peer, "Change", x, y, strip)
+		-- Slows down for the sharpest bend within braking distance
+		local limit = 16
+		for d = 4, 44, 4 do
+			local a, b = (ahead(d) - ahead(d - 4)) * flat, (ahead(d + 4) - ahead(d)) * flat
+			local turn = vector.angle(a, b) / 4
+			limit = math.min(limit, math.sqrt(3.5 / math.max(turn, 1e-3) + 2 * 3 * math.max(d - 6, 0)))
+		end
+		local wanted = if car.speed > limit then "touch.brake" else "touch.gas"
+		if wanted ~= pressed then
+			if pedal then
+				release(client, pedal)
+			end
+			pedal, pressed = press(client, wanted, 0.5, 0.5), wanted
+		end
+		return log.result ~= nil
+	end)
+	check(
+		"finishes the town circuit",
+		log.result ~= nil and log.result.status == "finished",
+		log.result and `{f(log.result.time or 0)} s, place {log.result.place}, ¥{log.result.reward}`
+			or `after {f(took)} s at {tostring(rig:car(client).p)}, gate {log.racing and log.racing.gate}`
+	)
+	check("stays on the road", widest < 8, `up to {f(widest)} m from the lane`)
+	check("stays on the ground", lowest > 0.2 and highest < 0.9, `{f(lowest)} to {f(highest)} m above the road`)
+	noCorrection(rig)
+	noErrors(rig)
+end)
+
+scenario("district ground", function(place)
+	-- Off the road the car lands on the terrain, and beyond the map it is brought back.
+	local rig = start(place, "district")
+	local client = phone(rig, "phone", 101)
+	ready(rig, client)
+	rig:run(60, function()
+		return #serverLog(rig, "terrain:") > 0
+	end)
+	local world = worldOf(client)
+	local params = rig.place.G.RaycastParams.new()
+	local from = vector.create(-556, 100, 420) / 0.28
+	local hit = client.peer.workspace:Raycast(from, vector.create(0, -200, 0) / 0.28, params)
+	check("there is ground beside the roads", hit ~= nil and hit.Instance == client.peer.workspace.Terrain)
+	check("the map has an end", world.low.x < -1000 and world.high.x > 1000)
+	jump(rig, client, vector.create(world.high.x + 50, 30, 0))
+	rig:run(4)
+	local seen = rig:car(client, rig.server).p
+	check("a car outside of the map is brought back", seen.x < world.high.x, tostring(seen))
 	noErrors(rig)
 end)
 

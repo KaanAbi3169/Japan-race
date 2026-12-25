@@ -4,10 +4,10 @@
 	refined to the exact analytic surface, so wheels never feel the edges of the built facets.
 ]]
 local Convert = require("./Convert")
-local Layout = require("../world/ProvingGroundLayout")
 local PhysicsTypes = require("../physics/Types")
 local SurfaceTags = require("./SurfaceTags")
 local Units = require("../shared/Units")
+local World = require("../world/World")
 
 local GroundQuery = {}
 
@@ -17,7 +17,7 @@ export type Query = {
 	takeWater: () -> number,
 }
 
-function GroundQuery.new(exclude: { Instance }, layout: Layout.Layout?): Query
+function GroundQuery.new(exclude: { Instance }, refine: World.Refine?): Query
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = exclude
@@ -61,17 +61,17 @@ function GroundQuery.new(exclude: { Instance }, layout: Layout.Layout?): Query
 			waterCount += 1
 			local distance = result.Distance * Units.METERS_PER_STUD
 			local smoothId = info.smoothId
-			if smoothId and layout then
+			if smoothId and refine then
 				lastId = smoothId
-				local d, n, hint = Layout.refine(layout, smoothId, info.smoothHint, origin, direction, distance)
+				local d, n, hint = refine(smoothId, info.smoothHint, origin, direction, distance)
 				lastHint = hint
 				-- 0.15 m: larger differences mean the tag does not describe this place.
 				if d and n and math.abs(d - distance) < 0.15 and d >= 0 then
 					return { distance = d, normal = n, surface = info.surface, velocity = vector.zero }
 				end
-			elseif lastId and layout then
+			elseif lastId and refine then
 				-- Hairline gap between two facets: the ray went through to the ground below.
-				local d, n = Layout.refine(layout, lastId, lastHint, origin, direction, distance)
+				local d, n = refine(lastId, lastHint, origin, direction, distance)
 				if d and n and d >= 0 and d < distance - 0.02 then
 					return { distance = d, normal = n, surface = "asphalt", velocity = vector.zero }
 				end
@@ -88,8 +88,8 @@ function GroundQuery.new(exclude: { Instance }, layout: Layout.Layout?): Query
 					else vector.zero,
 			}
 		end
-		if lastId and layout then
-			local d, n = Layout.refine(layout, lastId, lastHint, origin, direction, maxDistance * 0.7)
+		if lastId and refine then
+			local d, n = refine(lastId, lastHint, origin, direction, maxDistance * 0.7)
 			if d and n and d >= 0 and d <= maxDistance then
 				return { distance = d, normal = n, surface = "asphalt", velocity = vector.zero }
 			end

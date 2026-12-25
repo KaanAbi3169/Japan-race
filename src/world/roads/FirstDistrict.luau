@@ -63,6 +63,11 @@ local BYPASS_2: Line = { SOUTH, SOUTHEAST }
 local RAIL: Line = { p(-560, -44), p(620, -40) }
 local RAIL_EAST: Line = { p(620, -40), p(1250, 40) }
 
+-- These junctions are too close for a vertical curve in between: both lie on one straight grade.
+local AVENUE_END = meet(BYPASS_2, CENTRE)
+local LANDING = meet(CENTRE, { RIVERSIDE_BEND, RIVERSIDE_BRIDGE })
+local LANDING_FALL = 0.004
+
 local function node(at: Point, control: RoadTypes.Control, options: { [string]: any }?): RoadTypes.PlanNode
 	local result: any = options or {}
 	result.x, result.z, result.control = at.x, at.z, control
@@ -92,10 +97,10 @@ local plan: RoadTypes.Plan = {
 		river_west = node(along(WEST_BEND, SOUTHWEST, 0.5), "priority", { y = 12.4, slopeZ = -0.035 }),
 		yard_gate = node(meet(BYPASS_1, { p(-530, 244), p(-528, 380) }), "priority", { y = 7 }),
 		bypass_west = node(meet(BYPASS_1, WEST), "signal", { y = 6.8, crosswalk = true }),
-		bypass_centre = node(meet(BYPASS_2, CENTRE), "signal", { y = 6.8, crosswalk = true }),
+		bypass_centre = node(AVENUE_END, "signal", { y = 6.8, slopeZ = -LANDING_FALL, crosswalk = true }),
 		bypass_east = node(meet(BYPASS_2, EAST), "signal", { y = 7, crosswalk = true }),
 		river_east = node(along(EAST_BEND, NORTHEAST, 0.55), "priority", { y = 19.6, slopeZ = -0.02 }),
-		bypass_north_east = node(NORTHEAST, "signal", { y = 22 }),
+		bypass_north_east = node(NORTHEAST, "signal", { y = 22.21, slopeZ = -0.02 }),
 		-- Garage yard
 		yard = node(p(-530, 244), "turnaround", { y = 7.4 }),
 		-- South of the station
@@ -136,11 +141,14 @@ local plan: RoadTypes.Plan = {
 		north_foothill = node(meet(NORTH_STREET, FOOT_2), "priority"),
 		east_foothill = node(meet(EAST, FOOT_2), "priority"),
 		-- River
-		river_landing = node(meet(CENTRE, { RIVERSIDE_BEND, RIVERSIDE_BRIDGE }), "priority", { y = 6.4 }),
+		river_landing = node(LANDING, "priority", {
+			y = 6.8 - LANDING_FALL * (LANDING.z - AVENUE_END.z),
+			slopeZ = -LANDING_FALL,
+		}),
 		-- Pass
-		old_lane_top = node(along(HAIRPIN_1, BEND_1, 0.5), "priority", { y = 62, slopeX = 0.05, slopeZ = -0.022 }),
-		summit = node(along(SUMMIT_IN, SUMMIT_OUT, 0.5), "priority", { y = 238, slopeZ = -0.01 }),
-		lookout = node(p(-486, -1294), "turnaround", { y = 238.4 }),
+		old_lane_top = node(along(HAIRPIN_1, BEND_1, 0.5), "priority", { y = 55, slopeX = 0.0587, slopeZ = -0.0255 }),
+		summit = node(along(SUMMIT_IN, SUMMIT_OUT, 0.5), "priority", { y = 237.5 }),
+		lookout = node(p(-486, -1294), "turnaround", { y = 237.5 }),
 	},
 	roads = {
 		{
@@ -217,22 +225,22 @@ local plan: RoadTypes.Plan = {
 				corner(p(-200, -425), 45),
 				corner(p(-290, -492), 45),
 				corner(p(-400, -480), 100),
-				corner(HAIRPIN_1, 16, 56.4, 0.05),
+				corner(HAIRPIN_1, 16),
 				"old_lane_top",
 				corner(BEND_1, 45),
 				corner(p(-240, -600), 45),
 				corner(p(-150, -655), 100),
-				corner(p(70, -690), 16, 98.5, 0.05),
+				corner(p(70, -690), 16, 93.5, 0.05),
 				corner(p(-90, -745), 45),
 				corner(p(-185, -722), 45),
 				corner(p(-270, -790), 40),
 				corner(p(-380, -785), 150),
-				corner(p(-530, -815), 17, 139, 0.05),
+				corner(p(-530, -815), 17, 137, 0.05),
 				corner(p(-370, -890), 45),
 				corner(p(-280, -870), 45),
 				corner(p(-200, -945), 40),
 				corner(p(-90, -930), 75),
-				corner(p(130, -1010), 18, 187, 0.05),
+				corner(p(130, -1010), 18, 188.5, 0.05),
 				corner(p(-50, -1085), 45),
 				corner(p(-140, -1065), 45),
 				corner(p(-225, -1135), 40),

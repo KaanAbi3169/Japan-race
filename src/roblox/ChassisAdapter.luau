@@ -15,12 +15,12 @@ local Convert = require("./Convert")
 local DamageTypes = require("../damage/Types")
 local GroundQuery = require("./GroundQuery")
 local ImpactEstimator = require("./ImpactEstimator")
-local Layout = require("../world/ProvingGroundLayout")
 local PhysicsTypes = require("../physics/Types")
 local Players = game:GetService("Players")
 local Protocol = require("../network/Protocol")
 local Signal = require("../core/Signal")
 local Vehicle = require("../physics/Vehicle")
+local World = require("../world/World")
 
 local ChassisAdapter = {}
 ChassisAdapter.__index = ChassisAdapter
@@ -69,7 +69,7 @@ end
 function ChassisAdapter.new(
 	model: Model,
 	spec: PhysicsTypes.VehicleSpec,
-	layout: Layout.Layout?,
+	refine: World.Refine?,
 	onError: (message: string) -> ()
 ): ChassisAdapter
 	local root = model.PrimaryPart
@@ -105,7 +105,7 @@ function ChassisAdapter.new(
 			simulating = false,
 			_force = force,
 			_torque = torque,
-			_query = GroundQuery.new({ model }, layout),
+			_query = GroundQuery.new({ model }, refine),
 			_halfSize = (high - low) / 2,
 			_center = (high + low) / 2,
 			_predicted = nil,

@@ -142,8 +142,16 @@ function ChassisBuilder.verify(model: Model, spec: PhysicsTypes.VehicleSpec): { 
 end
 
 -- Root frame of a car standing on a level ground point.
-function ChassisBuilder.restFrame(spec: PhysicsTypes.VehicleSpec, position: vector, heading: number): CFrame
-	return Convert.heading(position + vector.create(0, spec.cgHeight + 0.02, 0), heading)
+function ChassisBuilder.restFrame(
+	spec: PhysicsTypes.VehicleSpec,
+	position: vector,
+	heading: number,
+	normal: vector?
+): CFrame
+	local up = normal or vector.create(0, 1, 0)
+	local forward = vector.create(-math.sin(heading), 0, -math.cos(heading))
+	local right = vector.normalize(vector.cross(forward, up))
+	return Convert.frame(position + up * (spec.cgHeight + 0.02), right, up, vector.cross(right, up))
 end
 
 return table.freeze(ChassisBuilder)

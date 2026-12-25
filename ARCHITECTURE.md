@@ -41,6 +41,18 @@ Vectors are the Luau `vector` primitive (identical to `Vector3` at runtime in Ro
 Internally the body runs at >= 240 Hz and tires/drivetrain at 960 Hz, so results do not depend on frame rate.
 It is deterministic and holds all state in `sim` - compatible with both networking modes below.
 
+## 3a. Worlds
+
+`src/world/World.luau` is the only door to a map. One server runs exactly one world: `district` (the game) or `proving_ground`
+(tests and measuring), chosen by the workspace attribute `World`. The server names it on the remotes folder; server and client
+build the same world from the id, so no map data is sent.
+
+* Pavement consists of flat facets for the engine. Wheels touch the exact surface: parts carry a smooth id, and
+  `World.newRefine` returns the analytic road height behind a facet.
+* `src/world/ground` shapes the terrain below the roads and computes voxels. `src/roblox/TerrainBuilder` writes them into the
+  engine a few chunks per frame, the surroundings of the garage first.
+* Races come from `Events.list(world)`. The reference times of the district are printed by `tools/world/race_times.luau`.
+
 ## 4. Networking
 
 | Mode | How | Status |

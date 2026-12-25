@@ -1,6 +1,6 @@
 --!strict
 --[[
-	Proving ground server: builds the track, gives every player one car, hands its simulation to
+	Game server: builds the world, gives every player one car, hands its simulation to
 	the driver's client and checks what comes back. Players have no walking character here, so
 	nothing can add mass to the car.
 
@@ -22,7 +22,6 @@ local Director = require("@game/ReplicatedStorage/Redline/race/Director")
 local DriverState = require("@game/ReplicatedStorage/Redline/network/DriverState")
 local Events = require("@game/ReplicatedStorage/Redline/race/Events")
 local GarageDesk = require("@game/ReplicatedStorage/Redline/profile/GarageDesk")
-local Layout = require("@game/ReplicatedStorage/Redline/world/ProvingGroundLayout")
 local Localization = require("@game/ReplicatedStorage/Redline/roblox/Localization")
 local Log = require("@game/ReplicatedStorage/Redline/core/Log")
 local MovementValidator = require("@game/ReplicatedStorage/Redline/network/MovementValidator")
@@ -37,8 +36,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local SetupCodec = require("@game/ReplicatedStorage/Redline/vehicles/SetupCodec")
 local SurfaceTags = require("@game/ReplicatedStorage/Redline/roblox/SurfaceTags")
+local TerrainBuilder = require("@game/ReplicatedStorage/Redline/roblox/TerrainBuilder")
 local VehicleRecord = require("@game/ReplicatedStorage/Redline/vehicles/VehicleRecord")
 local VehicleSpecs = require("@game/ReplicatedStorage/Redline/roblox/VehicleSpecs")
+local World = require("@game/ReplicatedStorage/Redline/world/World")
 local WorldBuilder = require("@game/ReplicatedStorage/Redline/roblox/WorldBuilder")
 
 local GameServer = {}
@@ -109,7 +110,7 @@ local function setupOf(car: Profile.Car): string
 	return SetupCodec.encode({ parts = car.record.setup.parts, settings = car.record.setup.settings :: any })
 end
 
-local function createRemotes(): { [string]: RemoteEvent | UnreliableRemoteEvent }
+local function createRemotes(world: World.Id): { [string]: RemoteEvent | UnreliableRemoteEvent }
 	local folder = Instance.new("Folder")
 	folder.Name = Protocol.FOLDER
 	local remotes: { [string]: RemoteEvent | UnreliableRemoteEvent } = {}
@@ -133,13 +134,16 @@ local function createRemotes(): { [string]: RemoteEvent | UnreliableRemoteEvent 
 	state.Name = Protocol.STATE
 	state.Parent = folder
 	remotes[Protocol.STATE] = state
+	folder:SetAttribute(Protocol.ATTRIBUTE_WORLD, world)
 	folder.Parent = ReplicatedStorage
 	return remotes
 end
 
 function GameServer.start()
-	local layout = Layout.generate()
-	local remotes = createRemotes()
+	-- The place can ask for the proving ground; without a wish it is the game.
+	local wanted = workspace:GetAttribute(Protocol.ATTRIBUTE_WORLD)
+	local world = World.load(if World.isId(wanted) then wanted :: any else World.DEFAULT)
+	local remotes = createRemotes(world.id)
 	local ready = remotes[Protocol.READY] :: RemoteEvent
 	local reset = remotes[Protocol.RESET] :: RemoteEvent
 	local placed = remotes[Protocol.CAR_PLACED] :: RemoteEvent
@@ -231,30 +235,30 @@ function GameServer.start()
 		return true
 	end
 
-	-- First free place: in line behind the station, then in lines beside it.
+	-- First free place on pavement: in line behind the station, then in lines beside it.
 	local function stationFrame(spec: PhysicsTypes.VehicleSpec, except: Car?, index: number): CFrame
-		local station = layout.stations[index]
+		local station = world.stations[index]
 		for _, x in { 0, 6, -6, 12, -12, 18, -18 } do
 			for row = 0, 10 do
-				local position = station.position + vector.create(x, 0, row * 7)
-				if isFree(position, except) then
-					return ChassisBuilder.restFrame(spec, position, station.heading)
+				local position, normal = World.place(world, station, x, row * 7)
+				if position and isFree(position, except) then
+					return ChassisBuilder.restFrame(spec, position, station.heading, normal)
 				end
 			end
 		end
-		return ChassisBuilder.restFrame(spec, station.position, station.heading)
+		return ChassisBuilder.restFrame(spec, station.position, station.heading, World.normal(world, station.position))
 	end
 
 	-- Last trusted place, wheels down, keeping the heading.
 	local function uprightFrame(visit: Visit, car: Car): CFrame
 		local validator = visit.validator
-		local trusted = validator and validator.trusted or layout.stations[1].position
+		local trusted = validator and validator.trusted or world.stations[1].position
 		local look = car.root.CFrame.LookVector
 		local heading = if math.abs(look.X) + math.abs(look.Z) > 0.1 then math.atan2(-look.X, -look.Z) else 0
 		local origin = Convert.studs(trusted + vector.create(0, 3, 0))
 		local hit = workspace:Raycast(origin, Convert.studs(vector.create(0, -30, 0)), trackRay)
 		if not hit then
-			return ChassisBuilder.restFrame(car.spec, vector.create(trusted.x, 0, trusted.z), heading)
+			return ChassisBuilder.restFrame(car.spec, trusted, heading)
 		end
 		-- Align with banked or sloped ground.
 		local up = hit.Normal
@@ -369,7 +373,7 @@ function GameServer.start()
 		setSolid(car, false)
 		local frame = stationFrame(spec, car, 1)
 		model:PivotTo(frame)
-		local limits = MovementValidator.defaultLimits(MovementValidator.topSpeedBound(spec))
+		local limits = MovementValidator.defaultLimits(MovementValidator.topSpeedBound(spec), world.low, world.high)
 		local validator = visit.validator or MovementValidator.new(limits)
 		visit.validator = validator
 		MovementValidator.rebase(validator, limits, Convert.meters(frame.Position), now)
@@ -509,7 +513,7 @@ function GameServer.start()
 		if not visit or not car or car.heldUntil then
 			return
 		end
-		local request = Protocol.parseReset(kind, index, #layout.stations)
+		local request = Protocol.parseReset(kind, index, #world.stations)
 		if not request or not RateLimiter.allow(visit.resetLimiter, os.clock()) then
 			return
 		end
@@ -732,7 +736,7 @@ function GameServer.start()
 	end, function(message)
 		log:error("rating", message)
 	end)
-	director = Director.new(Events.list(layout), {
+	director = Director.new(Events.list(world), {
 		ticket = function(racer): (Director.Ticket?, string?)
 			local visit = visitOf(racer)
 			local car = if visit then visit.car else nil
@@ -770,7 +774,8 @@ function GameServer.start()
 			end
 			visit.raceCars[event.id] = car.id
 			car.heldUntil = greenAt
-			place(visit, car, ChassisBuilder.restFrame(car.spec, spot.position, spot.heading), "grid")
+			local normal = World.normal(world, spot.position)
+			place(visit, car, ChassisBuilder.restFrame(car.spec, spot.position, spot.heading, normal), "grid")
 		end,
 		position = function(racer)
 			local visit = visitOf(racer)
@@ -866,9 +871,10 @@ function GameServer.start()
 		data:closeAll()
 	end)
 	local started = os.clock()
-	local world = WorldBuilder.build(layout, workspace)
+	local primitives, ground = World.build(world)
+	local folder = WorldBuilder.build(primitives, workspace)
 	local barriers: { Instance } = {}
-	for _, part in world:GetDescendants() do
+	for _, part in folder:GetDescendants() do
 		local material = part:GetAttribute(SurfaceTags.DAMAGE)
 		if material and material ~= "ground" and material ~= "kerb" then
 			table.insert(barriers, part)
@@ -877,10 +883,22 @@ function GameServer.start()
 	barrierRay.FilterDescendantsInstances = barriers
 	log:info(
 		"world",
-		`{#layout.primitives} parts ({world:GetAttribute("SolidCount")} persistent, {#barriers} barriers) in {math.round(
+		`{world.id}: {#primitives} parts ({folder:GetAttribute("SolidCount")} persistent, {#barriers} barriers) in {math.round(
 			(os.clock() - started) * 1000
 		)} ms`
 	)
+	if ground then
+		-- Roads are parts and complete. The terrain follows, the surroundings of the garage first.
+		local spawn = world.stations[1].position
+		task.spawn(function()
+			local began = os.clock()
+			local chunks, busy = TerrainBuilder.build(ground, spawn.x, spawn.z)
+			log:info(
+				"world",
+				`terrain: {chunks} chunks, {math.round(busy * 1000)} ms of work in {math.round(os.clock() - began)} s`
+			)
+		end)
+	end
 	Players.PlayerAdded:Connect(join)
 	for _, player in Players:GetPlayers() do
 		task.spawn(join, player)

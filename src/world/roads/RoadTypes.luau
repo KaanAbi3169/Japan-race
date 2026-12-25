@@ -19,11 +19,12 @@ local RoadSurface = require("./RoadSurface")
 
 --[[
 	Who waits at a junction (Link.rank, lower number goes first, equal numbers: the vehicle from the left goes first):
-	  signal          group 1 = arms of the main road, group 2 = the others; inside a green phase rank decides
+	  signal          one green phase per group. Group 1 = main road and the arm opposite to it, 2 = the crossing
+	                  arms; an arm without an opposite one gets a group of its own. Inside a phase rank decides
 	  priority        the main road goes first, the others stop at their stop line
 	  equal           nobody has priority: left before right
 	  level_crossing  every arm stops while a train is announced
-	  turnaround      end of a road on a lot; vehicles may turn here
+	  turnaround      end of a road on a lot; vehicles may turn here (Link.path, radius 6.5 m, lot must be free)
 ]]
 export type Control = "signal" | "priority" | "equal" | "level_crossing" | "turnaround"
 
@@ -158,11 +159,13 @@ export type Link = {
 	movement: Movement,
 	rank: number, -- 1 = goes first, see Control
 	signalGroup: number,
-	-- Cubic Bezier control points on the road surface
+	-- Cubic Bezier control points on the road surface. Junctions.linkPoint gives places on any link.
 	p0: vector,
 	p1: vector,
 	p2: vector,
 	p3: vector,
+	-- Turnarounds only: points about every 0.5 m that replace the Bezier curve between p0 and p3
+	path: { vector }?,
 	length: number,
 }
 export type Corridor = {

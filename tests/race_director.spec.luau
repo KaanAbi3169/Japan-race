@@ -1,13 +1,13 @@
 --!strict
 local Director = require("../src/race/Director")
 local Events = require("../src/race/Events")
-local Layout = require("../src/world/ProvingGroundLayout")
 local Race = require("../src/race/Race")
 local T = require("./support/T")
+local World = require("../src/world/World")
 local Track = require("../src/world/Track")
 
-local LAYOUT = Layout.generate()
-local EVENTS = Events.list(LAYOUT)
+local GROUND = World.load("proving_ground")
+local EVENTS = Events.list(GROUND)
 
 type Player = {
 	position: vector,
@@ -242,7 +242,7 @@ end)
 
 T.test("the oval can be driven from every grid place", function()
 	local event = EVENTS[2]
-	local track = LAYOUT.track
+	local track = assert(GROUND.provingGround).track
 	for _, place in event.grid do
 		local s, u = Track.locate(track, place.position)
 		T.between(u, 2, track.width - 2)

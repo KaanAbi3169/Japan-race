@@ -21,6 +21,7 @@ Protocol.RACE = "Race"
 Protocol.ATTRIBUTE_VEHICLE = "VehicleId"
 Protocol.ATTRIBUTE_SETUP = "Setup" -- text of SetupCodec
 Protocol.ATTRIBUTE_OWNER = "OwnerUserId"
+Protocol.ATTRIBUTE_WORLD = "World"
 Protocol.ATTRIBUTE_STEER = "Steer"
 Protocol.ATTRIBUTE_BRAKE = "Brake"
 Protocol.ATTRIBUTE_LIGHTS = "Lights"

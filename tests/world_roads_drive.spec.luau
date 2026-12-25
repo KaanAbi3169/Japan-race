@@ -65,6 +65,89 @@ T.test("the hint changes the cost, not the answer", function()
 	T.truthy(worst < 2e-4, `hinted and free answers differ by {worst} m`)
 end)
 
+local seed = 11
+local function rand(): number
+	seed = (seed * 16807) % 2147483647
+	return seed / 2147483647
+end
+
+T.test("a stale hint or one of another road gives the same ground as no hint", function()
+	local hits = 0
+	for k = 1, 40000 do
+		local road = net.roads[1 + math.floor(rand() * #net.roads)]
+		local s = rand() * road.alignment.length
+		local place = RoadSurface.at(road.surface, s, (rand() - 0.5) * 9)
+		local hint = RoadSurface.newHint()
+		if k % 2 == 0 then
+			hint.road = 1 + math.floor(rand() * #net.roads)
+			hint.s = rand() * net.roads[hint.road].alignment.length
+		else
+			-- Left behind on the same road, as after a reset or a long jump
+			hint.road = road.index
+			hint.s = math.clamp(s + (rand() - 0.5) * 900, 0, road.alignment.length)
+		end
+		local described = `{road.id} at {s} m, hint {net.roads[hint.road].id} at {hint.s} m`
+		local a = RoadSurface.sample(field, place.x, place.y + 0.7, place.z, hint)
+		local b = RoadSurface.sample(field, place.x, place.y + 0.7, place.z, RoadSurface.newHint())
+		T.equal(a == nil, b == nil, described)
+		if a and b then
+			hits += 1
+			T.near(a, b, 5e-4, described)
+		end
+	end
+	T.truthy(hits > 25000, `only {hits} points on pavement`)
+end)
+
+T.test("positions that are not numbers find nothing", function()
+	for _, bad in { 0 / 0, math.huge, -math.huge } do
+		for _, at in { { bad, 0 }, { 0, bad } } do
+			local hint = RoadSurface.newHint()
+			hint.road, hint.s = 1, 100
+			T.equal(RoadSurface.sample(field, at[1], 10, at[2], hint), nil)
+			T.equal(hint.road, 0)
+			hint.road = 1
+			T.equal(RoadSurface.cast(field, hint, vector.create(at[1], 10, at[2]), DOWN, 2), nil)
+		end
+	end
+end)
+
+T.test("nearest lane agrees with a search over all roads", function()
+	local found = 0
+	for k = 1, 1500 do
+		local reach = if k % 2 == 0 then 20 else 45
+		local road = net.roads[1 + math.floor(rand() * #net.roads)]
+		local place = RoadSurface.at(road.surface, rand() * road.alignment.length, 0)
+		local p = place + vector.create((rand() - 0.5) * 2.4 * reach, 0, (rand() - 0.5) * 2.4 * reach)
+		local best = math.huge
+		for _, other in net.roads do
+			local t = other.surface
+			for i = 0, t.count, 4 do
+				local a = i * RoadSurface.STRIDE
+				local dx, dz = t.data[a + 1] - p.x, t.data[a + 2] - p.z
+				if dx * dx + dz * dz < 70 * 70 then
+					local s, u, beyond = RoadSurface.project(t, p.x, p.z, i * t.step)
+					if beyond == 0 then
+						local climb = 3 * math.abs(p.y - RoadSurface.relief(t, s, u))
+						for _, index in RoadNetwork.edgeAt(net, other.index, s).lanes do
+							local side = math.abs(u - net.lanes[index].u)
+							if side <= reach then
+								best = math.min(best, side + climb)
+							end
+						end
+					end
+				end
+			end
+		end
+		local lane, _, side = RoadNetwork.nearestLane(net, p, nil, if reach == 20 then nil else reach)
+		T.equal(lane == nil, best == math.huge, `lane near {p}`)
+		if lane then
+			found += 1
+			T.truthy(math.abs(side) <= best + 0.01, `{p}: a lane {best} m away was missed for one at {side} m`)
+		end
+	end
+	T.truthy(found > 1000)
+end)
+
 T.test("beside the road there is nothing, and rays that are short, flat or go up miss", function()
 	local road = net.roadById.pass
 	local left, right = RoadSurface.widths(road.surface, 900)

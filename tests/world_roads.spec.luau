@@ -133,12 +133,83 @@ T.test("links start and end on their lanes, in lane direction, without a step", 
 		T.near(angleBetween(Alignment.headingOf(into.x, into.z), headingB), 0, 1e-3)
 		-- The whole path runs on pavement of the junction
 		for i = 0, 10 do
-			local q = Junctions.bezier(link.p0, link.p1, link.p2, link.p3, i / 10)
+			local q = Junctions.linkPoint(link, i / 10)
 			local height = RoadSurface.sample(net.field, q.x, q.y, q.z, RoadSurface.newHint())
 			T.truthy(height, `{net.nodes[link.node].id}: {link.movement} link leaves the pavement`)
 			T.near(height :: number, q.y, 1e-3)
 		end
 	end
+end)
+
+-- Smallest radius of a link from three neighbouring points at a time.
+local function tightest(link: RoadTypes.Link): number
+	local n = if link.path then #link.path - 1 else 40
+	local result = math.huge
+	for i = 1, n - 1 do
+		local a = Junctions.linkPoint(link, (i - 1) / n)
+		local b = Junctions.linkPoint(link, i / n)
+		local c = Junctions.linkPoint(link, (i + 1) / n)
+		local u, v = b - a, c - b
+		local turn = angleBetween(Alignment.headingOf(u.x, u.z), Alignment.headingOf(v.x, v.z))
+		result = math.min(result, (vector.magnitude(u) + vector.magnitude(v)) / 2 / math.max(turn, 1e-9))
+	end
+	return result
+end
+
+T.test("a car can steer along every link", function()
+	-- Small cars turn on about 4.5 m measured at their centre; 15 m is a bend taken at 20 km/h with 0.2 g
+	local least = { straight = 15, left = 4.5, right = 4.5, turnaround = 6 }
+	local turnarounds = 0
+	for _, link in net.links do
+		local radius = tightest(link)
+		T.truthy(radius >= least[link.movement], `{net.nodes[link.node].id}: {link.movement} link, radius {radius} m`)
+		if link.movement == "turnaround" then
+			turnarounds += 1
+			-- Room for a car 2 m wide on pavement all the way round
+			local path = link.path :: { vector }
+			T.near(vector.magnitude(path[1] - link.p0), 0, 1e-3)
+			T.near(vector.magnitude(path[#path] - link.p3), 0, 1e-3)
+			for i = 1, #path - 1 do
+				local d = vector.normalize(path[i + 1] - path[i])
+				T.between(vector.magnitude(path[i + 1] - path[i]), 0.2, 0.6, "spacing of the path")
+				for _, side in { -1, 1 } do
+					local q = path[i] + vector.create(-d.z, 0, d.x) * side
+					local height = RoadSurface.sample(net.field, q.x, q.y + 0.5, q.z, RoadSurface.newHint())
+					T.near(height or 99, q.y, 0.05, `{net.nodes[link.node].id}: turning off the pavement`)
+				end
+			end
+		end
+	end
+	T.equal(turnarounds, 3)
+end)
+
+T.test("links that are free at the same time never conflict", function()
+	-- At signals: same group and same rank. Without signals everybody is free: same rank, except where left goes first.
+	local pairsSeen, conflicts = 0, 0
+	for _, node in net.nodes do
+		for _, index in node.links do
+			local link = net.links[index]
+			for _, other in RoadNetwork.conflicts(net, link) do
+				local rival = net.links[other]
+				conflicts += 1
+				if rival.rank == link.rank and rival.signalGroup == link.signalGroup and node.control ~= "equal" then
+					pairsSeen += 1
+					error(`{node.id}: {link.movement} {index} and {rival.movement} {other} have equal rank and group`)
+				end
+			end
+		end
+		if node.control == "signal" then
+			for _, a in node.arms do
+				for _, b in node.arms do
+					local straight = -(a.dx * b.dx + a.dz * b.dz) > math.cos(math.rad(35))
+					if a ~= b and not straight then
+						T.truthy(a.signalGroup ~= b.signalGroup, `{node.id}: arms that cross share a green phase`)
+					end
+				end
+			end
+		end
+	end
+	T.truthy(conflicts > 200 and pairsSeen == 0)
 end)
 
 T.test("junctions have a clear shape", function()
@@ -224,6 +295,29 @@ T.test("vertical curves are as large as the design speed asks for", function()
 				local least = if bend < 0 then law.crest else law.sag
 				T.truthy(1 / math.abs(bend) >= least * 0.999, `{road.id}: vertical radius {1 / bend} at {knots[i][1]}`)
 			end
+		end
+	end
+end)
+
+T.test("the baked surface keeps the vertical radius, also next to junctions", function()
+	-- What wheels meet, not the grade line: change of gradient from station to station at the centre line
+	for _, road in net.roads do
+		local law = LAW[road.class.design]
+		local t, dy = road.surface, RoadSurface.FIELDS.dy
+		local crest, sag = math.huge, math.huge
+		for i = 0, t.count - 1 do
+			local a, b = t.data[i * RoadSurface.STRIDE + dy], t.data[(i + 1) * RoadSurface.STRIDE + dy]
+			local radius = t.step / math.max(math.abs(b - a), 1e-9)
+			if b < a then
+				crest = math.min(crest, radius)
+			else
+				sag = math.min(sag, radius)
+			end
+			local least = if b < a then law.crest else law.sag
+			T.truthy(radius >= least * 0.99, `{road.id}: vertical radius {radius} m at {i * t.step} m, needed {least}`)
+		end
+		if math.min(crest, sag) < 5000 then
+			print(string.format("        %s: crest %.0f m, sag %.0f m", road.id, crest, sag))
 		end
 	end
 end)

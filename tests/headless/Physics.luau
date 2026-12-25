@@ -9,6 +9,7 @@
 	owns acts as a moving wall. Exact: mass, centre of mass and inertia of a block, shapes of all obstacles.
 ]]
 local Geometry = require("./Geometry")
+local Terrain = require("./Terrain")
 local Values = require("./Values")
 
 local Physics = {}
@@ -19,7 +20,10 @@ local GRID = 1.25 -- studs between sample points
 local dot, cross, create = vector.dot, vector.cross, vector.create
 
 function Physics.new(G: any): any
-	return setmetatable({ index = Geometry.newIndex(), welds = {}, loose = {}, topology = 0, G = G }, Physics)
+	return setmetatable(
+		{ terrain = Terrain.new(), index = Geometry.newIndex(), welds = {}, loose = {}, topology = 0, G = G },
+		Physics
+	)
 end
 
 local function value(i: any, name: string): any
@@ -440,6 +444,19 @@ function Physics.raycast(self: any, origin: vector, direction: vector, params: a
 		local t, normal = Geometry.ray(shape, origin, direction)
 		if t and t < bestT and accept(shape.part) then
 			best, bestT, bestNormal = shape.part, t, normal
+		end
+	end
+	local ground = self.terrainPart
+	if ground and accept(ground) then
+		local t, normal, material = Terrain.ray(self.terrain, origin, direction)
+		if t and t < bestT then
+			return Values.raycastResult(
+				ground,
+				origin + direction * t,
+				normal,
+				material,
+				vector.magnitude(direction) * t
+			)
 		end
 	end
 	if not best then

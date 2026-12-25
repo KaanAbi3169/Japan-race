@@ -32,6 +32,7 @@ type Lane = RoadTypes.Lane
 local RoadNetwork = {}
 
 local STATION = 2 -- m between table stations
+local TURN_RADIUS = 6.5 -- m, turning round on a lot
 local BLEND = 14 -- m over which a road leaves the plane of a junction
 local CLASS_ORDER = { "bypass", "arterial", "main", "pass", "street", "old_lane", "alley" }
 
@@ -110,24 +111,35 @@ local function gradeLineOf(draft: Draft, nodes: { [string]: Node }): GradeLine.G
 	local alignment = draft.alignment
 	local points: { GradeLine.Point } = {}
 	local rule = RoadClasses.rule(draft.class.design)
-	-- The shortest vertical curve begins where the junction area ends.
-	local approach = rule.verticalLength / 2 + 0.1
+	-- The shortest vertical curve ends where the blend onto the junction plane begins: inside the blend both have the
+	-- same height, so blending cannot bend the road any further.
+	local room = rule.verticalLength / 2
+	local approach = STATION + BLEND + room + 0.1
+	local previous: { s: number, y: number, grade: number }? = nil
 	for _, item in draft.nodes do
 		local node = nodes[item.id]
 		local dx, dz = Alignment.forward(Alignment.state(alignment, item.s).heading)
 		local grade = node.slopeX * dx + node.slopeZ * dz
-		local function add(s: number)
-			table.insert(points, { s = s, y = node.position.y + grade * (s - item.s) })
+		local function height(s: number): number
+			return node.position.y + grade * (s - item.s)
 		end
-		if item.s > 0 then
-			add(item.s - item.before - approach)
+		local before, after = item.s - item.before - approach, item.s + item.after + approach
+		if previous then
+			if previous.s < before then
+				table.insert(points, { s = previous.s, y = previous.y, room = room })
+				table.insert(points, { s = before, y = height(before), room = room })
+			else
+				-- Too close for vertical curves; fine if both junctions lie on one straight grade
+				assert(
+					math.abs(previous.y - height(previous.s)) < 1e-3 and math.abs(previous.grade - grade) < 1e-4,
+					`{draft.source.id}: no room for a vertical curve before {item.id}`
+				)
+			end
 		end
 		if item.s == 0 or item.s == alignment.length then
-			add(item.s)
+			table.insert(points, { s = item.s, y = node.position.y })
 		end
-		if item.s < alignment.length then
-			add(item.s + item.after + approach)
-		end
+		previous = { s = after, y = height(after), grade = grade }
 	end
 	local vertex = 1
 	for _, point in draft.source.points do
@@ -359,12 +371,13 @@ local function addLinks(net: Network, node: Node)
 				return vector.create(p.x, node.position.y + d.x * node.slopeX + d.z * node.slopeZ, p.z)
 			end
 			local p1, p2 = onPlane(c1), onPlane(c2)
-			local length = 0
-			local last: vector = p0
-			for i = 1, 16 do
-				local p = Junctions.bezier(p0, p1, p2, p3, i / 16)
-				length += vector.magnitude(p - last)
-				last = p
+			local path: { vector }? = nil
+			if movement == "turnaround" then
+				path = {}
+				local gap = (p3.x - p0.x) * -az + (p3.z - p0.z) * ax
+				for i, q in Junctions.loop(TURN_RADIUS, gap, 0.5) do
+					path[i] = onPlane(p0 + vector.create(ax * q[1] - az * q[2], 0, az * q[1] + ax * q[2]))
+				end
 			end
 			local link: RoadTypes.Link = {
 				index = #net.links + 1,
@@ -378,8 +391,16 @@ local function addLinks(net: Network, node: Node)
 				p1 = p1,
 				p2 = p2,
 				p3 = p3,
-				length = length,
+				path = path,
+				length = 0,
 			}
+			local last: vector = p0
+			local pieces = if path then #path - 1 else 16
+			for i = 1, pieces do
+				local p = Junctions.linkPoint(link, i / pieces)
+				link.length += vector.magnitude(p - last)
+				last = p
+			end
 			table.insert(net.links, link)
 			table.insert(node.links, link.index)
 			table.insert(a.lane.links, link.index)
@@ -618,8 +639,13 @@ function RoadNetwork.build(plan: RoadTypes.Plan): Network
 				trim = layout.trims[i],
 				stopLine = layout.trims[i] + (if node.crosswalk then 5.5 else 1),
 				main = layout.main[i],
-				signalGroup = if layout.main[i] or crossing then 1 else 2,
+				signalGroup = 1,
 			})
+		end
+		if not crossing then
+			for i, group in Junctions.signalGroups(node.arms) do
+				node.arms[i].signalGroup = group
+			end
 		end
 		local xs, zs = {}, {}
 		for i, p in node.outline do
@@ -707,12 +733,13 @@ function RoadNetwork.nearestLane(
 	local best: Lane? = nil
 	local bestScore, bestAlong, bestSide = math.huge, 0, 0
 	local limit = reach or 20
-	-- All roads whose stations share a cell with the point or one of its neighbours
+	-- All roads with stations in the cells that the square around the point touches
 	local seen: { [number]: number } = {}
 	local field = net.field
-	for ox = -1, 1 do
-		for oz = -1, 1 do
-			local cell = RoadSurface.cellAt(field, position.x + ox * limit, position.z + oz * limit)
+	local size = RoadSurface.CELL
+	for cx = (position.x - limit) // size, (position.x + limit) // size do
+		for cz = (position.z - limit) // size, (position.z + limit) // size do
+			local cell = RoadSurface.cellAt(field, cx * size, cz * size)
 			for i = 1, #cell, 2 do
 				local road, station = cell[i], cell[i + 1]
 				local surface = net.roads[road].surface
@@ -774,9 +801,9 @@ function RoadNetwork.conflicts(net: Network, link: RoadTypes.Link): { number }
 		end
 		local touches = false
 		for i = 0, 16 do
-			local p = Junctions.bezier(link.p0, link.p1, link.p2, link.p3, i / 16)
+			local p = Junctions.linkPoint(link, i / 16)
 			for k = 0, 16 do
-				local q = Junctions.bezier(other.p0, other.p1, other.p2, other.p3, k / 16)
+				local q = Junctions.linkPoint(other, k / 16)
 				if vector.magnitude(p - q) < 2 then
 					touches = true
 				end

@@ -5,8 +5,9 @@ local T = require("./support/T")
 local spec = require("../src/vehicles/catalog/tsurugane_setsuna_rs")
 
 local STEP = 0.1
+local LOW, HIGH = vector.create(-1000, -20, -1000), vector.create(1000, 80, 1000)
 local function new()
-	return MovementValidator.new(MovementValidator.defaultLimits(70))
+	return MovementValidator.new(MovementValidator.defaultLimits(70, LOW, HIGH))
 end
 local rank: { [string]: number } = { none = 0, watch = 1, correct = 2, hold = 3 }
 
@@ -241,7 +242,8 @@ T.test("attack: full speed right after a placement is corrected, an honest launc
 	for _, id in { "tsurugane_setsuna_rs", "veltrani_falcetta" } do
 		local car = (require :: any)(`../src/vehicles/catalog/{id}`)
 		local world = ProvingGround.new(car)
-		local state = MovementValidator.new(MovementValidator.defaultLimits(MovementValidator.topSpeedBound(car)))
+		local state =
+			MovementValidator.new(MovementValidator.defaultLimits(MovementValidator.topSpeedBound(car), LOW, HIGH))
 		MovementValidator.expectTeleport(state, world.body.position, world.time)
 		world.controls.throttle = 1
 		local nextSample = 0
@@ -293,7 +295,7 @@ end)
 
 T.test("attack: reporting 97 m/s while moving 121 m/s is held, 250 m/s bursts are seen", function()
 	local bound = MovementValidator.topSpeedBound(spec)
-	local state = MovementValidator.new(MovementValidator.defaultLimits(bound))
+	local state = MovementValidator.new(MovementValidator.defaultLimits(bound, LOW, HIGH))
 	T.truthy(rank[react(state, 10, 0, function(t)
 		return vector.create(0, 0, 600 - bound * 1.25 * t), vector.create(0, 0, -bound), nil
 	end)] >= rank.correct)
@@ -354,7 +356,7 @@ T.test("honest: random delay, loss and freezes never cause a correction", functi
 	end
 	for run = 1, 200 do
 		local state = new()
-		state.limits.bounds = 1e5
+		state.limits.low, state.limits.high = LOW * 100, HIGH * 100
 		local top = 20 + 49 * random()
 		local seen, clear = 0, 0
 		local worst = react(state, 40, 0, function(t)

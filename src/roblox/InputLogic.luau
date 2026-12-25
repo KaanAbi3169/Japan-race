@@ -1,7 +1,7 @@
 --!strict
 --[[
 	Device-independent driving input rules (pure): deadzones, digital smoothing, automatic
-	brake/reverse, automatic clutch. The Roblox side only feeds raw values in.
+	brake/reverse, hill hold, automatic clutch. The Roblox side only feeds raw values in.
 ]]
 local Types = require("../physics/Types")
 
@@ -22,17 +22,19 @@ export type State = {
 	brake: number,
 	steer: number,
 	reversing: boolean,
+	parked: boolean, -- hill hold
 	holdTime: number,
 	clutch: number,
 }
 
+local PARK_SPEED = 0.3 -- m/s below which a car without pedals is held
 local REVERSE_DELAY = 0.25 -- s standing on the brake before reverse engages
 local PEDAL_RATE = 6 -- 1/s
 local STEER_RATE = 3
 local STEER_RETURN_RATE = 5
 
 function InputLogic.newState(): State
-	return { throttle = 0, brake = 0, steer = 0, reversing = false, holdTime = 0, clutch = 0 }
+	return { throttle = 0, brake = 0, steer = 0, reversing = false, parked = false, holdTime = 0, clutch = 0 }
 end
 
 -- Rescaled deadzone (no jump at the edge) with a progressive curve; keeps the sign.
@@ -51,7 +53,8 @@ end
 --[[
 	Writes `out`. speed: signed forward m/s. gear: current gear (-1 = R).
 	Automatic: holding the brake at standstill engages reverse, then the pedals swap roles, so
-	the "back" pedal always moves or slows the car towards the rear.
+	the "back" pedal always moves or slows the car towards the rear. Without pedals a standing car stays where it is,
+	also on a slope, until one is touched.
 	Manual: reverse is one more downshift below neutral.
 ]]
 function InputLogic.update(
@@ -96,6 +99,10 @@ function InputLogic.update(
 		end
 		out.reverseRequested = state.reversing
 		out.clutch = 0
+		state.parked = state.throttle < 0.05 and state.brake < 0.05 and (state.parked or math.abs(speed) < PARK_SPEED)
+		if state.parked then
+			out.handbrake = 1
+		end
 		if state.reversing then
 			-- Rolling forwards (downhill): brake first.
 			local forwards = speed > 0.5
@@ -109,6 +116,7 @@ function InputLogic.update(
 	end
 
 	state.reversing = false
+	state.parked = false
 	state.holdTime = 0
 	out.reverseRequested = shiftDown and gear == 0 and math.abs(speed) < 1
 	out.throttle = state.throttle

@@ -55,6 +55,8 @@ function Rig.join(self: any, name: string, userId: number, config: any): any
 		config = config,
 		physics = Physics.new(self.place.G),
 	})
+	peer.physics.terrain = self.server.physics.terrain
+	local _ = peer.workspace.Terrain
 	local client = self.network:join(peer, userId)
 	client.name = name
 	local function makePlayer(owner: any): any

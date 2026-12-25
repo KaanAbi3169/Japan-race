@@ -1,11 +1,10 @@
 --!strict
 --[[
-	Turns the primitives of a layout into parts (server). Drivable surfaces and barriers go into
+	Turns the primitives of a world into parts (server). Drivable surfaces and barriers go into
 	persistent models: raycast wheels must never outrun streaming. Markings and props stream.
 ]]
 local CollectionService = game:GetService("CollectionService")
 local Convert = require("./Convert")
-local Layout = require("../world/ProvingGroundLayout")
 local Localization = require("./Localization")
 local Primitives = require("../world/Primitives")
 local Protocol = require("../network/Protocol")
@@ -45,6 +44,10 @@ local STYLES: { [string]: Style } = {
 		transparency = 1,
 		damage = "guardrail",
 	},
+	sidewalk = { color = rgb(150, 147, 140), material = Enum.Material.Pavement, damage = "kerb" },
+	verge = { color = rgb(86, 100, 58), material = Enum.Material.Grass, damage = "ground" },
+	ballast = { color = rgb(104, 96, 86), material = Enum.Material.Pebble, damage = "ground" },
+	tunnel = { color = rgb(8, 8, 9), material = Enum.Material.SmoothPlastic, damage = "wall" },
 	concrete_wall = { color = rgb(128, 127, 122), material = Enum.Material.Concrete, damage = "wall" },
 	crash_wall = { color = rgb(210, 196, 60), material = Enum.Material.Concrete, damage = "wall" },
 	crash_pole = { color = rgb(210, 70, 40), material = Enum.Material.Metal, damage = "pole" },
@@ -140,7 +143,7 @@ function WorldBuilder.createPart(p: Primitives.Primitive): BasePart
 end
 
 -- Yields between batches so that a server start is not one long frame.
-function WorldBuilder.build(layout: Layout.Layout, parent: Instance): Instance
+function WorldBuilder.build(primitives: { Primitives.Primitive }, parent: Instance): Instance
 	local folder = Instance.new("Folder")
 	folder.Name = Protocol.WORLD_FOLDER
 	local solid = Instance.new("Folder")
@@ -165,7 +168,7 @@ function WorldBuilder.build(layout: Layout.Layout, parent: Instance): Instance
 	detail.Name = "Detail"
 	detail.Parent = folder
 	local solidCount = 0
-	for i, p in layout.primitives do
+	for i, p in primitives do
 		local isSolid = p.group == "surface" or p.group == "barrier"
 		solidCount += if isSolid then 1 else 0
 		WorldBuilder.createPart(p).Parent = if isSolid then areaOf(p.position) else detail

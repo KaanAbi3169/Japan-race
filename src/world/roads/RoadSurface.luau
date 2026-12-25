@@ -58,6 +58,7 @@ local BELOW = 2.5 -- m, beyond this the hint is not trusted and bridges are look
 local ROUNDING = 1 -- m, equals RoadClasses.CROWN_ROUNDING
 
 RoadSurface.STRIDE = STRIDE
+RoadSurface.CELL = CELL
 RoadSurface.FIELDS = table.freeze({
 	x = X,
 	z = Z,
@@ -92,8 +93,12 @@ end
 --[[
 	Foot of the perpendicular from (x, z), starting the search at s.
 	Returns s, u, distance beyond the end of the road (0 inside), unit tangent x, z, curvature.
+	A search that starts too far away stops before it arrives; that also counts as beyond, never as a hit.
 ]]
 local function project(t: Table, x: number, z: number, s: number): (number, number, number, number, number, number)
+	if not (math.abs(x) + math.abs(z) < 1e7) then -- written so that NaN is caught
+		return s, 0, math.huge, 1, 0, 0
+	end
 	local data, step, last, length = t.data, t.step, t.count - 1, t.length
 	local u, along, tx, tz, k = 0, 0, 0, 0, 0
 	for _ = 1, 8 do
@@ -128,6 +133,9 @@ local function project(t: Table, x: number, z: number, s: number): (number, numb
 			break
 		end
 		s = clamped
+	end
+	if math.abs(along) > 0.05 and s > 0 and s < length then
+		return s, u, math.abs(along), tx, tz, k
 	end
 	local beyond = if (s <= 0 and along < 0) or (s >= length and along > 0) then math.abs(along) else 0
 	return s, u, beyond, tx, tz, k
@@ -379,7 +387,7 @@ local function insert(cells: { [number]: { number } }, key: number): { number }
 	return cell
 end
 
--- Builds the grid. Costs once per district and machine; see the benchmark in tests/world_roads_query.spec.luau.
+-- Builds the grid. Costs once per district and machine; see "query cost" in tests/world_roads_drive.spec.luau.
 function RoadSurface.newField(
 	tables: { Table },
 	surfaces: { PhysicsTypes.SurfaceId },

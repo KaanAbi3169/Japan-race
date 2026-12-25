@@ -177,7 +177,7 @@ function Routes.path(net: RoadTypes.Network, route: Route, step: number): { vect
 		if after then
 			local m = math.max(2, math.ceil(after.length / step))
 			for k = 1, m - 1 do
-				table.insert(points, Junctions.bezier(after.p0, after.p1, after.p2, after.p3, k / m))
+				table.insert(points, Junctions.linkPoint(after, k / m))
 			end
 		end
 	end

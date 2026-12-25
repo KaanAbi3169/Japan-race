@@ -3,19 +3,20 @@
 Only results of commands that were actually run. **Nothing has been executed in Roblox Studio, on a phone, or on a console.**
 A pass below means the pure Luau code behaves as tested in the plain `luau` CLI, or that the place file builds and type-checks.
 
-## Full check of commit 2bda6d4, 2026-12-25
+## Full check with the first district, 2026-12-25
 
-`tools/check.sh` in the working tree (cloud container, Linux; it also held the car model committed right after): all stages passed in 38 s.
+`tools/check.sh` on a clean export of the commit that carries this report (cloud container, Linux). One formatting difference in a test file was corrected afterwards and the formatter run again.
 
 | Stage | Result |
 |---|---|
 | Types of pure packages, format, lint | passed |
 | Rojo build and type check against the Roblox API definitions | passed |
-| Headless scenarios against a stand-in for the Roblox API | 232 checks passed, 0 failed |
+| Headless scenarios against a stand-in for the Roblox API | 249 checks passed, 0 failed |
 
 The stand-in is our own model of the engine. It finds wrong API use and broken wiring, it does not prove behaviour on Roblox.
 Its scenarios include a new player, buying and tuning a car, repair, a complete quarter mile race with prize, saving, a refused
-data store, a profile taken over by another server, and shutdown.
+data store, a profile taken over by another server, shutdown, all places of the district and a complete race on the town circuit steered
+through the touch controls.
 
 | Package | Passed | Failed |
 |---|---|---|
@@ -27,8 +28,8 @@ data store, a profile taken over by another server, and shutdown.
 | profile | 56 | 0 |
 | race | 35 | 0 |
 | vehicles | 141 | 0 |
-| world | 31 | 0 |
-| **Total** | **542** | **0** |
+| world (district included) | 84 | 0 |
+| **Total** | **595** | **0** |
 
 ## Simulated performance of the first car
 
@@ -51,6 +52,8 @@ Tsurugane Setsuna RS on the virtual proving ground (`tests/vehicles_performance.
 | Profile, workshop, race rules | accepted as modules | offline only |
 | Garage, profiles and races on the server, security | review running | |
 | Hero car model (T-04-03, T-04-06) | review running | |
+| Road network (T-05-01) | accepted in the second review | offline only, first review found eight points |
+| Terrain and world integration (T-05-03) | waiting for review | |
 
 ## Not tested
 

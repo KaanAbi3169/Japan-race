@@ -24,7 +24,6 @@ local Hud = require("./Hud")
 local ImpactReport = require("@game/ReplicatedStorage/Redline/network/ImpactReport")
 local Input = require("./Input")
 local InputLogic = require("@game/ReplicatedStorage/Redline/roblox/InputLogic")
-local Layout = require("@game/ReplicatedStorage/Redline/world/ProvingGroundLayout")
 local Localization = require("@game/ReplicatedStorage/Redline/roblox/Localization")
 local LogService = game:GetService("LogService")
 local Menu = require("./Menu")
@@ -36,7 +35,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TestTimers = require("@game/ReplicatedStorage/Redline/world/TestTimers")
 local TouchControls = require("./TouchControls")
-local Track = require("@game/ReplicatedStorage/Redline/world/Track")
+local World = require("@game/ReplicatedStorage/Redline/world/World")
 local VehicleSpecs = require("@game/ReplicatedStorage/Redline/roblox/VehicleSpecs")
 
 local ClientMain = {}
@@ -212,7 +211,9 @@ local function run(playerGui: Instance, loading: ScreenGui, progress: Progress)
 	local garageRemote = remotes:WaitForChild(Protocol.GARAGE) :: RemoteEvent
 	local raceRemote = remotes:WaitForChild(Protocol.RACE) :: RemoteEvent
 
-	local layout = Layout.generate()
+	local worldId = remotes:GetAttribute(Protocol.ATTRIBUTE_WORLD)
+	assert(World.isId(worldId), "the server names no world")
+	local world = World.load(worldId :: any)
 	waitForTrack(progress)
 	local input = Input.new()
 	local inputState = InputLogic.newState()
@@ -225,7 +226,7 @@ local function run(playerGui: Instance, loading: ScreenGui, progress: Progress)
 	local spec: PhysicsTypes.VehicleSpec = assert(firstSpec, `unknown vehicle "{firstId}"`)
 	local hud = Hud.new(playerGui, spec, language)
 	TouchControls.new(hud.touchArea, input, language)
-	local events = Events.list(layout)
+	local events = Events.list(world)
 	local guide = RaceGuide.new(events, t)
 	local menu = Menu.new(playerGui, language, { events = events }, function(remote, arguments)
 		local target = if remote == "race" then raceRemote else garageRemote
@@ -267,7 +268,7 @@ local function run(playerGui: Instance, loading: ScreenGui, progress: Progress)
 		hud:setSpec(spec)
 		local root = newModel.PrimaryPart :: BasePart
 		local autoShift = if adapter then adapter.sim.assists.autoShift else nil
-		adapter = ChassisAdapter.new(newModel, spec, layout, warn)
+		adapter = ChassisAdapter.new(newModel, spec, World.newRefine(world), warn)
 		applyPreset()
 		if autoShift ~= nil then
 			adapter.sim.assists.autoShift = autoShift
@@ -381,9 +382,9 @@ local function run(playerGui: Instance, loading: ScreenGui, progress: Progress)
 		reset:FireServer("upright")
 	end)
 	local function goTo(step: number)
-		station = (station - 1 + step) % #layout.stations + 1
+		station = (station - 1 + step) % #world.stations + 1
 		reset:FireServer("station", station)
-		hud:toast(t(`station.{layout.stations[station].id}`))
+		hud:toast(t(`station.{world.stations[station].id}`))
 	end
 	input:onPressed("NextStation", function()
 		goTo(1)
@@ -420,10 +421,9 @@ local function run(playerGui: Instance, loading: ScreenGui, progress: Progress)
 		if adapter.simulating then
 			local telemetry = adapter.sim.telemetry
 			TestTimers.step(timers, telemetry.speed, adapter.controls.brake, dt)
-			local s, u = Track.locate(layout.track, adapter.body.position, trackHint)
-			local onTrack = u > -1 and u < layout.track.width + 1
-			trackHint = if onTrack then s else nil
-			TestTimers.lap(timers, if onTrack then s / layout.track.length else nil, dt)
+			local fraction: number?
+			fraction, trackHint = World.lap(world, adapter.body.position, trackHint)
+			TestTimers.lap(timers, fraction, dt)
 		end
 
 		sinceImpact += dt

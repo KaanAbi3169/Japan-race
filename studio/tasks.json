@@ -1276,7 +1276,7 @@
     "No repeated facade in one sight line.",
     "Every building has function and entrance."
    ],
-   "status": "planned",
+   "status": "in_progress",
    "evidence": [],
    "blocker": null,
    "acceptedBy": null
@@ -1296,8 +1296,13 @@
     "Terrain never cuts the road.",
     "Slopes are supported."
    ],
-   "status": "planned",
-   "evidence": [],
+   "status": "in_review",
+   "evidence": [
+    "src/world/ground",
+    "tests/world_ground.spec.luau",
+    "tests/world_worlds.spec.luau",
+    "tests/headless/smoke.luau"
+   ],
    "blocker": null,
    "acceptedBy": null
   },
@@ -1418,7 +1423,7 @@
     "No free-flow collision in a simulated hour.",
     "Queues dissolve."
    ],
-   "status": "planned",
+   "status": "in_progress",
    "evidence": [],
    "blocker": null,
    "acceptedBy": null

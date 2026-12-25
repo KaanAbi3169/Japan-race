@@ -32,6 +32,17 @@ by scripts at runtime are not affected. **Next:** keep such instances out of the
 No device has been measured and no baseline device is chosen. The numbers in `PERFORMANCE_BUDGETS.md` are targets.
 **Next:** the owner names the oldest phone and tablet that should be supported.
 
+## Tight left turn at street_middle
+
+The left turn from `street_west` into `middle_street` puts a tire of the widest car up to 1 cm over the kerb.
+**Next:** a slightly wider turn in `src/world/roads/Junctions.luau` and a swept path test for left turns.
+
+## The district is untested in the engine
+
+Terrain writing time, memory of 18 000 road parts, streaming at speed and the look of roads against terrain are unknown. The
+stand-in models terrain only as a height per column. The river leaves the map through an open gap in the hills.
+**Next:** T-05-05 (streaming), then Studio or a phone test.
+
 ## Open points of the physics review
 
 * Negative camber never adds grip; real tires gain a few percent when leaned into the corner. The reviewer tested a

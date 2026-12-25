@@ -44,3 +44,11 @@
 {"time": "2026-12-25T12:23:12Z", "agent": "wiring-security-reviewer", "roles": ["RJ-064"], "task": "T-01-05", "event": "reviewed", "note": "Security review of the game wiring passed at d84bb28 in the stand-in. Open: oval speed hack just under the limit, crawling occupies an event, withheld impact reports halve the bill."}
 {"time": "2026-12-25T12:26:10Z", "agent": "road-network-engineer", "roles": ["RJ-037"], "task": "T-05-01", "event": "handed_over", "note": "20.5 km road network, four race routes, exact surface query; 32 tests. Offline only."}
 {"time": "2026-12-25T12:26:10Z", "agent": "road-reviewer", "roles": ["RJ-091"], "task": "T-05-01", "event": "started", "note": "independent review of the road network"}
+{"time": "2026-12-25T12:35:33Z", "agent": "road-reviewer", "roles": ["RJ-091"], "task": "T-05-01", "event": "rejected", "note": "Stale hints give wrong heights, U-turn links not drivable, two signals with conflicting greens, vertical curves tighter than documented."}
+{"time": "2026-12-25T12:35:33Z", "agent": "road-network-engineer", "roles": ["RJ-037"], "task": "T-05-01", "event": "started", "note": "rework after the independent review"}
+{"time": "2026-12-25T12:35:33Z", "agent": "urban-architecture-designer", "roles": ["RJ-036"], "task": "T-05-02", "event": "started", "note": "building and plot kit for the first district"}
+{"time": "2026-12-25T12:35:33Z", "agent": "traffic-ai-engineer", "roles": ["RJ-044"], "task": "T-06-03", "event": "started", "note": "pure traffic core with signals and junction rules"}
+{"time": "2026-12-25T23:38:55Z", "agent": "road-network-engineer", "roles": ["RJ-037"], "task": "T-05-01", "event": "handed_over", "note": "rework done, all findings answered"}
+{"time": "2026-12-25T23:38:55Z", "agent": "road-reviewer", "roles": ["RJ-091"], "task": "T-05-01", "event": "started", "note": "second review"}
+{"time": "2026-12-25T23:38:55Z", "agent": "terrain-landscape-engineer", "roles": ["RJ-038"], "task": "T-05-03", "event": "handed_over", "note": "terrain, road parts and world integration, written by the main session, waiting for independent review"}
+{"time": "2026-12-25T23:40:12Z", "agent": "road-reviewer", "roles": ["RJ-091"], "task": "T-05-01", "event": "reviewed", "note": "second review: ACCEPT, two low findings; formal acceptance waits for T-02-09"}
