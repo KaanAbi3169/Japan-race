@@ -1,0 +1,596 @@
+{
+ "id": "tsurugane_setsuna_rs",
+ "name": "Tsurugane Setsuna RS",
+ "version": "0.1.0",
+ "status": "work in progress, not accepted; NOT RUN IN STUDIO",
+ "author": "REDLINE: JAPAN automotive design agent (procedural model, tools/blender)",
+ "rights": "Original work generated for this project. Fictional brand and design; no third-party meshes, textures or logos.",
+ "generator": {
+  "script": "tools/blender/build_setsuna.py",
+  "blender": "5.3.1"
+ },
+ "frame": "x right, y up, -z forward, metres, origin on the ground midway between the axles",
+ "spec": {
+  "wheelbase": 2.54,
+  "track_front": 1.5,
+  "track_rear": 1.51,
+  "tire_radius": 0.316,
+  "tire_width": 0.235,
+  "length": 4.42,
+  "width": 1.78,
+  "height": 1.27
+ },
+ "lods": [
+  {
+   "level": 0,
+   "file": "assets/exported/tsurugane_setsuna_rs_LOD0.glb",
+   "parts": 81,
+   "triangles": 87862,
+   "vertices": 71582,
+   "largest_part_triangles": 11366,
+   "body_dimensions_m": {
+    "length": 4.4209,
+    "width": 1.7794,
+    "height": 1.2675
+   },
+   "overall_dimensions_m": {
+    "length": 4.4316,
+    "width": 2.0601,
+    "height": 1.2675
+   }
+  },
+  {
+   "level": 1,
+   "file": "assets/exported/tsurugane_setsuna_rs_LOD1.glb",
+   "parts": 35,
+   "triangles": 31661,
+   "vertices": 30737,
+   "largest_part_triangles": 4917,
+   "body_dimensions_m": {
+    "length": 4.4209,
+    "width": 1.7792,
+    "height": 1.2674
+   },
+   "overall_dimensions_m": {
+    "length": 4.4308,
+    "width": 2.0601,
+    "height": 1.2674
+   }
+  },
+  {
+   "level": 2,
+   "file": "assets/exported/tsurugane_setsuna_rs_LOD2.glb",
+   "parts": 22,
+   "triangles": 7388,
+   "vertices": 6745,
+   "largest_part_triangles": 1722,
+   "body_dimensions_m": {
+    "length": 4.4209,
+    "width": 1.779,
+    "height": 1.2671
+   },
+   "overall_dimensions_m": {
+    "length": 4.4303,
+    "width": 2.0601,
+    "height": 1.2671
+   }
+  }
+ ],
+ "runtime": {
+  "lod": 1,
+  "modules": "src/roblox/meshes/tsurugane_setsuna_rs",
+  "parts": 26,
+  "stored_triangles": 26387,
+  "stored_vertices": 25748,
+  "drawn_triangles_four_wheels": 31661,
+  "base64_characters": 657420,
+  "note": "wheel_tire, wheel_rim and wheel_disc are one shared right-hand wheel around its hub; the loader places it at every corner"
+ },
+ "wheel_positions": {
+  "FL": [
+   -0.75,
+   0.316,
+   -1.27
+  ],
+  "FR": [
+   0.75,
+   0.316,
+   -1.27
+  ],
+  "RL": [
+   -0.755,
+   0.316,
+   1.27
+  ],
+  "RR": [
+   0.755,
+   0.316,
+   1.27
+  ]
+ },
+ "pivots": {
+  "door_R": [
+   0.8,
+   0.55,
+   -0.64
+  ],
+  "door_L": [
+   -0.8,
+   0.55,
+   -0.64
+  ],
+  "hood": [
+   0.0,
+   0.86,
+   -0.79
+  ],
+  "trunk": [
+   0.0,
+   0.915,
+   1.64
+  ],
+  "steering_wheel": [
+   0.36,
+   0.772,
+   -0.2
+  ]
+ },
+ "steering_axis": [
+  0,
+  0.3584,
+  0.9336
+ ],
+ "driver": {
+  "side": "right",
+  "eye": [
+   0.36,
+   1.1,
+   0.4
+  ]
+ },
+ "collision": {
+  "type": "compound",
+  "shapes": [
+   {
+    "name": "nose",
+    "type": "convex_hull",
+    "vertices": [
+     [
+      -0.45,
+      0.16,
+      -2.14
+     ],
+     [
+      0.45,
+      0.16,
+      -2.14
+     ],
+     [
+      -0.45,
+      0.6,
+      -2.14
+     ],
+     [
+      0.45,
+      0.6,
+      -2.14
+     ],
+     [
+      -0.84,
+      0.16,
+      -1.63
+     ],
+     [
+      0.84,
+      0.16,
+      -1.63
+     ],
+     [
+      -0.84,
+      0.74,
+      -1.63
+     ],
+     [
+      0.84,
+      0.74,
+      -1.63
+     ]
+    ]
+   },
+   {
+    "name": "front",
+    "type": "convex_hull",
+    "vertices": [
+     [
+      -0.46,
+      0.18,
+      -1.63
+     ],
+     [
+      0.46,
+      0.18,
+      -1.63
+     ],
+     [
+      -0.46,
+      0.76,
+      -1.63
+     ],
+     [
+      0.46,
+      0.76,
+      -1.63
+     ],
+     [
+      -0.46,
+      0.18,
+      -0.72
+     ],
+     [
+      0.46,
+      0.18,
+      -0.72
+     ],
+     [
+      -0.46,
+      0.86,
+      -0.72
+     ],
+     [
+      0.46,
+      0.86,
+      -0.72
+     ]
+    ]
+   },
+   {
+    "name": "front_wings",
+    "type": "convex_hull",
+    "vertices": [
+     [
+      -0.85,
+      0.68,
+      -1.63
+     ],
+     [
+      0.85,
+      0.68,
+      -1.63
+     ],
+     [
+      -0.85,
+      0.74,
+      -1.63
+     ],
+     [
+      0.85,
+      0.74,
+      -1.63
+     ],
+     [
+      -0.85,
+      0.68,
+      -0.92
+     ],
+     [
+      0.85,
+      0.68,
+      -0.92
+     ],
+     [
+      -0.85,
+      0.82,
+      -0.92
+     ],
+     [
+      0.85,
+      0.82,
+      -0.92
+     ]
+    ]
+   },
+   {
+    "name": "centre",
+    "type": "convex_hull",
+    "vertices": [
+     [
+      -0.85,
+      0.16,
+      -0.92
+     ],
+     [
+      0.85,
+      0.16,
+      -0.92
+     ],
+     [
+      -0.85,
+      0.84,
+      -0.92
+     ],
+     [
+      0.85,
+      0.84,
+      -0.92
+     ],
+     [
+      -0.86,
+      0.16,
+      0.92
+     ],
+     [
+      0.86,
+      0.16,
+      0.92
+     ],
+     [
+      -0.86,
+      0.88,
+      0.92
+     ],
+     [
+      0.86,
+      0.88,
+      0.92
+     ]
+    ]
+   },
+   {
+    "name": "rear",
+    "type": "convex_hull",
+    "vertices": [
+     [
+      -0.5,
+      0.18,
+      0.92
+     ],
+     [
+      0.5,
+      0.18,
+      0.92
+     ],
+     [
+      -0.5,
+      0.88,
+      0.92
+     ],
+     [
+      0.5,
+      0.88,
+      0.92
+     ],
+     [
+      -0.5,
+      0.2,
+      1.63
+     ],
+     [
+      0.5,
+      0.2,
+      1.63
+     ],
+     [
+      -0.5,
+      0.92,
+      1.63
+     ],
+     [
+      0.5,
+      0.92,
+      1.63
+     ]
+    ]
+   },
+   {
+    "name": "rear_wings",
+    "type": "convex_hull",
+    "vertices": [
+     [
+      -0.86,
+      0.68,
+      0.92
+     ],
+     [
+      0.86,
+      0.68,
+      0.92
+     ],
+     [
+      -0.86,
+      0.86,
+      0.92
+     ],
+     [
+      0.86,
+      0.86,
+      0.92
+     ],
+     [
+      -0.86,
+      0.68,
+      1.63
+     ],
+     [
+      0.86,
+      0.68,
+      1.63
+     ],
+     [
+      -0.86,
+      0.88,
+      1.63
+     ],
+     [
+      0.86,
+      0.88,
+      1.63
+     ]
+    ]
+   },
+   {
+    "name": "tail",
+    "type": "convex_hull",
+    "vertices": [
+     [
+      -0.84,
+      0.18,
+      1.63
+     ],
+     [
+      0.84,
+      0.18,
+      1.63
+     ],
+     [
+      -0.84,
+      0.9,
+      1.63
+     ],
+     [
+      0.84,
+      0.9,
+      1.63
+     ],
+     [
+      -0.66,
+      0.3,
+      2.22
+     ],
+     [
+      0.66,
+      0.3,
+      2.22
+     ],
+     [
+      -0.66,
+      0.92,
+      2.22
+     ],
+     [
+      0.66,
+      0.92,
+      2.22
+     ]
+    ]
+   },
+   {
+    "name": "cabin",
+    "type": "convex_hull",
+    "vertices": [
+     [
+      -0.76,
+      0.84,
+      -0.66
+     ],
+     [
+      0.76,
+      0.84,
+      -0.66
+     ],
+     [
+      -0.7,
+      0.9,
+      -0.66
+     ],
+     [
+      0.7,
+      0.9,
+      -0.66
+     ],
+     [
+      -0.76,
+      0.84,
+      -0.0
+     ],
+     [
+      0.76,
+      0.84,
+      -0.0
+     ],
+     [
+      -0.56,
+      1.24,
+      -0.0
+     ],
+     [
+      0.56,
+      1.24,
+      -0.0
+     ],
+     [
+      -0.76,
+      0.84,
+      0.8
+     ],
+     [
+      0.76,
+      0.84,
+      0.8
+     ],
+     [
+      -0.55,
+      1.22,
+      0.8
+     ],
+     [
+      0.55,
+      1.22,
+      0.8
+     ],
+     [
+      -0.76,
+      0.84,
+      1.62
+     ],
+     [
+      0.76,
+      0.84,
+      1.62
+     ],
+     [
+      -0.52,
+      0.96,
+      1.62
+     ],
+     [
+      0.52,
+      0.96,
+      1.62
+     ]
+    ]
+   }
+  ]
+ },
+ "sha256": {
+  "assets/exported/tsurugane_setsuna_rs_LOD0.glb": "699ac0ab65fdce1597878199b6d2eeb0eee46bc497c78f24da45e7095a326945",
+  "assets/exported/tsurugane_setsuna_rs_LOD1.glb": "d3e88fc8e66c984cea3496db027b719837cdbbedec69b9ea70414f8659ab0847",
+  "assets/exported/tsurugane_setsuna_rs_LOD2.glb": "a580b2b159b6bf33278562d739b308482f915bcf9cd0b9d9e5cfd79ea3a182c4",
+  "src/roblox/meshes/tsurugane_setsuna_rs/body_1.luau": "c881523c2af3975bee1924d3223b847ee23ea83467357455aa6a66525218c63d",
+  "src/roblox/meshes/tsurugane_setsuna_rs/bumper_front_1.luau": "1aeec6d23d967188ff68ce055c2875c406bf9c972db6df00f1d7fa9840abd71a",
+  "src/roblox/meshes/tsurugane_setsuna_rs/bumper_rear_1.luau": "58e3dd3f93bfe900c5eeffee101784fe0ee364ac28477080a1036b521c8976c9",
+  "src/roblox/meshes/tsurugane_setsuna_rs/caliper_FL_1.luau": "ac70de6145911daf56cfd5ac94bad71e41839340852ccd2e496138cc65c77fd7",
+  "src/roblox/meshes/tsurugane_setsuna_rs/caliper_FR_1.luau": "195da02c805ae6bea170f8a4b6b30ea16b434419a0e7acebb364e1fb6848682c",
+  "src/roblox/meshes/tsurugane_setsuna_rs/caliper_RL_1.luau": "ac70de6145911daf56cfd5ac94bad71e41839340852ccd2e496138cc65c77fd7",
+  "src/roblox/meshes/tsurugane_setsuna_rs/caliper_RR_1.luau": "195da02c805ae6bea170f8a4b6b30ea16b434419a0e7acebb364e1fb6848682c",
+  "src/roblox/meshes/tsurugane_setsuna_rs/chrome_1.luau": "15d005a75e1bd2f105545e0169632284466bd21a1d0c0aaff0b38b960d16f66b",
+  "src/roblox/meshes/tsurugane_setsuna_rs/door_L_1.luau": "3cbd39ef3e0c50849491e69fc0dde173ebb85d6d50a6d4632fb06dfdb1c6eea0",
+  "src/roblox/meshes/tsurugane_setsuna_rs/door_R_1.luau": "892b02fe1dae984f8e75745b35abb38d9e73b93bc8c9be9ca6ba513e8d2192ea",
+  "src/roblox/meshes/tsurugane_setsuna_rs/glass_1.luau": "b541f261456bd708421853f825c2ff2e7c3118af20eb3a14515beaabc7339817",
+  "src/roblox/meshes/tsurugane_setsuna_rs/hood_1.luau": "c1cedafb0c9073397e4642d8579c3e3cfe0010dc9dbd350bd7355966ff8773f1",
+  "src/roblox/meshes/tsurugane_setsuna_rs/init.luau": "6dd95e28933a7d530836ce74806690c3b6880145bfc34d93ebaf1283fb33f759",
+  "src/roblox/meshes/tsurugane_setsuna_rs/interior_1.luau": "2ddf73108605bcd4c21d748b4c9f782dedca416a50f71a05a12d95c74c77f754",
+  "src/roblox/meshes/tsurugane_setsuna_rs/interior_accent_1.luau": "6d59b16626017afbede9acb5a4470871d19c587a44311a5f913b9a901256d017",
+  "src/roblox/meshes/tsurugane_setsuna_rs/light_front_1.luau": "517d11545e4d8db7bd2833e27e5d3eaa663b983e46d5580340c291cc01d543df",
+  "src/roblox/meshes/tsurugane_setsuna_rs/light_indicator_1.luau": "2355d4c70ca8cdce9ae45e91ff114a4d7a3077b316c8f5ba371f25cc32910741",
+  "src/roblox/meshes/tsurugane_setsuna_rs/light_rear_1.luau": "14336c3adbf36c76de62443fef5068d9f2423a08054ef6fbb09e73664b8aa7ea",
+  "src/roblox/meshes/tsurugane_setsuna_rs/metal_1.luau": "61c70335a4f52ebf36b7651434a5dcb4839506359b868daf678829c25fbff751",
+  "src/roblox/meshes/tsurugane_setsuna_rs/plates_1.luau": "4503c164742a36d09740c0aeb41b3c0e15ca56df9a5afbac3ff83b48833890b0",
+  "src/roblox/meshes/tsurugane_setsuna_rs/seats_1.luau": "0181bf0dc80640135b1440d2ef885993bf3e4fd66275ed096ea30c4ae24d74bd",
+  "src/roblox/meshes/tsurugane_setsuna_rs/steering_wheel_1.luau": "e17577b4bc595b8aa895384a668f5fba1e6ff731542875f43e3d7faf12684390",
+  "src/roblox/meshes/tsurugane_setsuna_rs/trim_1.luau": "4603bb8c26c45277dde357cc74aa0648d3ab105ed4f724b5a5231b9c443c84d5",
+  "src/roblox/meshes/tsurugane_setsuna_rs/trunk_1.luau": "0cd2d15359c29c9b3f89a8f7d8f8488934f4a5bfc28fbbe8b5d205bcb51c79c4",
+  "src/roblox/meshes/tsurugane_setsuna_rs/wheel_disc_1.luau": "0be4e88ef1a98e7ab97f96d81414fa3b089cc099e91ba21126057c9c855ea973",
+  "src/roblox/meshes/tsurugane_setsuna_rs/wheel_rim_1.luau": "0105110b3bc191897d5ce815d4b78c4a7aafce63b92240603f28efe02f1204a4",
+  "src/roblox/meshes/tsurugane_setsuna_rs/wheel_tire_1.luau": "bcc55cf97254cc47a7e7e37a5ee91dd1f12126ddb20d6844ffe1140c5f060000"
+ }
+}
