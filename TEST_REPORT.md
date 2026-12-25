@@ -22,10 +22,10 @@ data store, a profile taken over by another server, and shutdown.
 | core | 100 | 0 |
 | damage | 62 | 0 |
 | localization, shared | 7 | 0 |
-| network | 39 | 0 |
+| network | 41 | 0 |
 | physics | 69 | 0 |
 | profile | 56 | 0 |
-| race | 32 | 0 |
+| race | 35 | 0 |
 | vehicles | 141 | 0 |
 | world | 31 | 0 |
 | **Total** | **542** | **0** |
