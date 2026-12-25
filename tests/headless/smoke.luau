@@ -34,10 +34,38 @@ end
 
 -- Session helpers ---------------------------------------------------------------------------------
 
+-- Puts a profile with one car and some money into the data store, as an earlier visit would have left it.
+local function seed(rig: any, userId: number, catalogId: string, money: number, edit: ((any) -> ())?)
+	local server = rig.server
+	local function load(path: string): any
+		return server:require(server.game, `@game/ReplicatedStorage/Redline/{path}`)
+	end
+	local Profile = load("profile/Profile")
+	local profile = Profile.new(1_600_000_000, money, 6)
+	assert(Profile.buyCar(profile, catalogId, 1, 1_600_000_000, 0))
+	if edit then
+		edit(profile)
+	end
+	local document, problem = Profile.pack(profile)
+	assert(document, problem)
+	server.stores = server.stores or {}
+	server.stores.PlayerProfiles = server.stores.PlayerProfiles or {}
+	server.stores.PlayerProfiles[`user_{userId}`] = { value = document, users = { userId } }
+end
+
+local function stored(rig: any, userId: number): any
+	local entry = rig.server.stores.PlayerProfiles[`user_{userId}`]
+	return if entry then entry.value else nil
+end
+
+-- more.fresh: a player who has never been here. Otherwise the player owns the car the expected numbers are for.
 local function phone(rig: any, name: string, id: number, more: any?): any
 	local config = { locale = "en-us", input = "Touch", viewport = PHONE, insets = INSETS }
 	for key, v in more or {} do
 		(config :: any)[key] = v
+	end
+	if not config.fresh then
+		seed(rig, id, CAR, 1_000_000)
 	end
 	return rig:join(name, id, config)
 end
@@ -140,6 +168,73 @@ local function tap(rig: any, client: any, key: string)
 	rig:run(0.05)
 	release(client, finger)
 	rig:run(0.05)
+end
+
+-- The menu ---------------------------------------------------------------------------------------
+
+local function menuGui(client: any): any
+	return client.peer.localPlayer.PlayerGui:FindFirstChild("RedlineMenu")
+end
+
+local function tapItem(rig: any, client: any, item: any)
+	local box = Services.box(item)
+	local x, y = box.x + box.w / 2, box.y + box.h / 2
+	local finger = Services.touch(client.peer, "Begin", x, y)
+	rig:run(0.05)
+	Services.touch(client.peer, "End", x, y, finger)
+	rig:run(0.05)
+end
+
+local function openTab(rig: any, client: any, tab: string)
+	if not menuGui(client).Enabled then
+		tap(rig, client, "touch.menu")
+	end
+	tapItem(rig, client, menuGui(client):FindFirstChild(`Tab_{tab}`, true))
+end
+
+local function closeMenu(rig: any, client: any)
+	tapItem(rig, client, menuGui(client):FindFirstChild("Close", true))
+	rig:run(0.2) -- the display is updated a few times per second
+end
+
+-- Row of the open tab whose title begins with the text; and its button with that caption
+local function menuRow(client: any, title: string): any
+	for _, item in menuGui(client):GetDescendants() do
+		if
+			item:IsA("TextLabel")
+			and string.sub(item.Text, 1, #title) == title
+			and string.find(item.Parent.Name, "Row_")
+		then
+			return item.Parent
+		end
+	end
+	return nil
+end
+local function rowButton(client: any, title: string, caption: string): any
+	local found = menuRow(client, title)
+	for _, item in if found then found:GetChildren() else {} do
+		if item:IsA("TextButton") and string.sub(item.Text, 1, #caption) == caption then
+			return item
+		end
+	end
+	error(`no button "{caption}" in the row "{title}"`)
+end
+
+-- A finger has to be able to scroll to the row; the stand-in has no gesture, so the canvas is moved (in pixels).
+local function tapRow(rig: any, client: any, title: string, caption: string)
+	local item = rowButton(client, title, caption)
+	local list = item.Parent.Parent
+	list.CanvasPosition = rig.place.G.Vector2.new(0, item.Parent.Position.Y.Offset * Services.box(list).scale)
+	tapItem(rig, client, item)
+end
+
+local function menuShows(client: any, wanted: string): boolean
+	for _, item in menuGui(client):GetDescendants() do
+		if item:IsA("TextLabel") and item.Text == wanted and Services.visible(item) then
+			return true
+		end
+	end
+	return false
 end
 
 local function serverLog(rig: any, pattern: string): { string }
@@ -518,7 +613,15 @@ scenario("crash", function(place)
 	rig:run(2.2)
 	tap(rig, client, "touch.station")
 	rig:run(2)
-	check("TEST repairs", near(health(), 4, 1e-3), f(health()))
+	check("TEST keeps the damage", near(health(), damaged, 0.05), f(health()))
+	openTab(rig, client, "workshop")
+	tapRow(rig, client, text(client, "menu.repair"), text(client, "menu.order"))
+	rig:run(0.5)
+	check("the workshop repairs for money", menuShows(client, text(client, "answer.repair")))
+	check("no more money than before", not menuShows(client, "¥1,000,000"))
+	closeMenu(rig, client)
+	rig:run(0.3)
+	check("repaired", near(health(), 4, 1e-3), f(health()))
 	check(
 		"no correction by the server",
 		#serverLog(rig, "[movement]") == 0,
@@ -948,6 +1051,7 @@ scenario("multiplayer", function(place)
 	rig:run(1)
 	local serverConnections, clientConnections = rig.server.connections, a.peer.connections
 	local children = #a.peer.workspace:GetChildren()
+	seed(rig, 202, CAR, 1_000_000)
 	local b = rig:join(
 		"desktop",
 		102,
@@ -1114,6 +1218,200 @@ scenario("server rules", function(place)
 	rig:leave(client)
 	rig:run(1)
 	check("server is empty after leaving", #rig.server.workspace.Vehicles:GetChildren() == 0)
+	noErrors(rig)
+end)
+
+-- Garage, saving and races ------------------------------------------------------------------------
+
+scenario("garage", function(place)
+	local rig = start(place)
+	local client = phone(rig, "phone", 101, { fresh = true })
+	check("a new player gets a car", ready(rig, client))
+	rig:run(1)
+	local car = rig:car(client)
+	check(
+		"the first car",
+		car.model:GetAttribute("VehicleId") == "kobune_sanpo_1600",
+		car.model:GetAttribute("VehicleId")
+	)
+	check("menu closed at first", not menuGui(client).Enabled)
+	-- The menu takes the fingers away from the controls below.
+	openTab(rig, client, "dealer")
+	check("controls hidden while the menu is open", not Services.visible(button(client, "touch.gas")))
+	check("seven cars for sale", #menuGui(client):FindFirstChild("List", true):GetChildren() == 7)
+	local bad = {}
+	for _, tab in { "races", "cars", "dealer", "parts", "workshop" } do
+		openTab(rig, client, tab)
+		local list = menuGui(client):FindFirstChild("List", true)
+		if #list:GetChildren() == 0 then
+			table.insert(bad, `{tab} is empty`)
+		end
+		for _, item in menuGui(client):GetDescendants() do
+			if item:IsA("TextButton") and item.Name ~= "Back" and Services.visible(item) then
+				local box = Services.box(item)
+				if box.x < 0 or box.x + box.w > PHONE[1] - INSETS[1] - INSETS[3] or box.h < 34 or box.w < 34 then
+					table.insert(bad, `{tab}/{item.Name} {f(box.x)} {f(box.w)}x{f(box.h)}`)
+				end
+			end
+			if item:IsA("TextLabel") and string.find(item.Text, "^%l+%.[%l_%.]+$") then
+				table.insert(bad, `{tab} shows the key {item.Text}`)
+			end
+		end
+	end
+	check("every tab: content, inside the screen, big enough for a finger", #bad == 0, table.concat(bad, "; "))
+
+	-- Money for the test
+	local remotes = client.peer.game.ReplicatedStorage.RedlineRemotes
+	rig:leave(client)
+	rig:run(2)
+	check("saved on leaving", stored(rig, 101) ~= nil)
+	seed(rig, 101, "kobune_sanpo_1600", 6_000_000)
+	client = phone(rig, "phone", 101, { fresh = true })
+	check("second visit", ready(rig, client))
+	rig:run(1)
+	openTab(rig, client, "parts")
+	local before = rig:car(client).model
+	local part = text(client, "part.weight_interior")
+	if part == "part.weight_interior" then
+		part = text(client, "part.weight_interior.name")
+	end
+	tapRow(rig, client, part, text(client, "menu.install"))
+	rig:run(3)
+	check("part installed: the car is built again", ready(rig, client) and rig:car(client).model ~= before)
+	check(
+		"and the driver has the same data",
+		string.find(rig:car(client).model:GetAttribute("Setup"), "weight_interior", 1, true) ~= nil
+	)
+	openTab(rig, client, "dealer")
+	tapRow(rig, client, "Tsurugane Setsuna", text(client, "menu.buy"))
+	check("buying asks first", rowButton(client, "Tsurugane Setsuna", text(client, "menu.confirm")) ~= nil)
+	tapRow(rig, client, "Tsurugane Setsuna", text(client, "menu.confirm"))
+	rig:run(0.5)
+	check("bought", menuShows(client, text(client, "answer.buy")))
+	openTab(rig, client, "cars")
+	tapRow(rig, client, "Tsurugane Setsuna", text(client, "menu.drive"))
+	rig:run(3)
+	check(
+		"changed the car",
+		ready(rig, client) and rig:car(client).model:GetAttribute("VehicleId") == CAR,
+		rig:car(client).model:GetAttribute("VehicleId")
+	)
+	check("one car per player", #rig.server.workspace.Vehicles:GetChildren() == 1)
+	closeMenu(rig, client)
+	local gas = press(client, "touch.gas", 0.5, 0.05)
+	rig:run(4)
+	check("the other car drives", rig:car(client).speed > 8, f(rig:car(client).speed))
+	openTab(rig, client, "cars")
+	tapRow(rig, client, "Kobune Sanpo", text(client, "menu.drive"))
+	rig:run(0.5)
+	check("not while driving", menuShows(client, text(client, "refusal.stop_first")))
+	release(client, gas)
+	closeMenu(rig, client)
+	-- Junk from a manipulated client
+	remotes = client.peer.game.ReplicatedStorage.RedlineRemotes
+	for _, junk in { -1, 1e300, "", "sell", {}, true } do
+		remotes.Garage:FireServer(junk, junk, junk)
+		remotes.Race:FireServer(junk, junk)
+		rig:run(0.4)
+	end
+	rig:run(1)
+	rig:leave(client)
+	rig:run(2)
+	local document = stored(rig, 101)
+	local count = 0
+	for _, owned in document.data.cars do
+		count += 1
+	end
+	check("both cars are stored, the lock is released", count == 2 and document.lock == nil)
+	noErrors(rig)
+end)
+
+scenario("race", function(place)
+	local rig = start(place)
+	local client = phone(rig, "phone", 101)
+	ready(rig, client)
+	rig:run(8) -- the server measures the car
+	openTab(rig, client, "races")
+	tapRow(rig, client, text(client, "event.quarter_mile"), text(client, "menu.enter"))
+	rig:run(0.5)
+	check(
+		"waiting list",
+		menuRow(client, text(client, "event.quarter_mile")) ~= nil
+			and rowButton(client, text(client, "event.quarter_mile"), text(client, "menu.leave")) ~= nil
+	)
+	rig:run(8.3)
+	check("the menu closes for the start", not menuGui(client).Enabled)
+	rig:run(0.5)
+	check("held on the grid", rig:car(client, rig.server).root.Anchored)
+	local gate = client.peer.workspace:FindFirstChild("RaceGate")
+	check("the next gate is marked", gate ~= nil and gate:GetChildren()[1].Transparency < 1)
+	local gas = press(client, "touch.gas", 0.5, 0.05)
+	rig:run(3.6)
+	check("green", not rig:car(client, rig.server).root.Anchored)
+	local result = nil
+	rig:run(30, function()
+		for _, item in labels(client) do
+			if string.find(item.Text, "¥", 1, true) and Services.visible(item) then
+				result = item.Text
+			end
+		end
+		return result ~= nil
+	end)
+	check("result with time and prize", result ~= nil, result)
+	release(client, gas)
+	rig:run(1)
+	check("no correction by the server", #serverLog(rig, "[movement]") == 0, serverLog(rig, "[movement]")[1])
+	rig:leave(client)
+	rig:run(2)
+	local data = stored(rig, 101).data
+	check("the prize is saved", data.money > 1_000_000, data.money)
+	noErrors(rig)
+end)
+
+scenario("saving", function(place)
+	-- No access to the data store: everybody can still drive, and is told about it.
+	local rig = start(place)
+	rig.server.config.store = "refused"
+	local client = phone(rig, "phone", 101, { fresh = true })
+	rig:run(60, function()
+		return hudGui(client) ~= nil
+	end)
+	check("drives without the data store", ready(rig, client), `after {f(rig.clock.t)} s`)
+	rig:run(1)
+	check("says that nothing is saved", showsText(client, text(client, "state.temporary")))
+	-- The stored profile takes over as soon as it can be read.
+	seed(rig, 101, CAR, 777)
+	rig.server.config.store = "ok"
+	rig:run(150, function()
+		local car = rig:car(client)
+		return car ~= nil and car.model:GetAttribute("VehicleId") == CAR
+	end)
+	rig:run(3)
+	check(
+		"the stored car replaces the temporary one",
+		ready(rig, client) and rig:car(client).model:GetAttribute("VehicleId") == CAR
+	)
+	-- Another server takes the profile: this one must not go on.
+	local entry = rig.server.stores.PlayerProfiles.user_101
+	entry.value.lock = { session = "other", time = 1_700_000_000 + math.floor(rig.clock.t) }
+	rig:run(150, function()
+		return rig.server.kicked ~= nil
+	end)
+	check(
+		"another server owns the profile: the player leaves",
+		rig.server.kicked ~= nil,
+		(rig.server.kicked or {})[101]
+	)
+	check("without writing", entry.value.lock.session == "other")
+end)
+
+scenario("shutdown", function(place)
+	local rig = start(place)
+	local client = phone(rig, "phone", 101)
+	ready(rig, client)
+	rig:run(1)
+	local took = rig:close()
+	check("saved before the server closes", took < 5 and stored(rig, 101).lock == nil, `{f(took)} s`)
 	noErrors(rig)
 end)
 

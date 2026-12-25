@@ -1,5 +1,7 @@
 --!strict
--- All player-facing text. Add a language by adding a column; missing entries fall back to English.
+-- Text of the interface; names and descriptions of cars and parts are in shared/localization/Garage. Add a language by adding a column; missing entries fall back to English.
+local Garage = require("../shared/localization/Garage")
+
 local Localization = {}
 
 export type Language = "en" | "de" | "ja"
@@ -92,6 +94,126 @@ local STRINGS: { [string]: { [string]: string } } = {
 	["station.skidpad_road"] = { en = "To the skidpad", de = "Zur Kreisbahn", ja = "定常円へ" },
 	["station.crash_lane"] = { en = "Crash test", de = "Crashtest", ja = "衝突試験" },
 	["station.rollover"] = { en = "Rollover pad", de = "Überschlagtest", ja = "横転試験" },
+	["event.quarter_mile"] = { en = "Quarter mile", de = "Viertelmeile", ja = "ゼロヨン" },
+	["event.quarter_mile.note"] = {
+		en = "402 m straight from a standing start.",
+		de = "402 m geradeaus aus dem Stand.",
+		ja = "停止状態から402 mの直線勝負。",
+	},
+	["event.oval_lap"] = { en = "Oval lap", de = "Ovalrunde", ja = "オーバル1周" },
+	["event.oval_lap.note"] = {
+		en = "One lap of the high-speed oval, up to 8 cars.",
+		de = "Eine Runde im Hochgeschwindigkeitsoval, bis zu 8 Autos.",
+		ja = "高速周回路を1周、最大8台。",
+	},
+	["race.starts_in"] = { en = "starts in", de = "Start in", ja = "開始まで" },
+	["race.drivers"] = { en = "Drivers", de = "Fahrer", ja = "参加者" },
+	["race.go"] = { en = "GO!", de = "LOS!", ja = "スタート！" },
+	["race.place"] = { en = "Place", de = "Platz", ja = "順位" },
+	["race.gate"] = { en = "Gate", de = "Tor", ja = "ゲート" },
+	["race.missed"] = {
+		en = "Gate missed: drive back through it",
+		de = "Tor verpasst: zurück und hindurchfahren",
+		ja = "ゲート未通過：戻って通過してください",
+	},
+	["race.waiting"] = {
+		en = "waiting for the others",
+		de = "warte auf die anderen",
+		ja = "他の車を待っています",
+	},
+	["race.finished"] = { en = "Finished", de = "Im Ziel", ja = "ゴール" },
+	["race.retired"] = { en = "Out of the race", de = "Ausgeschieden", ja = "リタイア" },
+	["race.disqualified"] = { en = "Disqualified", de = "Disqualifiziert", ja = "失格" },
+	["race.left"] = {
+		en = "You left the race",
+		de = "Du hast das Rennen verlassen",
+		ja = "レースから離脱しました",
+	},
+	["touch.menu"] = { en = "MENU", de = "MENÜ", ja = "メニュー" },
+	["menu.tab_races"] = { en = "Races", de = "Rennen", ja = "レース" },
+	["menu.tab_cars"] = { en = "Garage", de = "Garage", ja = "ガレージ" },
+	["menu.tab_dealer"] = { en = "Dealer", de = "Händler", ja = "ディーラー" },
+	["menu.tab_parts"] = { en = "Parts", de = "Teile", ja = "パーツ" },
+	["menu.tab_workshop"] = { en = "Workshop", de = "Werkstatt", ja = "整備" },
+	["menu.reference"] = { en = "Good time", de = "Gute Zeit", ja = "目標タイム" },
+	["menu.measuring"] = {
+		en = "Your car is being measured…",
+		de = "Dein Auto wird gerade vermessen…",
+		ja = "車両を計測中…",
+	},
+	["menu.up_to"] = { en = "up to", de = "bis zu", ja = "最大" },
+	["menu.enter"] = { en = "Join", de = "Teilnehmen", ja = "参加" },
+	["menu.leave"] = { en = "Leave", de = "Verlassen", ja = "離脱" },
+	["menu.races"] = { en = "Races", de = "Rennen", ja = "レース" },
+	["menu.wins"] = { en = "Wins", de = "Siege", ja = "勝利" },
+	["menu.parts"] = { en = "Parts", de = "Teile", ja = "パーツ" },
+	["menu.sell"] = { en = "Sell", de = "Verkaufen", ja = "売却" },
+	["menu.drive"] = { en = "Drive", de = "Fahren", ja = "乗る" },
+	["menu.driving"] = { en = "Driving", de = "In Benutzung", ja = "使用中" },
+	["menu.buy"] = { en = "Buy", de = "Kaufen", ja = "購入" },
+	["menu.install"] = { en = "Install", de = "Einbauen", ja = "装着" },
+	["menu.remove"] = { en = "Remove", de = "Ausbauen", ja = "取り外す" },
+	["menu.cosmetic"] = { en = "Looks only", de = "Nur Optik", ja = "見た目のみ" },
+	["menu.order"] = { en = "Order", de = "Beauftragen", ja = "依頼" },
+	["menu.confirm"] = { en = "Sure?", de = "Sicher?", ja = "よろしいですか？" },
+	["menu.waiting"] = {
+		en = "Waiting for the garage…",
+		de = "Warte auf die Garage…",
+		ja = "ガレージを読み込み中…",
+	},
+	["menu.repair"] = { en = "Repair crash damage", de = "Unfallschaden reparieren", ja = "事故修理" },
+	["menu.repair.note"] = {
+		en = "Everything a crash bent or broke is made good.",
+		de = "Alles, was ein Unfall verbogen oder zerstört hat, wird instand gesetzt.",
+		ja = "事故による損傷をすべて直します。",
+	},
+	["menu.maintain"] = { en = "Service worn parts", de = "Verschleiß warten", ja = "消耗品の整備" },
+	["menu.maintain.note"] = {
+		en = "Replaces what mileage has worn out.",
+		de = "Ersetzt, was durch Kilometer verschlissen ist.",
+		ja = "走行で摩耗した部品を交換します。",
+	},
+	["menu.emergency"] = { en = "Emergency repair", de = "Notreparatur", ja = "応急修理" },
+	["menu.emergency.note"] = {
+		en = "Free: the car drives again, but not well.",
+		de = "Kostenlos: Das Auto fährt wieder, aber nicht gut.",
+		ja = "無料：走れる状態に戻しますが、性能は落ちたままです。",
+	},
+	["answer.buy"] = {
+		en = "Bought. The car is in your garage.",
+		de = "Gekauft. Das Auto steht in deiner Garage.",
+		ja = "購入しました。ガレージにあります。",
+	},
+	["answer.sell"] = { en = "Sold", de = "Verkauft", ja = "売却しました" },
+	["answer.select"] = {
+		en = "The car is waiting in the paddock",
+		de = "Das Auto steht im Fahrerlager bereit",
+		ja = "車はパドックで待っています",
+	},
+	["answer.install"] = { en = "Installed", de = "Eingebaut", ja = "装着しました" },
+	["answer.remove"] = { en = "Removed", de = "Ausgebaut", ja = "取り外しました" },
+	["answer.repair"] = { en = "Repaired", de = "Repariert", ja = "修理しました" },
+	["answer.maintain"] = { en = "Serviced", de = "Gewartet", ja = "整備しました" },
+	["answer.emergency"] = {
+		en = "The car drives again",
+		de = "Das Auto fährt wieder",
+		ja = "走れるようになりました",
+	},
+	["toast.cleared"] = {
+		en = "Your car stood on the grid and was moved",
+		de = "Dein Auto stand auf dem Startplatz und wurde versetzt",
+		ja = "スタート位置にいたため車を移動しました",
+	},
+	["state.temporary"] = {
+		en = "Progress cannot be loaded or saved right now. It is retried.",
+		de = "Der Spielstand kann gerade nicht geladen oder gespeichert werden. Es wird weiter versucht.",
+		ja = "現在セーブデータを読み書きできません。再試行しています。",
+	},
+	["kick.profile_lost"] = {
+		en = "Your progress was opened on another server. Please join again.",
+		de = "Dein Spielstand wurde auf einem anderen Server geöffnet. Bitte tritt neu bei.",
+		ja = "セーブデータが別のサーバーで開かれました。もう一度参加してください。",
+	},
 }
 
 function Localization.language(localeId: string): Language
@@ -101,7 +223,7 @@ end
 
 -- Unknown keys are returned unchanged: numbers and units on signs need no translation.
 function Localization.text(key: string, language: Language): string
-	local entry = STRINGS[key]
+	local entry = STRINGS[key] or Garage[key]
 	return if entry then entry[language] or entry.en else key
 end
 

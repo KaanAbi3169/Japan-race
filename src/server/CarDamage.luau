@@ -9,7 +9,6 @@ local ContactProbe = require("@game/ReplicatedStorage/Redline/roblox/ContactProb
 local Convert = require("@game/ReplicatedStorage/Redline/roblox/Convert")
 local DamageModel = require("@game/ReplicatedStorage/Redline/damage/DamageModel")
 local DamageProfile = require("@game/ReplicatedStorage/Redline/damage/Profile")
-local DamageState = require("@game/ReplicatedStorage/Redline/damage/State")
 local DamageTypes = require("@game/ReplicatedStorage/Redline/damage/Types")
 local DriverState = require("@game/ReplicatedStorage/Redline/network/DriverState")
 local Failure = require("@game/ReplicatedStorage/Redline/damage/Failure")
@@ -48,13 +47,19 @@ type Fields = {
 }
 export type CarDamage = typeof(setmetatable({} :: Fields, CarDamage))
 
-function CarDamage.new(model: Model, root: BasePart, spec: PhysicsTypes.VehicleSpec, mode: Settings.Mode): CarDamage
+-- state: the damage the car already has. It is changed in place, so the owner of the table always sees it up to date.
+function CarDamage.new(
+	model: Model,
+	root: BasePart,
+	spec: PhysicsTypes.VehicleSpec,
+	mode: Settings.Mode,
+	state: DamageTypes.DamageState
+): CarDamage
 	local low, high = vector.one * math.huge, vector.one * -math.huge
 	for _, box in ChassisBuilder.shell(spec) do
 		low = vector.min(low, box.center - box.size / 2)
 		high = vector.max(high, box.center + box.size / 2)
 	end
-	local state = DamageState.new()
 	return setmetatable(
 		{
 			model = model,
@@ -119,11 +124,8 @@ end
 	Call BEFORE the server moves the car: its change of speed is no crash, but a crash just before
 	it still counts, otherwise a quick reset would undo it.
 ]]
-function CarDamage.placed(self: CarDamage, now: number, repair: boolean)
-	if repair then
-		self.state = DamageState.new()
-		self._telemetry.engineTemperature = 80
-	elseif now >= self._quietUntil then
+function CarDamage.placed(self: CarDamage, now: number)
+	if now >= self._quietUntil then
 		applyImpacts(self, math.huge)
 		local loss, push = ImpactReport.settle(self._watch, Convert.meters(self.root.AssemblyLinearVelocity))
 		if loss > 0 then
@@ -135,6 +137,11 @@ function CarDamage.placed(self: CarDamage, now: number, repair: boolean)
 	ImpactReport.resetWatch(self._watch, vector.zero)
 	self.recentSpeed = 0
 	self._quietUntil = now + QUIET_AFTER_TELEPORT
+end
+
+-- After a repair: from now on this table describes the car.
+function CarDamage.adopt(self: CarDamage, state: DamageTypes.DamageState)
+	self.state = state
 end
 
 function CarDamage.driverState(self: CarDamage, state: DriverState.DriverState)

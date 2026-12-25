@@ -43,6 +43,11 @@ Bindings.DEFAULT = {
 	Assists = keys("button", K.T),
 } :: { [string]: Action }
 
+-- Works everywhere, also while the menu is open and the driving controls are off
+Bindings.MENU = {
+	Menu = keys("button", K.G, K.ButtonSelect),
+} :: { [string]: Action }
+
 -- Analog response of sticks and triggers
 Bindings.STICK_DEADZONE = 0.1
 Bindings.STICK_EXPONENT = 1.6

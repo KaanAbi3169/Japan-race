@@ -399,6 +399,80 @@ get["Workspace.CurrentCamera"] = function(_, i)
 	return peer.camera
 end
 
+-- Data stores: rig.server.config.store = "ok" (default) | "refused" (no API access) | "silent" (never answers)
+local STORE_DELAY = 0.15 -- s, made up
+local function plain(item: any, path: string): any
+	local kind = type(item)
+	if kind == "table" then
+		local out = {}
+		local list = #item > 0
+		for key, v in item do
+			if type(key) ~= (if list then "number" else "string") then
+				error(`DataStore: mixed or non-text keys at {path}`, 0)
+			end
+			out[key] = plain(v, `{path}.{key}`)
+		end
+		return out
+	elseif
+		kind == "string"
+		or kind == "boolean"
+		or (kind == "number" and item == item and math.abs(item) < math.huge)
+	then
+		return item
+	end
+	error(`DataStore: cannot store {kind} at {path}`, 0)
+end
+method["DataStoreService.GetDataStore"] = function(self, name)
+	local peer = self._i.peer
+	peer.stores = peer.stores or {}
+	local store = peer:create("DataStore")
+	peer.stores[name] = peer.stores[name] or {}
+	store._i.entries = peer.stores[name]
+	return store
+end
+method["GlobalDataStore.UpdateAsync"] = function(self, key, transform)
+	local peer = self._i.peer
+	peer:pause(STORE_DELAY)
+	local mode = peer.config.store or "ok"
+	if mode == "refused" then
+		error("stand-in: data store access refused", 0)
+	elseif mode == "silent" then
+		coroutine.yield()
+	end
+	local entries = self._i.entries
+	local entry = entries[key]
+	local info = nil
+	if entry then
+		info = peer:create("DataStoreKeyInfo")
+		info._i.users = entry.users
+	end
+	local new, users = transform(if entry then plain(entry.value, key) else nil, info)
+	if new ~= nil then
+		entries[key] = { value = plain(new, key), users = users or {} }
+	end
+	peer:pause(STORE_DELAY)
+	return new, info
+end
+method["DataStoreKeyInfo.GetUserIds"] = function(self)
+	return table.clone(self._i.users)
+end
+local guids = 0
+method["HttpService.GenerateGUID"] = function(_, wrap)
+	guids += 1
+	local text = string.format("%08X-0000-4000-8000-%012X", guids, guids)
+	return if wrap == false then text else `\{{text}\}`
+end
+method["DataModel.BindToClose"] = function(self, callback)
+	local peer = self._i.peer
+	peer.closing = peer.closing or {}
+	table.insert(peer.closing, callback)
+end
+method["Player.Kick"] = function(self, message)
+	local peer = self._i.peer
+	peer.kicked = peer.kicked or {}
+	peer.kicked[self.UserId] = message or ""
+end
+
 -- Remote events
 local function remote(name: string, toServer: boolean, everyone: boolean)
 	local function send(self, ...)
@@ -466,6 +540,14 @@ function Services.box(gui: any): Box
 		error(`stand-in: layout of {i.class} is not modelled`)
 	end
 	local parent = Services.box(i.parent)
+	if i.parent._i.class == "ScrollingFrame" then
+		-- Children are laid out on the canvas, which is at least as large as the window.
+		local list = i.parent
+		local canvas, at = list.CanvasSize, list.CanvasPosition
+		local w = math.max(parent.w, parent.w * canvas.X.Scale + canvas.X.Offset * parent.scale)
+		local h = math.max(parent.h, parent.h * canvas.Y.Scale + canvas.Y.Offset * parent.scale)
+		parent = { x = parent.x - at.X, y = parent.y - at.Y, w = w, h = h, scale = parent.scale }
+	end
 	local own = 1
 	for _, child in i.children do
 		if child._i.class == "UIScale" then
@@ -505,6 +587,21 @@ function Services.visible(gui: any): boolean
 	return at ~= nil and at._i.class == "ScreenGui" and at.Enabled and at._i.inGame
 end
 
+-- Is the point inside every window that clips the item?
+local function unclipped(gui: any, x: number, y: number): boolean
+	local at = gui._i.parent
+	while at and at._i.desc.is.GuiObject do
+		if at._i.class == "ScrollingFrame" then
+			local box = Services.box(at)
+			if x < box.x or x > box.x + box.w or y < box.y or y > box.y + box.h then
+				return false
+			end
+		end
+		at = at._i.parent
+	end
+	return true
+end
+
 -- Touch: phase "Begin" | "Change" | "End"; returns the InputObject of the finger.
 function Services.touch(peer: any, phase: string, x: number, y: number, finger: any?): any
 	local input = finger
@@ -514,8 +611,21 @@ function Services.touch(peer: any, phase: string, x: number, y: number, finger: 
 		input._i.props.KeyCode = Values.enums.KeyCode.Unknown
 		-- topmost button under the finger
 		local gui = peer:service("Players").LocalPlayer.PlayerGui
-		for _, item in gui:GetDescendants() do
-			if item._i.desc.is.GuiButton and item.Active and Services.visible(item) then
+		local screens = {}
+		for _, screen in gui:GetChildren() do
+			if screen._i.class == "ScreenGui" then
+				table.insert(screens, screen)
+			end
+		end
+		table.sort(screens, function(a, b)
+			return a.DisplayOrder < b.DisplayOrder
+		end)
+		local items = {}
+		for _, screen in screens do
+			table.move(screen:GetDescendants(), 1, #screen:GetDescendants(), #items + 1, items)
+		end
+		for _, item in items do
+			if item._i.desc.is.GuiButton and item.Active and Services.visible(item) and unclipped(item, x, y) then
 				local box = Services.box(item)
 				if x >= box.x and x <= box.x + box.w and y >= box.y and y <= box.y + box.h then
 					input._i.target = item

@@ -115,6 +115,7 @@ function TouchControls.new(area: Frame, input: Input.Input, language: Localizati
 	end)
 
 	local buttons = {
+		{ "touch.menu", "Menu" },
 		{ "touch.reset", "Reset" },
 		{ "touch.station", "NextStation" },
 		{ "touch.camera", "Camera" },

@@ -407,7 +407,7 @@ local function updateAssists(
 		end
 		local engineTorque = Engine.fullLoadTorque(spec.engine, sim.engine.omega * Units.RPM_PER_RADS, sim.engine.boost)
 		local demand = engineTorque * sim.engine.throttle * ratio * spec.gearbox.efficiency
-		local slipping = math.lerp(average, worst, Mathx.smoothstep(4, 10, math.abs(speed)))
+		local slipping = math.lerp(average, worst, Mathx.smoothstep(2, 6, math.abs(speed)))
 		local limit = available * math.clamp(1 + 1.6 * (1 - slipping), 0.05, 2)
 		cut = tc * (1 - math.clamp(limit / math.max(demand, 1), 0.03, 1))
 	end

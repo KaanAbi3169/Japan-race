@@ -55,6 +55,8 @@ type Fields = {
 	_condition: { [string]: Frame },
 	_timers: { [string]: TextLabel },
 	_diagnostics: TextLabel,
+	_boostRow: Frame,
+	_race: TextLabel,
 	_toast: TextLabel,
 	_toastUntil: number,
 	_sinceSlow: number,
@@ -120,14 +122,13 @@ function Hud.new(parent: Instance, spec: PhysicsTypes.VehicleSpec, language: Loc
 
 	local cluster = frame(content, UDim2.new(), px(380, 164))
 	local teeth: { Frame }, colors: { Color3 } = {}, {}
-	local redFrom = spec.engine.redlineRpm / spec.engine.limiterRpm
 	for i = 1, TEETH do
 		local share = i / TEETH
 		local height = 14 + 46 * share ^ 1.6
 		local tooth = frame(cluster, px((i - 1) * 10.4, 64 - height), px(6, height), OFF)
 		tooth.Rotation = 9
 		teeth[i] = tooth
-		colors[i] = if share > redFrom then RED elseif share > redFrom - 0.12 then AMBER else PAPER
+		colors[i] = PAPER
 	end
 	local speed = label(cluster, px(86, 68), px(204, 62), "0", 58, nil, Enum.TextXAlignment.Right)
 	speed.FontFace = NUMERALS
@@ -137,7 +138,6 @@ function Hud.new(parent: Instance, spec: PhysicsTypes.VehicleSpec, language: Loc
 	local mode = label(cluster, px(296, 80), px(84, 20), "", CAPTION, DIM)
 
 	local boostRow = frame(cluster, px(0, 138), px(190, 18))
-	boostRow.Visible = spec.engine.maxBoost > 0
 	label(boostRow, px(0, 0), px(112, 18), t("hud.boost"), CAPTION, DIM)
 	local boostTrack = frame(boostRow, px(116, 7), px(72, 5), OFF)
 	local boost = frame(boostTrack, UDim2.new(), UDim2.fromScale(0, 1), BLUE)
@@ -184,8 +184,9 @@ function Hud.new(parent: Instance, spec: PhysicsTypes.VehicleSpec, language: Loc
 	diagnostics.TextYAlignment = Enum.TextYAlignment.Top
 
 	local toast = label(content, UDim2.new(0.5, -200, 0.26, 0), px(400, 28), "", 20, nil, Enum.TextXAlignment.Center)
+	local race = label(content, UDim2.new(0.5, -300, 0.18, 0), px(600, 30), "", 22, AMBER, Enum.TextXAlignment.Center)
 	gui.Parent = parent
-	return setmetatable(
+	local self = setmetatable(
 		{
 			gui = gui,
 			language = language,
@@ -207,6 +208,8 @@ function Hud.new(parent: Instance, spec: PhysicsTypes.VehicleSpec, language: Loc
 			_condition = condition,
 			_timers = timers,
 			_diagnostics = diagnostics,
+			_boostRow = boostRow,
+			_race = race,
 			_toast = toast,
 			_toastUntil = 0,
 			_sinceSlow = 1,
@@ -214,6 +217,19 @@ function Hud.new(parent: Instance, spec: PhysicsTypes.VehicleSpec, language: Loc
 		} :: Fields,
 		Hud
 	)
+	self:setSpec(spec)
+	return self
+end
+
+-- Another car: red line, limiter and turbo gauge differ.
+function Hud.setSpec(self: Hud, spec: PhysicsTypes.VehicleSpec)
+	self._spec = spec
+	local redFrom = spec.engine.redlineRpm / spec.engine.limiterRpm
+	for i = 1, TEETH do
+		local share = i / TEETH
+		self._toothColors[i] = if share > redFrom then RED elseif share > redFrom - 0.12 then AMBER else PAPER
+	end
+	self._boostRow.Visible = spec.engine.maxBoost > 0
 end
 
 function Hud.toast(self: Hud, text: string, duration: number?)
@@ -250,10 +266,12 @@ export type View = {
 	results: TestTimers.Results,
 	damage: DamageTypes.DamageState?,
 	touch: boolean,
+	menu: boolean, -- open: the touch controls are out of reach
+	race: string, -- "" = no race
 	diagnostics: () -> string, -- only called while it is shown
 }
 
-local function arrange(self: Hud, touch: boolean)
+local function arrange(self: Hud, touch: boolean, menu: boolean)
 	local size = self.gui.AbsoluteSize
 	local fit = if touch
 		then math.clamp(math.min(size.Y / HEIGHT_PHONE, size.X / 900), 0.7, 1.7)
@@ -262,7 +280,7 @@ local function arrange(self: Hud, touch: boolean)
 		self._scale.Scale = fit
 		self._content.Size = UDim2.fromScale(1 / fit, 1 / fit) -- keeps edge anchoring exact
 	end
-	self.touchArea.Visible = touch
+	self.touchArea.Visible = touch and not menu
 	self._cluster.Position = if touch then UDim2.new(0.5, -205, 1, -168) else UDim2.new(1, -404, 1, -180)
 	self._vehicle.Position = if touch then px(16, 10) else UDim2.new(0, 20, 1, -180)
 	self._results.Visible = not touch or self.panel == 1
@@ -294,6 +312,9 @@ function Hud.update(self: Hud, view: View, dt: number)
 	self._lamps.ESC.TextColor3 = if telemetry.stabilityControlActive then AMBER else OFF
 	self._lamps.P.TextColor3 = if view.handbrake then RED else OFF
 	self._toast.Visible = os.clock() < self._toastUntil
+	if self._race.Text ~= view.race then
+		self._race.Text = view.race
+	end
 
 	-- Slow information at 10 Hz
 	self._sinceSlow += dt
@@ -301,7 +322,7 @@ function Hud.update(self: Hud, view: View, dt: number)
 		return
 	end
 	self._sinceSlow = 0
-	arrange(self, view.touch)
+	arrange(self, view.touch, view.menu)
 	if self._diagnostics.Visible then
 		self._diagnostics.Text = view.diagnostics()
 	end

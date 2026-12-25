@@ -49,6 +49,11 @@ function Events.list(layout: Layout.Layout): { Event }
 			height = 8,
 		}
 	end
+	-- The gates on the way make "drove at least half of it" mean something.
+	local quarters: { Course.Gate } = {}
+	for i = 0, 4 do
+		table.insert(quarters, line(startZ - Layout.QUARTER_MILE * i / 4))
+	end
 	local lanes: { Place } = {}
 	for _, x in { -2, 2, -6, 6 } do
 		table.insert(lanes, { position = vector.create(middle + x, 0, startZ + 3.5), heading = 0 })
@@ -64,7 +69,7 @@ function Events.list(layout: Layout.Layout): { Event }
 	return {
 		{
 			id = "quarter_mile",
-			course = Course.new("quarter_mile", false, { line(startZ), line(startZ - Layout.QUARTER_MILE) }),
+			course = Course.new("quarter_mile", false, quarters),
 			laps = 1,
 			timeLimit = 60,
 			grid = lanes,

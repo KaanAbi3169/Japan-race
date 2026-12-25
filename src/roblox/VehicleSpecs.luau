@@ -1,20 +1,21 @@
 --!strict
--- Loads `vehicles/catalog/<id>` on demand; ids may come from the network, so they are checked.
+-- Physics data of a car: stock from the catalogue, or with the set-up its model carries as an attribute.
+local Catalog = require("../vehicles/Catalog")
 local PhysicsTypes = require("../physics/Types")
+local SetupCodec = require("../vehicles/SetupCodec")
+local Tuning = require("../vehicles/Tuning")
 
 local VehicleSpecs = {}
 
-VehicleSpecs.DEFAULT = "tsurugane_setsuna_rs"
-
-function VehicleSpecs.get(id: string): PhysicsTypes.VehicleSpec?
-	local redline = script.Parent.Parent
-	local vehicles = redline:FindFirstChild("vehicles")
-	local catalog = vehicles and vehicles:FindFirstChild("catalog")
-	local module = catalog and catalog:FindFirstChild(id)
-	if module and module:IsA("ModuleScript") then
-		return (require :: any)(module)
+-- Ids and set-ups may come from the network, so both are checked. setup: text of SetupCodec, "" = stock.
+function VehicleSpecs.get(id: string, setup: string): PhysicsTypes.VehicleSpec?
+	local entry = Catalog.get(id)
+	if not entry or setup == "" then
+		return if entry then entry.spec else nil
 	end
-	return nil
+	local decoded = SetupCodec.decode(setup)
+	local result = if decoded then Tuning.apply(entry.spec, decoded) else nil
+	return if result and result.ok then result.spec else nil
 end
 
 return table.freeze(VehicleSpecs)

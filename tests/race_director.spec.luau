@@ -9,11 +9,22 @@ local Track = require("../src/world/Track")
 local LAYOUT = Layout.generate()
 local EVENTS = Events.list(LAYOUT)
 
-type Player = { position: vector, held: number, last: any, paid: number, standing: Race.Standing?, refuse: string? }
-local function stage(): (Director.Director, { [string]: Player })
+type Player = {
+	position: vector,
+	held: number,
+	last: any,
+	paid: number,
+	standing: Race.Standing?,
+	refuse: string?,
+	ticket: any,
+	fails: string?,
+	heard: number,
+}
+local function stage(): (Director.Director, { [string]: Player }, { string })
+	local reports: { string } = {}
 	local players: { [string]: Player } = {}
 	for _, id in { "a", "b", "c" } do
-		players[id] = { position = vector.zero, held = 0, last = nil, paid = 0 }
+		players[id] = { position = vector.zero, held = 0, last = nil, paid = 0, heard = 0 }
 	end
 	local director = Director.new(EVENTS, {
 		ticket = function(id)
@@ -21,9 +32,17 @@ local function stage(): (Director.Director, { [string]: Player })
 			if refuse then
 				return nil, refuse
 			end
+			if players[id].fails == "ticket" then
+				error("ticket")
+			elseif players[id].ticket then
+				return players[id].ticket, nil
+			end
 			return { rating = "E" :: "E", topSpeed = 60 }, nil
 		end,
-		grid = function(id, place, greenAt)
+		grid = function(id, _, place, greenAt)
+			if players[id].fails == "grid" then
+				error("grid")
+			end
 			players[id].position, players[id].held = place.position, greenAt
 		end,
 		position = function(id)
@@ -31,13 +50,20 @@ local function stage(): (Director.Director, { [string]: Player })
 		end,
 		send = function(id, message)
 			players[id].last = message
+			players[id].heard += 1
 		end,
 		pay = function(id, _, standing, reward)
+			if players[id].fails == "pay" then
+				error("pay")
+			end
 			players[id].paid += reward
 			players[id].standing = standing
 		end,
+		report = function(message)
+			table.insert(reports, message)
+		end,
 	})
-	return director, players
+	return director, players, reports
 end
 
 -- Quarter mile: cars drive straight to -Z with a constant speed from green on.
@@ -109,7 +135,8 @@ T.test("who cannot start or leaves is told and paid nothing", function()
 	run(director, p, 30, 45, { b = 20 })
 	director:leave("b", 45)
 	run(director, p, 45, 46, { b = 20 })
-	T.equal(p.b.last.status, "retired")
+	T.equal(p.b.last.phase, "left")
+	T.equal(p.b.standing and p.b.standing.status, "retired")
 	T.equal(p.b.paid, 0)
 	T.equal(director:isBusy("b"), false)
 	T.equal(director:enter("b", "nonsense", 50), "unknown_event")
@@ -119,9 +146,78 @@ end)
 T.test("a car that never moves does not block the event for ever", function()
 	local director, p = stage()
 	director:enter("a", "quarter_mile", 0)
-	run(director, p, 0, 80, {})
+	run(director, p, 0, 28, {}) -- 12 s until green, 15 s of patience
 	T.equal(p.a.last.status, "retired")
-	T.equal(director:enter("b", "quarter_mile", 81), nil)
+	T.equal(director:enter("b", "quarter_mile", 28), nil)
+	run(director, p, 28, 41, { b = 20 })
+	run(director, p, 41, 90, {}) -- stops on the way
+	T.equal(p.b.last.status, "retired")
+end)
+
+T.test("one broken player does not cost the others the race or the prize", function()
+	for _, kind in { "ticket", "grid", "pay" } do
+		local director, p, reports = stage()
+		p.a.fails = kind
+		for _, id in { "a", "b", "c" } do
+			director:enter(id, "quarter_mile", 0)
+		end
+		run(director, p, 0, 45, { a = 24, b = 22, c = 20 })
+		T.truthy(p.b.paid > 0 and p.c.paid > 0, kind)
+		T.equal(p.c.last.phase, "result", kind)
+		T.equal(#reports, 1, kind)
+		T.equal(director:isBusy("a"), false, kind)
+	end
+	for _, ticket in
+		{ { rating = "Q", topSpeed = 60 }, { rating = "E", topSpeed = 0 / 0 }, { rating = "E" }, 5 } :: { any }
+	do
+		local director, p = stage()
+		p.a.ticket = ticket
+		director:enter("a", "quarter_mile", 0)
+		director:enter("b", "quarter_mile", 0)
+		run(director, p, 0, 45, { b = 22 })
+		T.equal(p.a.last.code, "no_car")
+		T.truthy(p.b.paid > 0)
+	end
+end)
+
+T.test("a full grid starts at once and takes nobody else", function()
+	local director, p = stage()
+	for _, id in { "d", "e" } do
+		p[id] = { position = vector.zero, held = 0, last = nil, paid = 0, heard = 0 } :: any
+	end
+	for _, id in { "a", "b", "c", "d" } do
+		T.equal(director:enter(id, "quarter_mile", 0), nil)
+	end
+	T.equal(director:enter("e", "quarter_mile", 0), "event_full")
+	director:step(0.1)
+	T.equal(p.a.last.phase, "grid")
+end)
+
+T.test("prizes follow the rating of the own car", function()
+	local director, p = stage()
+	p.a.ticket = { rating = "X", topSpeed = 60 }
+	director:enter("a", "quarter_mile", 0)
+	director:enter("b", "quarter_mile", 0)
+	run(director, p, 0, 45, { a = 20.4, b = 20.5 })
+	-- b wins against the clock of its class, a is slow for an X car but its purse is larger
+	T.near(p.b.paid / 30000, 0.7 + 0.3 / 7, 0.4)
+	T.truthy(p.a.paid > p.b.paid)
+end)
+
+T.test("rolling over the line does not make a field", function()
+	local function prize(others: { [string]: number }): number
+		local director, p = stage()
+		director:enter("a", "quarter_mile", 0)
+		for id in others do
+			director:enter(id, "quarter_mile", 0)
+		end
+		others.a = 21
+		run(director, p, 0, 20, others)
+		others.b, others.c = nil :: any, nil :: any
+		run(director, p, 20, 90, others)
+		return p.a.paid
+	end
+	T.equal(prize({ b = 5, c = 5 }), prize({}))
 end)
 
 T.test("the oval can be driven from every grid place", function()

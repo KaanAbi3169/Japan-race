@@ -1,6 +1,6 @@
 --!strict
 --[[
-	Input Action System front end: creates one InputContext from the binding table, merges it
+	Input Action System front end: creates the InputContexts from the binding tables, merges them
 	with the touch controls and hands device-independent values to InputLogic.
 ]]
 local Bindings = require("./Bindings")
@@ -17,6 +17,7 @@ type Fields = {
 	touch: Touch,
 	device: Device, -- what the player used last
 	raw: InputLogic.Raw,
+	_driving: InputContext,
 	_actions: { [string]: InputAction },
 	_listeners: { [string]: { () -> () } },
 }
@@ -36,31 +37,8 @@ local function preferred(): Device
 		else "keyboard"
 end
 
-function Input.new(bindings: { [string]: Bindings.Action }?): Input
-	local context = Instance.new("InputContext")
-	context.Name = "RedlineDriving"
-	context.Priority = 3000
-	context.Sink = true
-	local actions: { [string]: InputAction } = {}
-	local self = setmetatable(
-		{
-			touch = { throttle = 0, brake = 0, steer = 0, handbrake = false },
-			device = preferred(),
-			raw = {
-				throttle = 0,
-				brake = 0,
-				steer = 0,
-				digitalPedals = true,
-				digitalSteer = true,
-				handbrake = false,
-				clutch = false,
-			},
-			_actions = actions,
-			_listeners = {},
-		} :: Fields,
-		Input
-	)
-	for name, definition in bindings or Bindings.DEFAULT do
+local function fill(self: Input, context: InputContext, bindings: { [string]: Bindings.Action })
+	for name, definition in bindings do
 		local action = Instance.new("InputAction")
 		action.Name = name
 		action.Type = ACTION_TYPES[definition.kind]
@@ -81,9 +59,41 @@ function Input.new(bindings: { [string]: Bindings.Action }?): Input
 			end)
 		end
 		action.Parent = context
-		actions[name] = action
+		self._actions[name] = action
 	end
-	context.Parent = game:GetService("ReplicatedStorage")
+end
+
+function Input.new(bindings: { [string]: Bindings.Action }?): Input
+	local driving = Instance.new("InputContext")
+	driving.Name = "RedlineDriving"
+	driving.Priority = 3000
+	driving.Sink = true
+	local menu = Instance.new("InputContext")
+	menu.Name = "RedlineMenu"
+	menu.Priority = 3001
+	local self = setmetatable(
+		{
+			touch = { throttle = 0, brake = 0, steer = 0, handbrake = false },
+			device = preferred(),
+			raw = {
+				throttle = 0,
+				brake = 0,
+				steer = 0,
+				digitalPedals = true,
+				digitalSteer = true,
+				handbrake = false,
+				clutch = false,
+			},
+			_driving = driving,
+			_actions = {},
+			_listeners = {},
+		} :: Fields,
+		Input
+	)
+	fill(self, driving, bindings or Bindings.DEFAULT)
+	fill(self, menu, Bindings.MENU)
+	driving.Parent = game:GetService("ReplicatedStorage")
+	menu.Parent = game:GetService("ReplicatedStorage")
 	-- PreferredInput stays on a paired gamepad or keyboard although the player uses the screen, so
 	-- the last real touch or key decides. Stick movement does not count: sticks drift.
 	UserInputService.TouchStarted:Connect(function()
@@ -103,6 +113,11 @@ function Input.onPressed(self: Input, name: string, listener: () -> ())
 	local list = self._listeners[name] or {}
 	self._listeners[name] = list
 	table.insert(list, listener)
+end
+
+-- Off while a menu is open: buttons of the pad then belong to the menu, and the car gets no input.
+function Input.setDriving(self: Input, on: boolean)
+	self._driving.Enabled = on
 end
 
 -- Also called by on-screen buttons.
@@ -130,6 +145,11 @@ end
 -- Reads all devices into `self.raw`. Call once per physics step.
 function Input.sample(self: Input): InputLogic.Raw
 	local raw, touch = self.raw, self.touch
+	if not self._driving.Enabled then
+		raw.throttle, raw.brake, raw.steer = 0, 0, 0
+		raw.handbrake, raw.clutch = false, false
+		return raw
+	end
 	if self:isTouch() then
 		raw.throttle, raw.brake = touch.throttle, touch.brake
 		raw.steer = InputLogic.axis(touch.steer, 0.03, Bindings.TOUCH_STEER_EXPONENT)

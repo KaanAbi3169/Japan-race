@@ -5,6 +5,7 @@
 
 	Contract with the host: `grid` puts the car on its place and holds it until `greenAt`. Every later movement by the
 	server has to be reported with `moved`. `step` is called every frame, also when nothing happens.
+	Callbacks must not yield. An error in one of them concerns only that player; it goes to `report`.
 ]]
 local Events = require("./Events")
 local Performance = require("../vehicles/Performance")
@@ -38,23 +39,30 @@ export type Message =
 		reward: number,
 	}
 	| { phase: "left", event: string, code: string? }
+	| { phase: "refused", code: string } -- the request changed nothing
 export type Host = {
 	-- Asked when the grid is formed. nil and a reason: the player cannot start.
 	ticket: (id: string) -> (Ticket?, string?),
-	grid: (id: string, place: Events.Place, greenAt: number) -> (),
+	grid: (id: string, event: Events.Event, place: Events.Place, greenAt: number) -> (),
 	position: (id: string) -> vector?,
 	send: (id: string, message: Message) -> (),
 	pay: (id: string, event: Events.Event, standing: Race.Standing, reward: number, field: number) -> (),
+	report: (message: string) -> (),
 }
 
+type Heat = {
+	race: Race.Race,
+	ratings: { [string]: Performance.Rating },
+	gone: { [string]: boolean }, -- left the race and hears nothing more of it
+	progress: { [string]: { passed: number, at: number } }, -- last gate
+	sent: { [string]: string }, -- last state shown to each player
+	nextUpdate: number,
+}
 type Session = {
 	event: Events.Event,
 	waiting: { string },
 	startsAt: number,
-	race: Race.Race?,
-	ratings: { [string]: Performance.Rating },
-	sent: { [string]: string }, -- last state shown to each player
-	nextUpdate: number,
+	heat: Heat?,
 }
 type Fields = { _host: Host, _sessions: { Session } }
 
@@ -66,13 +74,28 @@ Director.LOBBY_TIME = 8 -- s for others to join
 Director.GRID_TIME = 4 -- s on the grid before green
 local UPDATE_INTERVAL = 0.2 -- s
 local GRACE = 30 -- s after the first finish
+-- A car that does not drive must not keep the event from the others.
+local START_PATIENCE, GATE_PATIENCE = 15, 45 -- s to the start line, to every other gate
 
 function Director.new(events: { Events.Event }, host: Host): Director
 	local sessions: { Session } = {}
 	for _, event in events do
-		table.insert(sessions, { event = event, waiting = {}, startsAt = 0, ratings = {}, sent = {}, nextUpdate = 0 })
+		table.insert(sessions, { event = event, waiting = {}, startsAt = 0 })
 	end
 	return setmetatable({ _host = host, _sessions = sessions } :: Fields, Director)
+end
+
+-- Calls the host; false and the message when it failed.
+local function ask(self: Director, id: string, callback: (...any) -> ...any, ...: any): (boolean, any, any)
+	local ok, first, second = pcall(callback, ...)
+	if not ok then
+		self._host.report(`{id}: {first}`)
+	end
+	return ok, first, second
+end
+
+local function send(self: Director, id: string, message: Message)
+	ask(self, id, self._host.send, id, message)
 end
 
 local function sessionOf(self: Director, id: string): Session?
@@ -80,8 +103,8 @@ local function sessionOf(self: Director, id: string): Session?
 		if table.find(session.waiting, id) then
 			return session
 		end
-		local entrant = if session.race then Race.find(session.race, id) else nil
-		if entrant and (entrant.status == "racing") then
+		local entrant = if session.heat then Race.find(session.heat.race, id) else nil
+		if entrant and entrant.status == "racing" then
 			return session
 		end
 	end
@@ -95,7 +118,7 @@ end
 
 local function announce(self: Director, session: Session, now: number)
 	for _, id in session.waiting do
-		self._host.send(id, {
+		send(self, id, {
 			phase = "lobby" :: "lobby",
 			event = session.event.id,
 			startsIn = math.max(0, session.startsAt - now),
@@ -111,7 +134,7 @@ function Director.enter(self: Director, id: string, eventId: unknown, now: numbe
 	end
 	for _, session in self._sessions do
 		if session.event.id == eventId then
-			if session.race then
+			if session.heat then
 				return "event_running"
 			elseif #session.waiting >= #session.event.grid then
 				return "event_full"
@@ -137,17 +160,25 @@ function Director.leave(self: Director, id: string, now: number)
 	if index then
 		table.remove(session.waiting, index)
 		announce(self, session, now)
-	elseif session.race then
-		Race.retire(session.race, id)
+	elseif session.heat then
+		Race.retire(session.heat.race, id)
+		session.heat.gone[id] = true
 	end
-	self._host.send(id, { phase = "left" :: "left", event = session.event.id })
+	send(self, id, { phase = "left" :: "left", event = session.event.id })
 end
 
 function Director.moved(self: Director, id: string)
 	local session = sessionOf(self, id)
-	if session and session.race then
-		Race.moved(session.race, id)
+	if session and session.heat then
+		Race.moved(session.heat.race, id)
 	end
+end
+
+local function isValid(event: Events.Event, ticket: any): boolean
+	if type(ticket) ~= "table" or type(ticket.topSpeed) ~= "number" then
+		return false
+	end
+	return event.classes[ticket.rating] ~= nil and ticket.topSpeed > 0 and ticket.topSpeed < math.huge
 end
 
 local function start(self: Director, session: Session, now: number)
@@ -158,51 +189,66 @@ local function start(self: Director, session: Session, now: number)
 		timeLimit = event.timeLimit,
 		graceAfterFirst = GRACE,
 	})
+	local heat: Heat = { race = race, ratings = {}, gone = {}, progress = {}, sent = {}, nextUpdate = 0 }
 	local waiting = session.waiting
-	session.waiting, session.ratings, session.sent = {}, {}, {}
+	session.waiting = {}
 	for _, id in waiting do
-		local ticket, problem = host.ticket(id)
+		local ok, ticket, problem = ask(self, id, host.ticket, id)
+		if not ok or (ticket and not isValid(event, ticket)) then
+			ticket, problem = nil, "no_car"
+		end
 		if not ticket then
-			host.send(id, { phase = "left" :: "left", event = event.id, code = problem })
+			send(self, id, { phase = "left" :: "left", event = event.id, code = problem })
 			continue
 		end
 		Race.join(race, id, ticket.topSpeed)
-		session.ratings[id] = ticket.rating
-		host.grid(id, event.grid[#race.entrants], race.greenAt)
-		host.send(id, { phase = "grid" :: "grid", event = event.id, greenIn = Director.GRID_TIME })
+		heat.ratings[id] = ticket.rating
+		heat.progress[id] = { passed = 0, at = race.greenAt }
+		if not (ask(self, id, host.grid, id, event, event.grid[#race.entrants], race.greenAt)) then
+			Race.retire(race, id)
+			heat.gone[id] = true
+			send(self, id, { phase = "left" :: "left", event = event.id, code = "no_car" })
+			continue
+		end
+		send(self, id, { phase = "grid" :: "grid", event = event.id, greenIn = Director.GRID_TIME })
 	end
-	session.race = if #race.entrants > 0 then race else nil
+	session.heat = if #race.entrants > 0 then heat else nil
 end
 
-local function finish(self: Director, session: Session, race: Race.Race)
-	session.race = nil
+local function finish(self: Director, session: Session, heat: Heat)
+	session.heat = nil
+	local race = heat.race
 	local field = Race.competitors(race)
 	for _, standing in Race.standings(race) do
 		local id, reward = standing.id, 0
 		if Race.takeReward(race, id) then
-			reward = Rewards.amount(session.event.classes[session.ratings[id]], standing, field)
-			self._host.pay(id, session.event, standing, reward, field)
+			reward = Rewards.amount(session.event.classes[heat.ratings[id]], standing, field)
+			ask(self, id, self._host.pay, id, session.event, standing, reward, field)
 		end
-		self._host.send(id, {
-			phase = "result" :: "result",
-			event = session.event.id,
-			status = standing.status,
-			place = standing.place,
-			field = #race.entrants,
-			time = standing.time,
-			penalty = standing.penalty,
-			reward = reward,
-		})
+		if not heat.gone[id] then
+			send(self, id, {
+				phase = "result" :: "result",
+				event = session.event.id,
+				status = standing.status,
+				place = standing.place,
+				field = #race.entrants,
+				time = standing.time,
+				penalty = standing.penalty,
+				reward = reward,
+			})
+		end
 	end
 end
 
-local function update(self: Director, session: Session, race: Race.Race)
+local function update(self: Director, session: Session, heat: Heat)
+	local race = heat.race
 	for _, standing in Race.standings(race) do
-		local entrant = assert(Race.find(race, standing.id))
+		local id = standing.id
+		local entrant = assert(Race.find(race, id))
 		local state = `{standing.status} {entrant.lap} {entrant.gate} {entrant.missed} {standing.place}`
-		if session.sent[standing.id] ~= state then
-			session.sent[standing.id] = state
-			self._host.send(standing.id, {
+		if heat.sent[id] ~= state and not heat.gone[id] then
+			heat.sent[id] = state
+			send(self, id, {
 				phase = "racing" :: "racing",
 				event = session.event.id,
 				status = standing.status,
@@ -218,21 +264,34 @@ local function update(self: Director, session: Session, race: Race.Race)
 	end
 end
 
+local function sample(self: Director, heat: Heat, entrant: Race.Entrant, now: number)
+	local race, id = heat.race, entrant.id
+	local ok, position = ask(self, id, self._host.position, id)
+	if ok and position then
+		Race.sample(race, id, position, now)
+	end
+	local progress = heat.progress[id]
+	if entrant.passed ~= progress.passed then
+		progress.passed, progress.at = entrant.passed, now
+	elseif now > progress.at + (if progress.passed == 0 then START_PATIENCE else GATE_PATIENCE) then
+		Race.retire(race, id)
+	end
+end
+
 function Director.step(self: Director, now: number)
 	for _, session in self._sessions do
-		local race = session.race
-		if race then
-			for _, entrant in race.entrants do
-				local position = if entrant.status == "racing" then self._host.position(entrant.id) else nil
-				if position then
-					Race.sample(race, entrant.id, position, now)
+		local heat = session.heat
+		if heat then
+			for _, entrant in heat.race.entrants do
+				if entrant.status == "racing" then
+					sample(self, heat, entrant, now)
 				end
 			end
-			if Race.step(race, now) then
-				finish(self, session, race)
-			elseif now >= race.greenAt and now >= session.nextUpdate then
-				session.nextUpdate = now + UPDATE_INTERVAL
-				update(self, session, race)
+			if Race.step(heat.race, now) then
+				finish(self, session, heat)
+			elseif now >= heat.race.greenAt and now >= heat.nextUpdate then
+				heat.nextUpdate = now + UPDATE_INTERVAL
+				update(self, session, heat)
 			end
 		elseif #session.waiting > 0 and (now >= session.startsAt or #session.waiting == #session.event.grid) then
 			start(self, session, now)

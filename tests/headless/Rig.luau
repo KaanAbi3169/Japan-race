@@ -105,6 +105,21 @@ function Rig.leave(self: any, client: any)
 	self.server:flush()
 end
 
+-- The server shuts down: runs what BindToClose collected, for at most 30 s.
+function Rig.close(self: any): number
+	local open = 0
+	for _, callback in self.server.closing or {} do
+		open += 1
+		self.server:resume(coroutine.create(function()
+			callback()
+			open -= 1
+		end))
+	end
+	return self:run(30, function()
+		return open == 0
+	end)
+end
+
 function Rig.frame(self: any)
 	local clock, dt = self.clock, self.dt
 	clock.t += dt

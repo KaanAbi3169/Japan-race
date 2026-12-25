@@ -16,7 +16,9 @@ local Convert = require("@game/ReplicatedStorage/Redline/roblox/Convert")
 local DamageSettings = require("@game/ReplicatedStorage/Redline/damage/Settings")
 local DamageState = require("@game/ReplicatedStorage/Redline/damage/State")
 local DamageTypes = require("@game/ReplicatedStorage/Redline/damage/Types")
+local Director = require("@game/ReplicatedStorage/Redline/race/Director")
 local DriverState = require("@game/ReplicatedStorage/Redline/network/DriverState")
+local Events = require("@game/ReplicatedStorage/Redline/race/Events")
 local GuiService = game:GetService("GuiService")
 local Hud = require("./Hud")
 local ImpactReport = require("@game/ReplicatedStorage/Redline/network/ImpactReport")
@@ -25,9 +27,11 @@ local InputLogic = require("@game/ReplicatedStorage/Redline/roblox/InputLogic")
 local Layout = require("@game/ReplicatedStorage/Redline/world/ProvingGroundLayout")
 local Localization = require("@game/ReplicatedStorage/Redline/roblox/Localization")
 local LogService = game:GetService("LogService")
+local Menu = require("./Menu")
 local PhysicsTypes = require("@game/ReplicatedStorage/Redline/physics/Types")
 local Players = game:GetService("Players")
 local Protocol = require("@game/ReplicatedStorage/Redline/network/Protocol")
+local RaceGuide = require("./RaceGuide")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TestTimers = require("@game/ReplicatedStorage/Redline/world/TestTimers")
@@ -133,7 +137,8 @@ local function vehicleOf(model: Instance): (string, PhysicsTypes.VehicleSpec?)
 	if type(id) ~= "string" then
 		return "", nil
 	end
-	return id, VehicleSpecs.get(id)
+	local setup = model:GetAttribute(Protocol.ATTRIBUTE_SETUP)
+	return id, VehicleSpecs.get(id, if type(setup) == "string" then setup else "")
 end
 
 -- Cars of other players: pose from replication, details from attributes.
@@ -204,6 +209,9 @@ local function run(playerGui: Instance, loading: ScreenGui, progress: Progress)
 	local impactRemote = remotes:WaitForChild(Protocol.IMPACT) :: RemoteEvent
 	local damageRemote = remotes:WaitForChild(Protocol.DAMAGE) :: RemoteEvent
 
+	local garageRemote = remotes:WaitForChild(Protocol.GARAGE) :: RemoteEvent
+	local raceRemote = remotes:WaitForChild(Protocol.RACE) :: RemoteEvent
+
 	local layout = Layout.generate()
 	waitForTrack(progress)
 	local input = Input.new()
@@ -213,11 +221,21 @@ local function run(playerGui: Instance, loading: ScreenGui, progress: Progress)
 	-- Everything that belongs to one car; rebuilt when the server hands out a new one.
 	progress("state.wait_car")
 	local model = waitForOwnCar()
-	local vehicleId, foundSpec = vehicleOf(model)
-	assert(foundSpec, `unknown vehicle "{vehicleId}"`)
-	local spec: PhysicsTypes.VehicleSpec = foundSpec
+	local firstId, firstSpec = vehicleOf(model)
+	local spec: PhysicsTypes.VehicleSpec = assert(firstSpec, `unknown vehicle "{firstId}"`)
 	local hud = Hud.new(playerGui, spec, language)
 	TouchControls.new(hud.touchArea, input, language)
+	local events = Events.list(layout)
+	local guide = RaceGuide.new(events, t)
+	local menu = Menu.new(playerGui, language, { events = events }, function(remote, arguments)
+		local target = if remote == "race" then raceRemote else garageRemote
+		target:FireServer(table.unpack(arguments))
+	end, function(open)
+		input:setDriving(not open)
+		if open then
+			garageRemote:FireServer("view") -- condition and mileage have changed since
+		end
+	end)
 	local settings = DamageSettings.get("full")
 	local timers = TestTimers.new()
 
@@ -243,7 +261,10 @@ local function run(playerGui: Instance, loading: ScreenGui, progress: Progress)
 	end
 
 	local function attach(newModel: Model)
-		model = newModel
+		local vehicleId, newSpec = vehicleOf(newModel)
+		assert(newSpec, `unknown vehicle "{vehicleId}"`)
+		model, spec = newModel, newSpec
+		hud:setSpec(spec)
 		local root = newModel.PrimaryPart :: BasePart
 		local autoShift = if adapter then adapter.sim.assists.autoShift else nil
 		adapter = ChassisAdapter.new(newModel, spec, layout, warn)
@@ -286,6 +307,8 @@ local function run(playerGui: Instance, loading: ScreenGui, progress: Progress)
 			hud:toast(t("toast.reset"))
 		elseif reason == "corrected" then
 			hud:toast(t("toast.corrected"))
+		elseif reason == "cleared" then
+			hud:toast(t("toast.cleared"), 4)
 		end
 	end)
 	damageRemote.OnClientEvent:Connect(function(car: unknown, payload: unknown)
@@ -300,8 +323,36 @@ local function run(playerGui: Instance, loading: ScreenGui, progress: Progress)
 			warn(`[client] damage state rejected: {problem}`)
 		end
 	end)
+	local warnedTemporary = false
+	garageRemote.OnClientEvent:Connect(function(update: Protocol.GarageUpdate)
+		menu.state.update = update
+		if update.answer then
+			menu:answer(update.answer.action, update.answer.code)
+		end
+		menu:refresh()
+		if update.garage.temporary and not warnedTemporary then
+			hud:toast(t("state.temporary"), 8)
+		end
+		warnedTemporary = update.garage.temporary
+	end)
+	raceRemote.OnClientEvent:Connect(function(message: Director.Message)
+		local before = menu.state.racingIn
+		local notice = guide:receive(message)
+		menu.state.racingIn = guide.event
+		if notice then
+			hud:toast(notice, 4)
+		end
+		if message.phase == "grid" and menu.open then
+			menu:toggle() -- the race starts
+		elseif before ~= guide.event or notice then
+			menu:refresh()
+		end
+	end)
 	attach(model)
 
+	input:onPressed("Menu", function()
+		menu:toggle()
+	end)
 	input:onPressed("ShiftUp", function()
 		shiftUp = true
 	end)
@@ -429,7 +480,7 @@ local function run(playerGui: Instance, loading: ScreenGui, progress: Progress)
 	RunService:BindToRenderStep("RedlineFrame", Enum.RenderPriority.Camera.Value, function(dt)
 		frameTime = dt
 		if not adapter.root.Parent then
-			-- The server replaced the car (fell out of the world).
+			-- The server replaced the car (garage, or it fell out of the world).
 			local replacement = findOwnCar(model)
 			if replacement then
 				visual:destroy()
@@ -467,6 +518,8 @@ local function run(playerGui: Instance, loading: ScreenGui, progress: Progress)
 			results = timers.results,
 			damage = damage,
 			touch = input:isTouch(),
+			menu = menu.open,
+			race = guide:line(),
 			diagnostics = diagnostics,
 		}, dt)
 	end)

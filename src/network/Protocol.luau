@@ -1,5 +1,7 @@
 --!strict
 -- Names, limits and argument checks of every remote. The server creates the instances.
+local GarageDesk = require("../profile/GarageDesk")
+
 local Protocol = {}
 
 Protocol.FOLDER = "RedlineRemotes"
@@ -9,9 +11,15 @@ Protocol.CAR_PLACED = "CarPlaced" -- server -> client: (reason, frame) the serve
 Protocol.STATE = "DriverState" -- unreliable, client -> server: DriverState buffer
 Protocol.IMPACT = "Impact" -- client -> server: ImpactReport buffer (a claim)
 Protocol.DAMAGE = "Damage" -- server -> driver: (car model, damage Codec buffer)
+-- client -> server: ("view") or an action of GarageDesk.request (action, subject, detail?)
+-- server -> client: GarageUpdate
+Protocol.GARAGE = "Garage"
+-- client -> server: ("enter", event id) | ("leave"); server -> client: Director.Message or { phase = "refused", code }
+Protocol.RACE = "Race"
 
 -- Attributes on a car model
 Protocol.ATTRIBUTE_VEHICLE = "VehicleId"
+Protocol.ATTRIBUTE_SETUP = "Setup" -- text of SetupCodec
 Protocol.ATTRIBUTE_OWNER = "OwnerUserId"
 Protocol.ATTRIBUTE_STEER = "Steer"
 Protocol.ATTRIBUTE_BRAKE = "Brake"
@@ -20,6 +28,13 @@ Protocol.CAR_TAG = "RedlineCar"
 Protocol.WORLD_FOLDER = "ProvingGround"
 Protocol.VEHICLE_FOLDER = "Vehicles"
 
+-- answer: to the action of the player; code nil = done
+export type GarageUpdate = {
+	garage: GarageDesk.View,
+	index: number?, -- performance index of the driven car; nil while it is being measured
+	rating: string?,
+	answer: { action: string, code: string? }?,
+}
 export type ResetKind = "upright" | "station"
 export type ResetRequest = { kind: ResetKind, station: number }
 

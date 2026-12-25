@@ -278,6 +278,52 @@ local Garage: { [string]: { [string]: string } } = {
 		de = "Wert außerhalb des Bereichs",
 		ja = "調整範囲を超えています",
 	},
+	["refusal.garage_full"] = {
+		en = "No free garage space",
+		de = "Kein freier Garagenplatz",
+		ja = "ガレージに空きがありません",
+	},
+	["refusal.last_car"] = {
+		en = "You cannot sell your last car",
+		de = "Dein letztes Auto kannst du nicht verkaufen",
+		ja = "最後の1台は売却できません",
+	},
+	["refusal.already_racing"] = {
+		en = "Not during a race",
+		de = "Nicht während eines Rennens",
+		ja = "レース中はできません",
+	},
+	["refusal.stop_first"] = {
+		en = "Stop the car first",
+		de = "Zuerst anhalten",
+		ja = "先に停車してください",
+	},
+	["refusal.can_pay"] = {
+		en = "You can afford a proper repair",
+		de = "Du kannst eine richtige Reparatur bezahlen",
+		ja = "通常の修理を支払えます",
+	},
+	["refusal.event_running"] = {
+		en = "This race is running, try again soon",
+		de = "Das Rennen läuft gerade, versuche es gleich noch einmal",
+		ja = "レース進行中です。しばらくしてからお試しください",
+	},
+	["refusal.event_full"] = { en = "The grid is full", de = "Das Starterfeld ist voll", ja = "満員です" },
+	["refusal.no_car"] = {
+		en = "Your car is not ready",
+		de = "Dein Auto ist nicht bereit",
+		ja = "車の準備ができていません",
+	},
+	["refusal.measuring"] = {
+		en = "Your car is still being measured",
+		de = "Dein Auto wird noch vermessen",
+		ja = "車両を計測中です",
+	},
+	["refusal.other"] = {
+		en = "That did not work",
+		de = "Das hat nicht geklappt",
+		ja = "実行できませんでした",
+	},
 }
 
 return table.freeze(Garage)

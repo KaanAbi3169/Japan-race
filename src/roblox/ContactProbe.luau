@@ -79,7 +79,7 @@ local function effectiveMass(root: BasePart, contact: Vector3, normal: vector): 
 	local inertia: vector
 	local model = root.Parent
 	local id = model and model:GetAttribute(Protocol.ATTRIBUTE_VEHICLE)
-	local spec = if type(id) == "string" then VehicleSpecs.get(id) else nil
+	local spec = if type(id) == "string" then VehicleSpecs.get(id, "") else nil -- parts change little here
 	if spec then
 		mass, inertia = spec.mass, spec.inertia
 	else

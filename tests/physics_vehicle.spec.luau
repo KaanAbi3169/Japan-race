@@ -324,11 +324,28 @@ T.test("invalid inputs are rejected, state survives", function()
 	end, "mass")
 end)
 
-T.test("driving off with full steering lock: traction control leaves enough drive", function()
+T.test("driving off with half steering lock: traction control leaves enough drive", function()
 	local w = ProvingGround.new(require("../src/vehicles/catalog/tsurugane_setsuna_rs"))
 	w.controls.throttle, w.controls.steer = 1, 0.5
 	ProvingGround.run(w, 1.5)
 	T.between(ProvingGround.speed(w), 3.8, 6)
+end)
+
+T.test("pulling away in a corner on snow does not spin a rear-driven car", function()
+	for _, steer in { 0.1, 0.2, 0.5 } do
+		local w = ProvingGround.new(require("../src/vehicles/catalog/kobune_sanpo_1600"), { surface = "snow" })
+		w.controls.throttle, w.controls.steer = 0.4, steer
+		local worst = 0
+		ProvingGround.run(w, 12, function()
+			local body = w.body
+			local ahead, aside = -vector.dot(body.velocity, body.back), vector.dot(body.velocity, body.right)
+			if vector.magnitude(body.velocity) > 2 then
+				worst = math.max(worst, math.abs(math.deg(math.atan2(aside, ahead))))
+			end
+			return nil
+		end)
+		T.truthy(worst < 45, `steer {steer}: {worst} degrees of slip`)
+	end
 end)
 
 T.finish()

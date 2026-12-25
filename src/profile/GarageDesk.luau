@@ -98,6 +98,8 @@ function GarageDesk.request(
 		local damage = DamageState.clone(car.damage)
 		if not Repair.emergency(damage) then
 			return done("nothing_to_do", false)
+		elseif profile.money >= Workshop.repairQuote(car).total then
+			return done("can_pay", false) -- else it would be the free first half of every repair
 		end
 		car.damage = damage
 		return done(nil, isActive)
