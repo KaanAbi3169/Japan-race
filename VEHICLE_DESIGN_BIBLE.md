@@ -48,12 +48,12 @@ were not searched.**
 
 | Car | Class | Drive | PS | kg | 0-100 s | 0-200 s | 1/4 mile s | Top km/h | 100-0 m | Lateral g | PI |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Kobune Sanpo 1600 | starter | RWD | 82 | 1040 | 12.92 | - | 18.99 | 167 | 48.1 | 0.72 | 287 E |
-| Kobune Piko 1.2 | city | FWD | 90 | 950 | 10.55 | - | 17.62 | 185 | 45.1 | 0.83 | 350 D |
-| Tsurugane Setsuna RS | sport | RWD | 279 | 1310 | 6.22 | 18.46 | 14.29 | 274 | 39.1 | 0.93 | 544 B |
-| Ridgemark Drover 7.0 | muscle | RWD | 505 | 1780 | 5.65 | 14.98 | 13.51 | 297 | 40.3 | 0.89 | 571 B |
-| Shiranami Isoshigi | track | RWD, mid | 230 | 640 | 3.77 | 12.46 | 11.74 | 236 | 30.2 | 1.17 | 679 A |
-| Kaltenrode Markgraf V8 | performance_sedan | AWD | 599 | 2040 | 3.93 | 11.54 | 11.82 | 339 | 40.5 | 0.86 | 634 A |
+| Kobune Sanpo 1600 | starter | RWD | 82 | 1040 | 12.92 | - | 18.99 | 167 | 48.1 | 0.72 | 274 E |
+| Kobune Piko 1.2 | city | FWD | 90 | 950 | 10.55 | - | 17.62 | 185 | 45.1 | 0.83 | 345 D |
+| Tsurugane Setsuna RS | sport | RWD | 279 | 1310 | 6.22 | 18.46 | 14.29 | 274 | 39.1 | 0.93 | 542 B |
+| Ridgemark Drover 7.0 | muscle | RWD | 505 | 1780 | 5.65 | 14.98 | 13.51 | 297 | 40.3 | 0.89 | 566 B |
+| Shiranami Isoshigi | track | RWD, mid | 230 | 640 | 3.77 | 12.46 | 11.74 | 236 | 30.2 | 1.17 | 678 A |
+| Kaltenrode Markgraf V8 | performance_sedan | AWD | 599 | 2040 | 3.93 | 11.54 | 11.82 | 339 | 40.5 | 0.86 | 631 A |
 | Veltrani Falcetta | exotic | RWD, mid | 600 | 1520 | 3.77 | 9.55 | 11.29 | 339 | 32.5 | 1.05 | 704 S |
 
 Conditions: 20 degC, dry asphalt, ABS/TC/ESC and automatic shifting on. Lateral g: best sustained value on a
