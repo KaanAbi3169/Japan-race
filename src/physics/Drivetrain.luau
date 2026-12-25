@@ -29,6 +29,8 @@ export type State = {
 	overRev: number, -- rad/s above limiter (money shifts)
 	lastSpeed: number,
 	acceleration: number, -- m/s^2, filtered
+	pull: number, -- m/s^2 the engine really delivers in this gear, filtered
+	load: number, -- pedal as the shift schedule sees it: rises at once, falls slowly
 }
 
 function Drivetrain.newState(spec: VehicleSpec): State
@@ -47,6 +49,8 @@ function Drivetrain.newState(spec: VehicleSpec): State
 		overRev = 0,
 		lastSpeed = 0,
 		acceleration = 0,
+		pull = 0,
+		load = 0,
 	}
 end
 
@@ -100,8 +104,8 @@ local function nextGearTooWeak(
 			/ math.max(Engine.fullLoadTorque(engine, engineRpm, 0), 1)
 		return full * throttle * Drivetrain.totalRatio(spec, gear) * box.efficiency / wheelRadius / spec.mass
 	end
-	local current = pull(state.gear)
-	local resistance = current - state.acceleration
+	-- The delivered pull, not the theoretical one: torque lost at the limiter is not road resistance.
+	local resistance = state.pull - state.acceleration
 	return resistance > 1 and pull(state.gear + 1) < resistance
 end
 
@@ -117,6 +121,7 @@ function Drivetrain.updateControl(
 	wheelRadius: number,
 	inputRpm: number, -- gearbox input shaft, |rpm|
 	engineTorque: number, -- full-load torque available right now, N*m
+	deliveredTorque: number, -- crankshaft torque of the last step, N*m
 	grounded: boolean,
 	dt: number
 )
@@ -128,6 +133,10 @@ function Drivetrain.updateControl(
 	local raw = math.clamp((speed - state.lastSpeed) / dt, -15, 15)
 	state.acceleration = Mathx.damp(state.acceleration, raw, 4, dt)
 	state.lastSpeed = speed
+	local delivered = deliveredTorque * Drivetrain.totalRatio(spec, state.gear) * box.efficiency
+	state.pull = Mathx.damp(state.pull, delivered / wheelRadius / spec.mass, 4, dt)
+	-- Lifting briefly must not cause an upshift that the next tap of the pedal takes back.
+	state.load = math.max(controls.throttle, Mathx.damp(state.load, controls.throttle, 0.7, dt))
 
 	if state.shiftTimer > 0 then
 		state.shiftTimer = math.max(0, state.shiftTimer - dt)
@@ -146,7 +155,7 @@ function Drivetrain.updateControl(
 		beginShift(spec, state, 1, condition.gearbox)
 	elseif auto then
 		if state.cooldown <= 0 and grounded and state.gear >= 1 then
-			local load = controls.throttle
+			local load = state.load
 			local idle = spec.engine.idleRpm
 			local up = idle * 2.2 + (box.upshiftRpm - idle * 2.2) * load
 			local down = idle * 1.5 + (box.downshiftRpm - idle * 1.5) * load
@@ -158,7 +167,7 @@ function Drivetrain.updateControl(
 				and rpmAt(spec, state.gear + 1, speed, wheelRadius) > downshiftRpm(spec, state.gear + 1, up, down)
 				and not (
 					inputRpm < rolling * 1.1
-					and nextGearTooWeak(spec, state, load, inputRpm, engineTorque, wheelRadius)
+					and nextGearTooWeak(spec, state, controls.throttle, inputRpm, engineTorque, wheelRadius)
 				)
 			then
 				beginShift(spec, state, state.gear + 1, condition.gearbox)

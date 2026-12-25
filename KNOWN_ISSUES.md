@@ -31,3 +31,12 @@ by scripts at runtime are not affected. **Next:** keep such instances out of the
 
 No device has been measured and no baseline device is chosen. The numbers in `PERFORMANCE_BUDGETS.md` are targets.
 **Next:** the owner names the oldest phone and tablet that should be supported.
+
+## Open points of the physics review
+
+* Negative camber never adds grip; real tires gain a few percent when leaned into the corner. The reviewer tested a
+  formula, but it moves the figures of all cars, so it belongs to the tire calibration.
+* With the clutch open, a pedal of 5 to 10 % slowly revs the engine up to the limiter.
+* Skidpad figures above 100 m radius are a lower bound for weak cars.
+
+**Next:** tasks T-02-03 (camber) and T-02-05 (engine).

@@ -595,7 +595,11 @@ function Vehicle.step(
 			speed,
 			drivenRadius,
 			inputRpm,
-			Engine.fullLoadTorque(spec.engine, rpm, engine.boost) * (1 - sim.torqueCut),
+			Engine.fullLoadTorque(spec.engine, rpm, engine.boost)
+				* (1 - sim.torqueCut)
+				* condition.engine
+				* Engine.overheatFactor(spec.engine, engine.temperature),
+			engine.torque,
 			drivenGrounded,
 			dt
 		)
@@ -839,13 +843,7 @@ function Vehicle.step(
 
 		-- Private rigid body (semi-implicit Euler, gyroscopic term in body axes)
 		velocity += (force / spec.mass - vector.create(0, env.gravity, 0)) * dt
-		local inertia = spec.inertia
-		local ox, oy, oz = vector.dot(spin, right), vector.dot(spin, up), vector.dot(spin, back)
-		local tx, ty, tz = vector.dot(torque, right), vector.dot(torque, up), vector.dot(torque, back)
-		ox += (tx - (inertia.z - inertia.y) * oy * oz) / inertia.x * dt
-		oy += (ty - (inertia.x - inertia.z) * oz * ox) / inertia.y * dt
-		oz += (tz - (inertia.y - inertia.x) * ox * oy) / inertia.z * dt
-		spin = right * ox + up * oy + back * oz
+		spin = Mathx.integrateSpin(spin, torque, spec.inertia, right, up, back, dt)
 		position += velocity * dt
 		right, up, back = Mathx.integrateBasis(right, up, spin, dt)
 	end

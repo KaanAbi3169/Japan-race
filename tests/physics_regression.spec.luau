@@ -98,7 +98,7 @@ T.test("free tumbling conserves rotational energy (gyroscopic term)", function()
 			local x, y, z = vector.dot(s, b.right), vector.dot(s, b.up), vector.dot(s, b.back)
 			return i.x * x * x + i.y * y * y + i.z * z * z
 		end
-		-- The simulation's private body must agree with the host's integrator.
+		-- Vehicle.step uses the same Mathx.integrateSpin for its private body.
 		local before = energy()
 		local worst = 0
 		ProvingGround.run(w, 10, function(x)
@@ -408,6 +408,62 @@ T.test("automatic: leaves neutral, moves at light throttle, does not hunt uphill
 	end
 end)
 
+T.test("automatic: shifts up when a climb ends, also with a weak or hot engine", function()
+	local hill = ProvingGround.new(spec, { speed = 12, slope = math.atan(0.3) })
+	hill.controls.throttle = 0.6
+	ProvingGround.run(hill, 40)
+	local flat = ProvingGround.new(spec, { speed = ProvingGround.speed(hill) })
+	flat.sim = hill.sim
+	flat.controls.throttle = 0.6
+	ProvingGround.run(flat, 20)
+	T.truthy(flat.sim.drivetrain.gear >= 4, `gear {flat.sim.drivetrain.gear} after the climb`)
+
+	for name, prepare in
+		{
+			weak = function(w: ProvingGround.World)
+				w.sim.condition.engine = 0.3
+			end,
+			hot = function(w: ProvingGround.World)
+				w.sim.engine.temperature = 150
+			end,
+		} :: { [string]: (ProvingGround.World) -> () }
+	do
+		for _, car in { spec, require("../src/vehicles/catalog/kobune_piko") } do
+			local w = ProvingGround.new(car)
+			w.controls.throttle = 1
+			ProvingGround.run(w, 40, function(x)
+				prepare(x)
+				return nil
+			end)
+			T.truthy(w.sim.drivetrain.gear >= 2, `{car.id} {name}: gear {w.sim.drivetrain.gear}`)
+		end
+	end
+end)
+
+T.test("automatic: tapping the throttle does not cause constant shifting", function()
+	local pedals: { (number) -> number } = {
+		function(t)
+			return if t % 1 < 0.5 then 1 else 0
+		end,
+		function(t)
+			return 0.3 + 0.15 * math.sin(t * 2)
+		end,
+	}
+	for i, pedal in pedals do
+		local w = ProvingGround.new(spec, { speed = 25 })
+		local shifts, last = 0, w.sim.drivetrain.gear
+		ProvingGround.run(w, 60, function(x)
+			x.controls.throttle = pedal(x.time)
+			if x.sim.drivetrain.gear ~= last then
+				shifts += 1
+				last = x.sim.drivetrain.gear
+			end
+			return nil
+		end)
+		T.truthy(shifts <= 10, `pedal {i}: {shifts} shifts per minute`)
+	end
+end)
+
 T.test("manual: rolling in gear starts the engine", function()
 	local w = ProvingGround.new(spec, { speed = 15, assists = { autoShift = false } })
 	w.sim.engine.running = false
@@ -418,7 +474,7 @@ T.test("manual: rolling in gear starts the engine", function()
 end)
 
 T.test("skidpad finds the grip limit at every radius", function()
-	for _, radius in { 30, 100, 200 } do
+	for _, radius in { 30, 100, 200, 300 } do
 		local pad = ProvingGround.skidpad(spec, radius)
 		T.truthy(pad.limitReached, `radius {radius}: limit not reached`)
 		T.between(pad.lateralAccel / 9.80665, 0.85, 1.05, `radius {radius}`)

@@ -65,4 +65,22 @@ function Mathx.integrateBasis(right: vector, up: vector, omega: vector, dt: numb
 	return right, up, vector.cross(right, up)
 end
 
+-- Euler's equations for one step: world angular velocity after `torque`, including the gyroscopic term.
+-- inertia: principal moments about right, up and back.
+function Mathx.integrateSpin(
+	spin: vector,
+	torque: vector,
+	inertia: vector,
+	right: vector,
+	up: vector,
+	back: vector,
+	dt: number
+): vector
+	local ox, oy, oz = vector.dot(spin, right), vector.dot(spin, up), vector.dot(spin, back)
+	ox += (vector.dot(torque, right) - (inertia.z - inertia.y) * oy * oz) / inertia.x * dt
+	oy += (vector.dot(torque, up) - (inertia.x - inertia.z) * oz * ox) / inertia.y * dt
+	oz += (vector.dot(torque, back) - (inertia.y - inertia.x) * ox * oy) / inertia.z * dt
+	return right * ox + up * oy + back * oz
+end
+
 return table.freeze(Mathx)

@@ -15,7 +15,7 @@ local data: { [string]: { specFingerprint: string, result: Performance.Result } 
 			lateralG = 0.722,
 			lateralLimitReached = true,
 			rollAngle = 0.0809,
-			understeer = 0.82,
+			understeer = 0.83,
 		},
 	},
 	kobune_piko = {
@@ -62,7 +62,7 @@ local data: { [string]: { specFingerprint: string, result: Performance.Result } 
 			lateralG = 0.894,
 			lateralLimitReached = true,
 			rollAngle = 0.0527,
-			understeer = 0.88,
+			understeer = 0.91,
 		},
 	},
 	shiranami_isoshigi = {

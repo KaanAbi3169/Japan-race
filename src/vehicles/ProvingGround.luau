@@ -92,16 +92,10 @@ function ProvingGround.step(world: World)
 	local force, torque = Vehicle.step(world.sim, body, world.controls, world.query, world.env, world.dt)
 	local substeps = math.max(1, math.ceil(world.dt * 240 - 1e-6))
 	local h = world.dt / substeps
-	local inertia = spec.inertia
 	for _ = 1, substeps do
 		body.velocity += (force / spec.mass - vector.create(0, world.env.gravity, 0)) * h
 		local right, up, back = body.right, body.up, body.back
-		local spin = body.angularVelocity
-		local ox, oy, oz = vector.dot(spin, right), vector.dot(spin, up), vector.dot(spin, back)
-		ox += (vector.dot(torque, right) - (inertia.z - inertia.y) * oy * oz) / inertia.x * h
-		oy += (vector.dot(torque, up) - (inertia.x - inertia.z) * oz * ox) / inertia.y * h
-		oz += (vector.dot(torque, back) - (inertia.y - inertia.x) * ox * oy) / inertia.z * h
-		spin = right * ox + up * oy + back * oz
+		local spin = Mathx.integrateSpin(body.angularVelocity, torque, spec.inertia, right, up, back, h)
 		body.angularVelocity = spin
 		body.position += body.velocity * h
 		body.right, body.up, body.back = Mathx.integrateBasis(right, up, spin, h)
@@ -224,7 +218,8 @@ export type SkidpadResult = {
 --[[
 	Constant-radius test (ISO 4138 style): speed rises slowly while a path controller holds
 	the radius. Reports the best sustained lateral acceleration over 1 s and the understeer
-	gradient (deg/g) between 0.2 g and 0.5 g.
+	gradient (deg/g) between 0.2 g and 0.5 g. The result is what this controller can hold, a lower bound of the
+	grip: above 100 m radius a weak car can reach more in a short steering sweep.
 ]]
 function ProvingGround.skidpad(spec: Types.VehicleSpec, radius: number, options: Options?): SkidpadResult
 	local o: Options = table.clone(options or {} :: Options)
@@ -252,8 +247,9 @@ function ProvingGround.skidpad(spec: Types.VehicleSpec, radius: number, options:
 		local distance = math.sqrt(offset.x * offset.x + offset.z * offset.z)
 		local radialSpeed = (offset.x * body.velocity.x + offset.z * body.velocity.z) / distance
 		local err = distance - radius
-		integral = math.clamp(integral + err * w.dt * 0.04, -1, 1)
-		local gain = math.min(1, 25 / v) -- steering gets sharper with speed
+		-- The same steering angle turns with v^2, a constant gain would weave at high speed.
+		local gain = math.min(1, (25 / v) ^ 2)
+		integral = math.clamp(integral + err * w.dt * 0.04 * gain, -1, 1)
 		local kinematic = spec.wheelbase / radius / spec.maxSteerAngle
 		w.controls.steer = math.clamp(kinematic + gain * (err * 0.06 + radialSpeed * 0.12) + integral, -1, 1)
 		local lateral = math.min(w.sim.telemetry.accelLat, v * v / distance) -- they differ in a slide
@@ -271,11 +267,23 @@ function ProvingGround.skidpad(spec: Types.VehicleSpec, radius: number, options:
 				steerHigh = angle
 			end
 		end
-		-- Grip is used up when the car leaves the circle or full lock no longer holds it.
-		-- Sliding front tires also scrub off speed that full throttle cannot win back.
+		-- Grip is used up when the car leaves the circle, full lock no longer holds it, or an axle slides past
+		-- its peak. A mere loss of speed is no proof: the engine may simply be too weak.
+		local function sliding(first: number, peak: number): boolean
+			local a, b = w.sim.wheels[first], w.sim.wheels[first + 1]
+			local loaded = if a.load > b.load then a else b
+			return math.abs(loaded.tire.slipLat) > peak
+		end
 		limitReached = limitReached
 			or math.abs(err) > 3
-			or (lateral > 0.3 * 9.81 and (w.controls.steer >= 0.98 or v < bestSpeed * 0.95))
+			or (
+				lateral > 0.3 * 9.81
+				and (
+					w.controls.steer >= 0.98
+					or sliding(1, spec.frontTire.peakSlipLat)
+					or sliding(3, spec.rearTire.peakSlipLat)
+				)
+			)
 		return math.abs(err) > 12
 	end)
 	return {
