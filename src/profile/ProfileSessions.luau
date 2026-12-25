@@ -95,8 +95,8 @@ local function tryLoad(self: ProfileSessions, visit: Visit): string?
 	local options = self._options
 	local result = request(self, ProfileSessions.REQUEST_TIMEOUT, function(): ProfileStore.LoadResult
 		local answer = options.store:load(visit.key, visit.session)
-		-- `close` waits for the first load only.
-		if answer.ok and visit._leaving and visit.status ~= "loading" then
+		-- `close` waits for the first load only. In an active visit the running release still needs the lock.
+		if answer.ok and visit._leaving and visit.status ~= "loading" and visit.status ~= "active" then
 			options.store:unlock(visit.key, visit.session)
 		end
 		return answer

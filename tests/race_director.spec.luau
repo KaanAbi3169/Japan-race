@@ -1,0 +1,158 @@
+--!strict
+local Director = require("../src/race/Director")
+local Events = require("../src/race/Events")
+local Layout = require("../src/world/ProvingGroundLayout")
+local Race = require("../src/race/Race")
+local T = require("./support/T")
+local Track = require("../src/world/Track")
+
+local LAYOUT = Layout.generate()
+local EVENTS = Events.list(LAYOUT)
+
+type Player = { position: vector, held: number, last: any, paid: number, standing: Race.Standing?, refuse: string? }
+local function stage(): (Director.Director, { [string]: Player })
+	local players: { [string]: Player } = {}
+	for _, id in { "a", "b", "c" } do
+		players[id] = { position = vector.zero, held = 0, last = nil, paid = 0 }
+	end
+	local director = Director.new(EVENTS, {
+		ticket = function(id)
+			local refuse = players[id].refuse
+			if refuse then
+				return nil, refuse
+			end
+			return { rating = "E" :: "E", topSpeed = 60 }, nil
+		end,
+		grid = function(id, place, greenAt)
+			players[id].position, players[id].held = place.position, greenAt
+		end,
+		position = function(id)
+			return players[id].position
+		end,
+		send = function(id, message)
+			players[id].last = message
+		end,
+		pay = function(id, _, standing, reward)
+			players[id].paid += reward
+			players[id].standing = standing
+		end,
+	})
+	return director, players
+end
+
+-- Quarter mile: cars drive straight to -Z with a constant speed from green on.
+local function run(
+	director: Director.Director,
+	players: { [string]: Player },
+	from: number,
+	to: number,
+	speeds: { [string]: number }
+)
+	for i = 1, math.floor((to - from) * 60 + 0.5) do
+		local now = from + i / 60
+		for id, speed in speeds do
+			local player = players[id]
+			if player.held > 0 and now > player.held then
+				player.position -= vector.create(0, 0, speed / 60)
+			end
+		end
+		director:step(now)
+	end
+end
+
+T.test("alone: waiting list, grid, race, prize", function()
+	local director, p = stage()
+	T.equal(director:enter("a", "quarter_mile", 0), nil)
+	T.equal(director:enter("a", "oval_lap", 0), "already_racing")
+	T.equal(p.a.last.phase, "lobby")
+	run(director, p, 0, 9, {})
+	T.equal(p.a.last.phase, "grid")
+	T.equal(director:isBusy("a"), true)
+	run(director, p, 9, 40, { a = 22 })
+	T.equal(p.a.last.phase, "result")
+	T.equal(p.a.last.status, "finished")
+	T.near(p.a.last.time, 402.336 / 22 + 1.35 / 22, 0.2)
+	T.truthy(p.a.paid > 15000 and p.a.paid < 30000, `{p.a.paid}`)
+	T.equal(director:isBusy("a"), false)
+	T.equal(director:enter("a", "quarter_mile", 41), nil)
+end)
+
+T.test("a field: places, latecomers and different lanes", function()
+	local director, p = stage()
+	director:enter("a", "quarter_mile", 0)
+	director:enter("b", "quarter_mile", 5)
+	T.equal(p.a.last.entrants, 2)
+	run(director, p, 5, 9, {})
+	T.equal(director:enter("c", "quarter_mile", 9), "event_running")
+	T.truthy(vector.magnitude(p.a.position - p.b.position) > 3)
+	run(director, p, 9, 60, { a = 20, b = 23 })
+	T.equal(p.b.last.place, 1)
+	T.equal(p.a.last.place, 2)
+	T.truthy(p.b.paid > p.a.paid and p.a.paid > 0)
+end)
+
+T.test("who cannot start or leaves is told and paid nothing", function()
+	local director, p = stage()
+	p.a.refuse = "no_car"
+	director:enter("a", "quarter_mile", 0)
+	run(director, p, 0, 9, {})
+	T.equal(p.a.last.code, "no_car")
+	T.equal(director:isBusy("a"), false)
+
+	director:enter("b", "quarter_mile", 10)
+	director:leave("b", 11)
+	T.equal(p.b.last.phase, "left")
+	run(director, p, 11, 30, {})
+	T.equal(p.b.last.phase, "left")
+
+	director:enter("b", "quarter_mile", 30)
+	run(director, p, 30, 45, { b = 20 })
+	director:leave("b", 45)
+	run(director, p, 45, 46, { b = 20 })
+	T.equal(p.b.last.status, "retired")
+	T.equal(p.b.paid, 0)
+	T.equal(director:isBusy("b"), false)
+	T.equal(director:enter("b", "nonsense", 50), "unknown_event")
+	T.equal(director:enter("b", nil, 50), "unknown_event")
+end)
+
+T.test("a car that never moves does not block the event for ever", function()
+	local director, p = stage()
+	director:enter("a", "quarter_mile", 0)
+	run(director, p, 0, 80, {})
+	T.equal(p.a.last.status, "retired")
+	T.equal(director:enter("b", "quarter_mile", 81), nil)
+end)
+
+T.test("the oval can be driven from every grid place", function()
+	local event = EVENTS[2]
+	local track = LAYOUT.track
+	for _, place in event.grid do
+		local s, u = Track.locate(track, place.position)
+		T.between(u, 2, track.width - 2)
+		local race = Race.new(event.course, { laps = 1, greenAt = 0, timeLimit = event.timeLimit })
+		Race.join(race, "a", 60)
+		Race.sample(race, "a", place.position, 0)
+		for i = 1, 100 * 20 do
+			Race.sample(race, "a", Track.point(track, (s + 40 * i / 20) % track.length, u), i / 20)
+		end
+		local entrant = assert(Race.find(race, "a"))
+		T.equal(entrant.status, "finished")
+		T.equal(entrant.penalty, 0)
+		T.near(entrant.finishTime :: number, (track.length + 220 - s) / 40, 0.6)
+	end
+end)
+
+T.test("grid places do not overlap and stand behind the line", function()
+	for _, event in EVENTS do
+		local first = event.course.gates[1]
+		for i, a in event.grid do
+			T.truthy(vector.dot(a.position - first.center, first.forward) < -2.4, `{event.id} {i}`)
+			for j = i + 1, #event.grid do
+				T.truthy(vector.magnitude(a.position - event.grid[j].position) > 3.5, `{event.id} {i} {j}`)
+			end
+		end
+	end
+end)
+
+T.finish()

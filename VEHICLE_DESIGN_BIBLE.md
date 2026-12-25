@@ -16,7 +16,7 @@ Owner of the data: `src/vehicles/**`. All driving figures here are **simulated**
 | Maker | Segment | Identity marks | Engines | Tuning character | Cars |
 |---|---|---|---|---|---|
 | Kobune | budget urban, Japan | wide-set rounded square lamps, single wave crease | small NA fours | little power, big gains from weight and tires | Piko, Sanpo |
-| Tsurugane | Japanese sports | bell-curve shoulder line, four separate ring lamps | compact turbo fours | deepest tuning tree | Setsuna RS |
+| Tsurugane | Japanese sports | bell-curve shoulder line, one slim tail lamp per side that repeats it | compact turbo fours | deepest tuning tree | Setsuna RS |
 | Kaltenrode | European performance saloons | closed nose above one low intake, rail-like waist line | twin-turbo sixes and eights | boost comes easily, mass and heat limit | Markgraf V8 |
 | Ridgemark | American muscle | full-width shadow-gap grille, twin hood ridges | big NA V8s | superchargers; tires must follow | Drover 7.0 |
 | Veltrani | Italian exotics | single-arc roof, feather side intakes | high-revving NA V10/V12 | aero and chassis, little engine headroom | Falcetta |

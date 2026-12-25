@@ -19,6 +19,7 @@ export type Result = {
 	braking200: number, -- m, 200-0 km/h, also for slower cars: shows downforce
 	lateralG: number, -- g, sustained on a 50 m radius circle
 	lateralLimitReached: boolean, -- false: power ran out first, lateralG is only a lower bound
+	tireGrip: number?, -- g the tires allow at least, when the car was too weak to show it on the circle
 	rollAngle: number, -- rad at the lateral limit
 	understeer: number?, -- deg/g between 0.2 and 0.5 g
 }
@@ -28,12 +29,14 @@ export type Rating = "E" | "D" | "C" | "B" | "A" | "S" | "X"
 local Performance = {}
 
 Performance.SKIDPAD_RADIUS = 50 -- m, same circle as on the proving ground map
+local TIRE_SHARE = 0.75 -- of peak tire friction; every stock car reaches 0.80 to 0.90
 
 function Performance.measure(spec: Types.VehicleSpec, options: ProvingGround.Options?): Result
 	local run = ProvingGround.acceleration(spec, options, 90)
 	local stop = ProvingGround.braking(spec, 100 / 3.6, options)
 	local fastStop = ProvingGround.braking(spec, 200 / 3.6, options)
 	local pad = ProvingGround.skidpad(spec, Performance.SKIDPAD_RADIUS, options)
+	local tireGrip = TIRE_SHARE * math.min(spec.frontTire.peakMuLat, spec.rearTire.peakMuLat)
 	return {
 		source = "simulated",
 		to100 = run.to100,
@@ -45,6 +48,7 @@ function Performance.measure(spec: Types.VehicleSpec, options: ProvingGround.Opt
 		braking200 = fastStop.distance,
 		lateralG = pad.lateralAccel / 9.80665,
 		lateralLimitReached = pad.limitReached,
+		tireGrip = if tireGrip > pad.lateralAccel / 9.80665 then tireGrip else nil,
 		rollAngle = pad.rollAngle,
 		understeer = if pad.understeer == pad.understeer then pad.understeer else nil,
 	}
@@ -53,15 +57,12 @@ end
 --[[
 	Weighted geometric mean against a fixed reference car (score 1 -> PI 500), squashed to
 	0..1000 so that no car can leave the scale. Exponents are the relative importance of a
-	1 % improvement in each discipline. When the skidpad run ended before the grip limit, the grip shown in braking
-	counts instead, so that a weak engine cannot hide good tires.
+	1 % improvement in each discipline. When a car is too weak to use its tires on the circle, their friction
+	counts instead, so that a weak engine cannot hide them.
 	The server must compute it again after every change of parts or settings.
 ]]
 function Performance.index(r: Result): number
-	local lateral = r.lateralG
-	if not r.lateralLimitReached then
-		lateral = math.max(lateral, (100 / 3.6) ^ 2 / (2 * r.braking100) / 9.80665)
-	end
+	local lateral = math.max(r.lateralG, r.tireGrip or 0)
 	local score = (8 / math.min(r.to100 or 60, 60)) ^ 0.5
 		* ((r.quarterMileSpeed or 10) / 48) ^ 0.8
 		* (r.topSpeed / 76) ^ 0.25

@@ -3,6 +3,7 @@
 	Tuning catalogue: pure data, interpreted by Tuning.luau. Parts are applied in list order,
 	independent of the order in which the player installed them. One part per slot.
 	Values are game-calibration data; prices in yen.
+	Every part that is not cosmetic also makes something worse (tests/vehicles_tuning_parts.spec.luau).
 ]]
 export type Effect =
 	{ op: "mul" | "add" | "set", path: string, value: any }
@@ -104,6 +105,7 @@ part("engine", "engine_blueprint", 380000, {
 	curve({ 0, 1.02 }, { 1, 1.03 }),
 	mul("engine.frictionTorque", 0.92),
 	mul("engine.bsfc", 0.97),
+	add("engine.overheatTemperature", -3), -- higher compression
 }, { aspirations = COMBUSTION })
 part("engine", "engine_forged", 1450000, {
 	curve({ 0, 1.02 }, { 0.7, 1.04 }, { 1, 1.06 }),
@@ -111,6 +113,7 @@ part("engine", "engine_forged", 1450000, {
 	mul("engine.limiterRpm", 1.05),
 	mul("gearbox.upshiftRpm", 1.05),
 	mul("engine.inertia", 0.92),
+	mul("engine.frictionTorque", 1.08), -- wider piston clearance
 }, { aspirations = COMBUSTION })
 part("camshaft", "camshaft_sport", 260000, {
 	curve({ 0, 0.95 }, { 0.4, 0.96 }, { 0.65, 1.02 }, { 0.9, 1.09 }, { 1.1, 1.14 }),
@@ -148,7 +151,7 @@ part("turbo", "supercharger_kit", 1180000, {
 	mass(32),
 }, { aspirations = { "na" }, requires = { { "ecu_stage2", "ecu_stage3" }, { "engine_forged" } } })
 part("intake", "intake_sport", 65000, {
-	curve({ 0, 1 }, { 0.5, 1.01 }, { 1, 1.025 }),
+	curve({ 0, 0.975 }, { 0.5, 1.01 }, { 1, 1.025 }),
 	mul("engine.throttleResponse", 1.1),
 }, { aspirations = COMBUSTION })
 part("intake", "intake_race", 210000, {
@@ -157,7 +160,7 @@ part("intake", "intake_race", 210000, {
 	mass(-2),
 }, { aspirations = COMBUSTION })
 part("exhaust", "exhaust_sport", 120000, {
-	curve({ 0, 1 }, { 0.5, 1.015 }, { 1, 1.03 }),
+	curve({ 0, 0.97 }, { 0.5, 1.015 }, { 1, 1.03 }),
 	mul("engine.spoolRate", 1.08),
 	mass(-6),
 }, { aspirations = COMBUSTION })
@@ -169,14 +172,17 @@ part("exhaust", "exhaust_race", 340000, {
 part("ecu", "ecu_stage1", 95000, {
 	curve({ 0, 1.02 }, { 1, 1.03 }),
 	mul("engine.maxBoost", 1.08),
+	add("engine.overheatTemperature", -3), -- less ignition margin
 })
 part("ecu", "ecu_stage2", 220000, {
 	curve({ 0, 1.03 }, { 1, 1.045 }),
 	mul("engine.maxBoost", 1.15),
+	add("engine.overheatTemperature", -5),
 }, { requires = { INTAKES, EXHAUSTS }, aspirations = COMBUSTION, unlocks = { "boost" } })
 part("ecu", "ecu_stage3", 480000, {
 	curve({ 0, 1.04 }, { 1, 1.065 }),
 	mul("engine.maxBoost", 1.28),
+	add("engine.overheatTemperature", -7),
 	mul("engine.limiterRpm", 1.02),
 }, {
 	requires = { INTAKES, EXHAUSTS, { "engine_forged" } },
@@ -193,11 +199,18 @@ part("cooling", "cooling_race", 260000, {
 })
 
 -- Drivetrain ----------------------------------------------------------------------------------------
-part("flywheel", "flywheel_light", 78000, { mul("engine.inertia", 0.68), mass(-4) }, { aspirations = COMBUSTION })
-part("clutch", "clutch_sport", 92000, { mul("gearbox.clutchCapacity", 1.45) })
+part("flywheel", "flywheel_light", 78000, {
+	mul("engine.inertia", 0.68),
+	mul("engine.idleRpm", 1.12), -- would stall otherwise
+	mass(-4),
+}, { aspirations = COMBUSTION })
+part("clutch", "clutch_sport", 92000, {
+	mul("gearbox.clutchCapacity", 1.45),
+	mul("gearbox.shiftTime", 1.02), -- heavier pressure plate
+})
 part("clutch", "clutch_race", 240000, {
 	mul("gearbox.clutchCapacity", 2.3),
-	mul("gearbox.shiftTime", 0.93),
+	mul("gearbox.shiftTime", 1.02),
 	mass(-2),
 })
 part("gearbox", "gearbox_close", 520000, { { op = "gears", value = 0.86 }, mul("gearbox.shiftTime", 0.82) })
@@ -266,6 +279,7 @@ part("brake_pads", "brake_pads_sport", 38000, {
 	mul("brakes.maxTorqueRear", 1.08),
 	add("brakes.fadeStart", 120),
 	add("brakes.fadeEnd", 140),
+	mul("brakes.coolingRate", 0.92), -- metallic pads heat the discs more
 })
 part("brakes", "brakes_big", 360000, {
 	mul("brakes.maxTorqueFront", 1.3),
@@ -302,6 +316,7 @@ part("wheels", "wheels_forged", 320000, {
 	mul("wheelInertiaFront", 0.8),
 	mul("wheelInertiaRear", 0.8),
 	mass(-9),
+	add("aero.dragArea", 0.006), -- open spokes
 })
 part("tire_width", "tire_width_20", 64000, {
 	{ op = "widen", value = 0.02 },
@@ -338,11 +353,20 @@ part("underbody", "underbody_flat", 310000, {
 	mul("aero.dragArea", 0.97),
 	mass(6),
 })
-part("weight", "weight_interior", 45000, { { op = "massScale", value = 0.965 } })
-part("weight", "weight_panels", 540000, { { op = "massScale", value = 0.925 }, mul("cgHeight", 0.985) })
+part("weight", "weight_interior", 45000, {
+	{ op = "massScale", value = 0.965 },
+	mul("cgHeight", 1.008), -- carpets and insulation sat low in the car
+})
+part(
+	"weight",
+	"weight_panels",
+	540000,
+	{ { op = "massScale", value = 0.925 }, mul("cgHeight", 0.985), add("aero.dragArea", 0.01) }
+)
 part("weight", "weight_race_shell", 1650000, {
 	{ op = "massScale", value = 0.86 },
 	mul("cgHeight", 0.96),
+	add("aero.dragArea", 0.012),
 }, { raceOnly = true })
 
 -- Cosmetic: no effect on the simulation, by design -----------------------------------------------------

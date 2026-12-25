@@ -249,4 +249,41 @@ function Repair.apply(state: DamageState, profile: Profile.Profile, ids: { strin
 	return bill
 end
 
+Repair.EMERGENCY_HEALTH = 0.45
+
+--[[
+	Free roadside help: the car drives again, slowly and crookedly, and everything visible stays broken. It exists so
+	that a wreck without money is never the end of a career. Returns false when the car needs no help.
+]]
+function Repair.emergency(state: DamageState): boolean
+	local helped = false
+	local function raise(list: any, key: any, floor: number)
+		if list[key] < floor then
+			list[key] = floor
+			helped = true
+		end
+	end
+	for i in state.health do
+		raise(state.health, i, Repair.EMERGENCY_HEALTH)
+	end
+	raise(state, "coolant", Repair.EMERGENCY_HEALTH)
+	for _, wheel in state.wheels do
+		raise(wheel, "attached", 0.5) -- holds; the workshop still has to do the rest
+		raise(wheel, "inflation", 0.8)
+		raise(wheel, "brake", Repair.EMERGENCY_HEALTH)
+		raise(wheel, "damper", Repair.EMERGENCY_HEALTH)
+		if wheel.leak > 0 then
+			wheel.leak, helped = 0, true
+		end
+		for _, angle in { "toe", "camber" } do
+			local bent = (wheel :: any)[angle]
+			if math.abs(bent) > 0.03 then
+				(wheel :: any)[angle] = 0.03 * math.sign(bent)
+				helped = true
+			end
+		end
+	end
+	return helped
+end
+
 return table.freeze(Repair)

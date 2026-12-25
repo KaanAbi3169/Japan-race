@@ -319,6 +319,32 @@ T.test("a load that answers after the visit was closed gives its lock back", fun
 	T.equal(documents.p.lock, nil)
 end)
 
+T.test("a very late first load does not take the lock from the final save", function()
+	for _, slow in { 0.2, 1, 3, 6 } do
+		reset()
+		latency = 70
+		local host = server()
+		local visit = join(host, "p")
+		advance(1)
+		latency = 0.2
+		advance(65)
+		T.equal(visit.status, "active")
+		earn(visit, 500)
+		advance(3.95)
+		latency = 30 -- the first load is written at 70 s and answers at 100 s, during the release
+		advance(0.1)
+		latency = 0.2
+		advance(29.8)
+		latency = slow
+		local answer = leave(host, visit)
+		latency = 0.05
+		advance(40)
+		T.equal(answer.stored, true, `{slow} s`)
+		T.equal(documents.p.data.money, 1500)
+		T.equal(documents.p.lock, nil)
+	end
+end)
+
 T.test("one unanswered release is overtaken by a second one", function()
 	reset()
 	local host = server()

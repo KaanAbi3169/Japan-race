@@ -258,14 +258,22 @@ function Workshop.mend(profile: Profile.Profile, date: number)
 			return Tuning.apply(spec, car.record.setup :: Tuning.Setup).ok
 		end
 		local function buyBack(partId: string)
-			local paid = 0
+			if not table.find(car.record.setup.parts, partId) then
+				return
+			end
+			local known = Tuning.getPart(partId)
+			local paid = if known then known.price else 0 -- when the purchase is not in the history
 			for _, change in car.record.tuningHistory do
 				if change.part == partId and change.action == "install" then
 					paid = change.cost
 				end
 			end
 			if Profile.credit(profile, math.floor(paid), "part_recall", date) == nil then
-				car.record = VehicleRecord.changePart(car.record, date, partId, "remove", paid)
+				-- Damaged data may list a part twice; it was paid for once.
+				while table.find(car.record.setup.parts, partId) do
+					car.record = VehicleRecord.changePart(car.record, date, partId, "remove", paid)
+					paid = 0
+				end
 			end
 		end
 		if works() then

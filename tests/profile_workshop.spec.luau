@@ -231,4 +231,27 @@ T.test("a set-up that this build cannot make any more is mended with a refund", 
 	T.truthy(Profile.pack(p))
 end)
 
+T.test("a refund does not depend on the length of the history and is paid once", function()
+	local p = owner(CAR)
+	local car = p.cars.car1
+	car.record = VehicleRecord.changePart(car.record, DATE, "old_part", "install", 70000)
+	for i = 1, 60 do
+		local action = if i % 2 == 1 then "install" else "remove"
+		car.record = VehicleRecord.changePart(car.record, DATE, "clutch_sport", action :: any, 92000)
+	end
+	T.equal(#car.record.tuningHistory, VehicleRecord.MAX_HISTORY)
+	local money = p.money
+	Workshop.mend(p, DATE)
+	T.equal(p.money, money + 70000)
+
+	-- Damaged data: a part listed twice, and its purchase is not in the history
+	car.record = table.clone(car.record)
+	car.record.setup = { parts = { "clutch_sport", "clutch_sport" }, settings = {} }
+	car.record.tuningHistory = {}
+	money = p.money
+	Workshop.mend(p, DATE)
+	T.equal(p.money, money + 92000)
+	T.equal(#car.record.setup.parts, 0)
+end)
+
 T.finish()

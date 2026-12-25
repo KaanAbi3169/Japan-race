@@ -25,7 +25,8 @@ export type Entrant = {
 	missed: boolean, -- drove on without the expected gate and has to go back; for the display
 	reward: "open" | "taken",
 	_grid: vector?,
-	_speed: number, -- m/s between the last two positions before green
+	_speed: number, -- m/s of the last movement before green
+	_movedAt: number, -- time of that movement
 	_position: vector?,
 	_time: number,
 	_driven: number, -- m, straight lines between the gates passed since the start line
@@ -67,6 +68,8 @@ local GAP = 0.4 -- s without a new position that count as lag
 local MAX_GAP = 5 -- s; whoever is gone longer has to drive back to the missed gate
 local DETOUR = 1.25 -- road between two known positions / straight line
 Race.FALSE_START_DISTANCE = 8 -- m away from the grid at green: disqualified, a run-up would beat every penalty
+Race.FALSE_START_SPEED = 8 -- m/s at green: the same, for a run-up timed to pass the own grid place
+local STANDS_AFTER = 0.5 -- s with the same position; positions may arrive less often than `sample` is called
 
 function Race.new(course: Course.Course, options: Options): Race
 	assert(options.laps >= 1 and options.laps % 1 == 0, "laps must be a positive integer")
@@ -112,6 +115,7 @@ function Race.join(race: Race, id: string, topSpeed: number)
 		_time = 0,
 		_driven = 0,
 		_speed = 0,
+		_movedAt = 0,
 	})
 end
 
@@ -227,13 +231,23 @@ function Race.sample(race: Race, id: string, position: vector, now: number)
 		if entrant.penalty == 0 and vector.magnitude(position - grid) > Race.JUMP_START_DISTANCE then
 			entrant.penalty = Race.JUMP_START_PENALTY
 		end
-		local rolling = previous and vector.magnitude(position - grid) > ROCKING
-		entrant._speed = if rolling then vector.magnitude(position - previous :: vector) / (now - before) else 0
+		if previous and position ~= previous then
+			local speed = vector.magnitude(position - previous) / (now - entrant._movedAt)
+			local rolling = speed > Race.FALSE_START_SPEED or vector.magnitude(position - grid) > ROCKING
+			entrant._speed, entrant._movedAt = if rolling then speed else 0, now
+		elseif not previous then
+			entrant._movedAt = now
+		elseif now - entrant._movedAt > STANDS_AFTER then
+			entrant._speed = 0
+		end
 	elseif
 		before <= race.greenAt
 		and previous
 		and entrant._grid
-		and vector.magnitude(previous - entrant._grid) > Race.FALSE_START_DISTANCE
+		and (
+			vector.magnitude(previous - entrant._grid) > Race.FALSE_START_DISTANCE
+			or entrant._speed > Race.FALSE_START_SPEED
+		)
 	then
 		entrant.status = "disqualified"
 		return

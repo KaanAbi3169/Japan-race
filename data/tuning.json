@@ -22,6 +22,11 @@
           "op": "mul",
           "path": "engine.bsfc",
           "value": 0.97
+        },
+        {
+          "op": "add",
+          "path": "engine.overheatTemperature",
+          "value": -3
         }
       ],
       "id": "engine_blueprint",
@@ -64,6 +69,11 @@
           "op": "mul",
           "path": "engine.inertia",
           "value": 0.92
+        },
+        {
+          "op": "mul",
+          "path": "engine.frictionTorque",
+          "value": 1.08
         }
       ],
       "id": "engine_forged",
@@ -292,7 +302,7 @@
         {
           "op": "curve",
           "points": [
-            [0, 1],
+            [0, 0.975],
             [0.5, 1.01],
             [1, 1.025]
           ]
@@ -350,7 +360,7 @@
         {
           "op": "curve",
           "points": [
-            [0, 1],
+            [0, 0.97],
             [0.5, 1.015],
             [1, 1.03]
           ]
@@ -419,6 +429,11 @@
           "op": "mul",
           "path": "engine.maxBoost",
           "value": 1.08
+        },
+        {
+          "op": "add",
+          "path": "engine.overheatTemperature",
+          "value": -3
         }
       ],
       "id": "ecu_stage1",
@@ -445,6 +460,11 @@
           "op": "mul",
           "path": "engine.maxBoost",
           "value": 1.15
+        },
+        {
+          "op": "add",
+          "path": "engine.overheatTemperature",
+          "value": -5
         }
       ],
       "id": "ecu_stage2",
@@ -474,6 +494,11 @@
           "op": "mul",
           "path": "engine.maxBoost",
           "value": 1.28
+        },
+        {
+          "op": "add",
+          "path": "engine.overheatTemperature",
+          "value": -7
         },
         {
           "op": "mul",
@@ -558,6 +583,11 @@
           "value": 0.68
         },
         {
+          "op": "mul",
+          "path": "engine.idleRpm",
+          "value": 1.12
+        },
+        {
           "op": "mass",
           "value": -4
         }
@@ -578,6 +608,11 @@
           "op": "mul",
           "path": "gearbox.clutchCapacity",
           "value": 1.45
+        },
+        {
+          "op": "mul",
+          "path": "gearbox.shiftTime",
+          "value": 1.02
         }
       ],
       "id": "clutch_sport",
@@ -600,7 +635,7 @@
         {
           "op": "mul",
           "path": "gearbox.shiftTime",
-          "value": 0.93
+          "value": 1.02
         },
         {
           "op": "mass",
@@ -1103,6 +1138,11 @@
           "op": "add",
           "path": "brakes.fadeEnd",
           "value": 140
+        },
+        {
+          "op": "mul",
+          "path": "brakes.coolingRate",
+          "value": 0.92
         }
       ],
       "id": "brake_pads_sport",
@@ -1284,6 +1324,11 @@
         {
           "op": "mass",
           "value": -9
+        },
+        {
+          "op": "add",
+          "path": "aero.dragArea",
+          "value": 0.006
         }
       ],
       "id": "wheels_forged",
@@ -1512,6 +1557,11 @@
         {
           "op": "massScale",
           "value": 0.965
+        },
+        {
+          "op": "mul",
+          "path": "cgHeight",
+          "value": 1.008
         }
       ],
       "id": "weight_interior",
@@ -1534,6 +1584,11 @@
           "op": "mul",
           "path": "cgHeight",
           "value": 0.985
+        },
+        {
+          "op": "add",
+          "path": "aero.dragArea",
+          "value": 0.01
         }
       ],
       "id": "weight_panels",
@@ -1556,6 +1611,11 @@
           "op": "mul",
           "path": "cgHeight",
           "value": 0.96
+        },
+        {
+          "op": "add",
+          "path": "aero.dragArea",
+          "value": 0.012
         }
       ],
       "id": "weight_race_shell",

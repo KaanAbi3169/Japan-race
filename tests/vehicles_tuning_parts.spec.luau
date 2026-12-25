@@ -212,6 +212,56 @@ local proofs: { [string]: Proof } = {
 	weight_race_shell = { metric = "to100", better = "lower", car = "kobune_piko" },
 }
 
+-- 1 = more is better, -1 = less is better. Paths that depend on taste are left out.
+local GOOD: { [string]: number } = {
+	["engine.frictionTorque"] = -1,
+	["engine.frictionPerRads"] = -1,
+	["engine.bsfc"] = -1,
+	["engine.idleRpm"] = -1,
+	["engine.spoolRate"] = 1,
+	["engine.boostThresholdRpm"] = -1,
+	["engine.boostFullRpm"] = -1,
+	["engine.overheatTemperature"] = 1,
+	["engine.coolingCapacity"] = 1,
+	["engine.inertia"] = -1,
+	["gearbox.shiftTime"] = -1,
+	["gearbox.efficiency"] = 1,
+	["brakes.coolingRate"] = 1,
+	["wheelInertiaFront"] = -1,
+	["wheelInertiaRear"] = -1,
+	["aero.dragArea"] = -1,
+	["cgHeight"] = -1,
+}
+-- Their gain is the loss: top speed against pull, comfort against roll, traction against turning.
+local BY_NATURE = {
+	"gearbox",
+	"final_drive",
+	"diff_front",
+	"diff_rear",
+	"diff_center",
+	"suspension",
+	"anti_roll",
+	"alignment",
+	"tires",
+}
+
+T.test("every part with an effect also makes something worse", function()
+	for _, part in Tuning.parts() do
+		local worse = part.cosmetic or table.find(BY_NATURE, part.slot) ~= nil
+		for _, effect in part.effects :: { any } do
+			if effect.op == "mass" then
+				worse = worse or effect.value > 0
+			elseif effect.op == "curve" then
+				worse = worse or effect.points[1][2] < 1
+			elseif effect.op == "mul" or effect.op == "add" then
+				local change = if effect.op == "mul" then effect.value - 1 else effect.value
+				worse = worse or change * (GOOD[effect.path] or 0) < 0
+			end
+		end
+		T.truthy(worse, part.id)
+	end
+end)
+
 local MIN_CHANGE = 0.002 -- relative; the simulation itself is deterministic
 
 local cache: { [string]: number } = {}

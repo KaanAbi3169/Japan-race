@@ -20,6 +20,7 @@ export type World = {
 	query: Types.GroundQuery,
 	dt: number,
 	time: number,
+	onStep: (() -> ())?,
 }
 
 export type Options = {
@@ -31,6 +32,7 @@ export type Options = {
 	assists: { [string]: any }?,
 	query: Types.GroundQuery?,
 	env: Types.Environment?,
+	onStep: (() -> ())?, -- called after every step; may yield, to spread a long run over many frames
 }
 
 -- Plane through the origin; heading of the car is -Z.
@@ -83,6 +85,7 @@ function ProvingGround.new(spec: Types.VehicleSpec, options: Options?): World
 		query = o.query or ProvingGround.plane(slope, o.surface or "asphalt"),
 		dt = o.dt or 1 / 60,
 		time = 0,
+		onStep = o.onStep,
 	}
 end
 
@@ -103,6 +106,9 @@ function ProvingGround.step(world: World)
 	world.controls.shiftUp = false
 	world.controls.shiftDown = false
 	world.time += world.dt
+	if world.onStep then
+		world.onStep()
+	end
 end
 
 function ProvingGround.run(world: World, seconds: number, each: ((World) -> boolean?)?)

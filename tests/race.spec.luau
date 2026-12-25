@@ -298,6 +298,37 @@ T.test("a run-up from behind the grid is disqualified", function()
 	T.equal(assert(Race.find(race, "a")).status, "disqualified")
 end)
 
+T.test("a run-up timed over the own grid place is disqualified at any sampling rate", function()
+	-- Full speed exactly on the grid place at green; positions arrive 20 times a second.
+	for _, rate in { 20, 60 } do
+		for _, speed in { 12, 30, 60 } do
+			local race = sprint(20)
+			Race.join(race, "a", 80)
+			Race.sample(race, "a", vector.create(0, 0, 10), 1)
+			for i = 10 * rate, 25 * rate do
+				local t = i / rate
+				local known = math.floor(t * 20 + 1e-6) / 20
+				Race.sample(race, "a", vector.create(0, 0, 10 + speed * math.min(5, 20 - known)), t)
+			end
+			T.equal(assert(Race.find(race, "a")).status, "disqualified", `{rate} Hz, {speed} m/s`)
+		end
+	end
+end)
+
+T.test("a slow roll over the line at green is a jump start, however often it is sampled", function()
+	for _, rate in { 20, 60 } do
+		local race = sprint(20)
+		Race.join(race, "a", 80)
+		for i = 19 * rate, 21 * rate do
+			local known = math.floor(i / rate * 20 + 1e-6) / 20
+			Race.sample(race, "a", vector.create(0, 0, 10 - 2 * math.max(0, known - 19.7)), i / rate)
+		end
+		local entrant = assert(Race.find(race, "a"))
+		T.equal(entrant.status, "racing")
+		T.equal(entrant.penalty, Race.JUMP_START_PENALTY, `{rate} Hz`)
+	end
+end)
+
 T.test("lag neither disqualifies nor loses gates", function()
 	local oval = Track.oval(Layout.OVAL)
 	for _, case in { { 8, 72, 3 }, { 8, 81, 2 }, { 16, 72, 2 }, { 32, 72, 1 }, { 32, 81, 0.8 }, { 8, 72, 4 } } do

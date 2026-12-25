@@ -13,9 +13,9 @@ local Garage: { [string]: { [string]: string } } = {
 		ja = "前輪駆動の軽い街乗りカー。直線ではなくコーナーの勢いで走らせる一台。",
 	},
 	["vehicle.tsurugane_setsuna_rs.description"] = {
-		en = "A turbocharged coupe with rear-wheel drive and four ring lamps. The boost arrives late and rewards a patient right foot.",
-		de = "Ein Turbo-Coupé mit Heckantrieb und vier Ringleuchten. Der Ladedruck kommt spät und belohnt einen geduldigen Gasfuß.",
-		ja = "4つのリングランプを持つ後輪駆動ターボクーペ。遅れて立ち上がるブーストを待てる者に応える。",
+		en = "A turbocharged coupe with rear-wheel drive and slim tail lamps that follow its shoulder line. The boost arrives late and rewards a patient right foot.",
+		de = "Ein Turbo-Coupé mit Heckantrieb und schmalen Rückleuchten, die der Schulterlinie folgen. Der Ladedruck kommt spät und belohnt einen geduldigen Gasfuß.",
+		ja = "ショルダーラインに沿う細いテールランプを持つ後輪駆動ターボクーペ。遅れて立ち上がるブーストを待てる者に応える。",
 	},
 	["vehicle.ridgemark_drover_70.description"] = {
 		en = "Seven litres, eight cylinders, rear-wheel drive. It has torque at any speed and never enough rear tire.",

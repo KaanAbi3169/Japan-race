@@ -211,8 +211,8 @@ T.test("performance index: better in any discipline means a higher index", funct
 		T.truthy(Performance.index(better) > 500, key)
 	end
 	local weak = table.clone(base)
-	weak.lateralG, weak.lateralLimitReached = 0.5, false
-	T.truthy(Performance.index(weak) > 480, "a grip figure limited by power must not lower the index")
+	weak.lateralG, weak.lateralLimitReached, weak.tireGrip = 0.5, false, 0.9
+	T.equal(Performance.index(weak), 500, "a grip figure limited by power must not lower the index")
 	local slow = table.clone(base)
 	slow.to100 = nil
 	T.truthy(Performance.index(slow) < 300, "a car that never reaches 100 km/h")

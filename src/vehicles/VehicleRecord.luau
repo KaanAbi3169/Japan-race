@@ -411,6 +411,28 @@ local function push(list: { any }, item: any)
 	end
 end
 
+-- The price paid for a part that is still in the car stays known, however often the others are changed.
+local function pushTuning(record: Record, item: any)
+	local list = record.tuningHistory
+	table.insert(list, item)
+	if #list <= VehicleRecord.MAX_HISTORY then
+		return
+	end
+	local needed: { [string]: number } = {}
+	for i, change in list do
+		if change.action == "install" and table.find(record.setup.parts, change.part) then
+			needed[change.part] = i
+		end
+	end
+	for i, change in list do
+		if needed[change.part] ~= i then
+			table.remove(list, i)
+			return
+		end
+	end
+	table.remove(list, 1)
+end
+
 export type NewRecord = {
 	id: string, -- unique, from the server
 	serial: number, -- unique per model
@@ -516,7 +538,7 @@ function VehicleRecord.changePart(
 		assert(index, `part "{part}" is not installed`)
 		table.remove(r.setup.parts, index)
 	end
-	push(r.tuningHistory, { date = date, odometer = r.odometer, part = part, action = action, cost = cost })
+	pushTuning(r, { date = date, odometer = r.odometer, part = part, action = action, cost = cost })
 	r.totals.tuning += 1
 	return finish(r)
 end
