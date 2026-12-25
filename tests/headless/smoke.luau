@@ -1529,6 +1529,58 @@ scenario("forged races", function(place)
 	)
 end)
 
+scenario("reset before a gate", function(place)
+	for _, before in { 0.3, 2 } do
+		local rig = start(place)
+		seed(rig, 101, "veltrani_falcetta", 1_000_000)
+		local client = rig:join("phone", 101, { locale = "en-us", input = "Touch", viewport = PHONE, insets = INSETS })
+		local log = toGrid(rig, client, "quarter_mile")
+		-- creeps from the grid, 3.5 m before the line, and stops
+		local home, driven = rig:car(client).p, 0
+		rig:run(4, function()
+			driven = math.min(3.5 - before, driven + 1 / 60)
+			jump(rig, client, home - vector.create(0, 0, driven))
+			client.peer.physics:assembly(rig:car(client).root._i).motion.lin = vector.zero
+			return false
+		end)
+		press(client, "touch.gas", 0.5, 0.05)
+		remotesOf(client).RequestReset:FireServer("upright")
+		rig:run(40, function()
+			return log.result ~= nil
+		end)
+		check(
+			`reset {before} m before the line: the line counts`,
+			log.result ~= nil and log.result.reward > 0,
+			log.result and log.result.status
+		)
+		noErrors(rig)
+	end
+end)
+
+-- A whole lap at a speed the car cannot reach, but below what drag alone would allow
+scenario("too fast on the oval", function(place)
+	local rig = start(place)
+	local client = phone(rig, "phone", 101)
+	local log = toGrid(rig, client, "oval_lap")
+	local peer = client.peer
+	local Track = peer:require(peer.game, "@game/ReplicatedStorage/Redline/world/Track")
+	local track = peer:require(peer.game, "@game/ReplicatedStorage/Redline/world/ProvingGroundLayout").generate().track
+	local s, u = Track.locate(track, rig:car(client).p)
+	local v = 0
+	rig:run(100, function(t)
+		v = math.min(86, v + (if t < 14 then 5 else 12) / 60)
+		s += v / 60
+		local up = Track.normal(track, s, u)
+		local right = vector.normalize(vector.cross(Track.forward((Track.state(track, s))), up))
+		local body = peer.physics:assembly(rig:car(client).root._i)
+		local p = Track.point(track, s, u) + up * 0.47
+		peer.physics:pose(body, rig.place.G.CFrame.fromMatrix(p / 0.28, right, up))
+		body.motion.lin, body.motion.ang = vector.cross(up, right) * v / 0.28, vector.zero
+		return log.result ~= nil
+	end)
+	check("no prize", log.result ~= nil and log.result.reward == 0, log.result and log.result.status)
+end)
+
 scenario("prize when leaving", function(place)
 	for _, how in { "leave", "shutdown" } do
 		local rig = start(place)

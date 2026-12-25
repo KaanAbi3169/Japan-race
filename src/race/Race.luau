@@ -13,7 +13,7 @@ local Course = require("./Course")
 export type Status = "racing" | "finished" | "retired" | "disqualified"
 export type Entrant = {
 	id: string,
-	topSpeed: number, -- m/s, bound that includes slopes and slipstream
+	topSpeed: number, -- m/s on the level; SPEED_MARGIN covers slopes and slipstream
 	quarterMile: number?, -- s, best simulated run of this car from standstill
 	status: Status,
 	lap: number, -- current lap, 1 = first
@@ -66,6 +66,7 @@ local ROCKING = 0.15 -- m a waiting car may sway; about a quarter of a second of
 local SPEED_MARGIN = 1.1
 local TIME_MARGIN = 0.5 -- s, jitter of the measured time
 local QUARTER_MILE = 402.336 -- m
+local AVERAGE_MARGIN = 1.05 -- of the top speed over the rest: tow and slopes help, reaching it takes long
 local BEST_CASE = 0.85 -- of the simulated quarter mile: tow, slope, a better start
 local GAP = 0.4 -- s without a new position that count as lag
 local MAX_GAP = 5 -- s; whoever is gone longer has to drive back to the missed gate
@@ -138,7 +139,7 @@ local function pass(race: Race, entrant: Entrant, at: number)
 		local fastest = entrant._driven / (entrant.topSpeed * SPEED_MARGIN) - TIME_MARGIN
 		local quarter = entrant.quarterMile
 		if quarter and entrant._driven > QUARTER_MILE - 1 then
-			local rest = math.max(0, entrant._driven - QUARTER_MILE) / (entrant.topSpeed * SPEED_MARGIN)
+			local rest = math.max(0, entrant._driven - QUARTER_MILE) / (entrant.topSpeed * AVERAGE_MARGIN)
 			fastest = math.max(fastest, quarter * BEST_CASE + rest)
 		end
 		if at - race.greenAt < fastest then

@@ -745,7 +745,7 @@ function GameServer.start()
 			end
 			return {
 				rating = rated.rating,
-				topSpeed = MovementValidator.topSpeedBound(car.spec),
+				topSpeed = rated.topSpeed or MovementValidator.topSpeedBound(car.spec),
 				quarterMile = rated.quarterMile,
 			},
 				nil
@@ -782,7 +782,8 @@ function GameServer.start()
 			end
 			-- The client owns the car: only positions the validator had no objection to are evidence.
 			local validator = visit.validator
-			return if validator then validator.accepted else nil
+			-- Right after a placement that is the place the server chose, so a gate just ahead still counts.
+			return if validator then validator.accepted or validator.expected else nil
 		end,
 		send = function(racer, message)
 			local visit = visitOf(racer)

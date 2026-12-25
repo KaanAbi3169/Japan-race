@@ -264,6 +264,7 @@ T.test("a reset cannot delete a crash that is still being examined", function()
 	local loss, push = ImpactReport.settle(watch, vector.zero)
 	T.near(loss, 29, 1.5)
 	T.near(vector.dot(push, BACK), 1, 1e-6)
+	T.truthy(ImpactReport.isLate(watch, 28), "its report comes too late and must not count again")
 end)
 
 T.finish()

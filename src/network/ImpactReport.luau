@@ -162,7 +162,9 @@ function ImpactReport.settle(watch: SpeedWatch, velocity: vector): (number, vect
 		return 0, push
 	end
 	-- Damage goes by energy: what the applied impact has not dissipated yet.
-	return math.sqrt(loss * loss - credit * credit), push
+	local rest = math.sqrt(loss * loss - credit * credit)
+	watch.inferred, watch.inferredLeft = rest, MEMORY -- its report may still arrive
+	return rest, push
 end
 
 --[[
@@ -208,7 +210,6 @@ function ImpactReport.watch(watch: SpeedWatch, velocity: vector, dt: number, fro
 	if loss <= 0 then
 		return nil, nil
 	end
-	watch.inferred, watch.inferredLeft = loss, MEMORY
 	return loss, push
 end
 

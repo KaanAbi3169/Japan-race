@@ -23,6 +23,7 @@ export type Rated = {
 	index: number,
 	rating: Performance.Rating,
 	quarterMile: number?, -- s, nil when the car never got that far
+	topSpeed: number?, -- m/s, simulated on the level; nil when the measurement failed
 }
 type Job = { key: string, spec: PhysicsTypes.VehicleSpec, fallback: number, owners: { [Player]: boolean } }
 type Fields = {
@@ -66,8 +67,13 @@ function Ratings.key(id: string, setup: string): string
 	return `{id}|{SetupCodec.encode({ parts = parts, settings = decoded.settings })}`
 end
 
-local function rated(index: number, quarterMile: number?): Rated
-	return { index = math.round(index), rating = Performance.rating(index), quarterMile = quarterMile }
+local function rated(index: number, result: Performance.Result?): Rated
+	return {
+		index = math.round(index),
+		rating = Performance.rating(index),
+		quarterMile = if result then result.quarterMile else nil,
+		topSpeed = if result then result.topSpeed else nil,
+	}
 end
 
 local function measure(job: Job): Rated
@@ -84,7 +90,7 @@ local function measure(job: Job): Rated
 			end
 		end,
 	})
-	return rated(Performance.index(result), result.quarterMile)
+	return rated(Performance.index(result), result)
 end
 
 local function work(self: Ratings)
@@ -127,8 +133,7 @@ function Ratings.get(self: Ratings, owner: Player, id: string, setup: string, sp
 	local stock = Catalog.performanceIndex(id)
 	local key = Ratings.key(id, setup)
 	if stock and key == `{id}|` then
-		local measured = Catalog.performance(id)
-		return rated(stock, if measured then measured.quarterMile else nil)
+		return rated(stock, Catalog.performance(id))
 	end
 	local known = self._known[key]
 	if known then
