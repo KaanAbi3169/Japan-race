@@ -418,7 +418,7 @@
     "Runs in the luau CLI.",
     "Cleanup releases every connection."
    ],
-   "status": "accepted",
+   "status": "in_review",
    "evidence": [
     "docs/CORE.md",
     "tests/core_services.spec.luau",
@@ -426,7 +426,7 @@
     "commit:f97cd55"
    ],
    "blocker": null,
-   "acceptedBy": "RJ-092"
+   "acceptedBy": null
   },
   {
    "id": "T-01-02",

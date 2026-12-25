@@ -29,19 +29,19 @@
 * **T-00-07** Dry-run capable publish workflow (Security & Compliance Engineer)
 * **T-01-01** Core runtime: signals, scheduler, services, logging, random (Architecture Reviewer)
 * **T-01-02** Shared units and types (Architecture Reviewer)
+* **T-01-04** Network protocol validation helpers (Multiplayer QA Engineer)
 * **T-02-01** Vehicle physics core (Physics Mathematics Reviewer)
 * **T-02-08** Virtual proving ground (Vehicle Physics QA Engineer)
 * **T-03-01** Impact, component and wear model (Collision QA Specialist)
+* **T-04-01** Vehicle data schema and catalog of fictional cars (Automotive Accuracy Reviewer)
+* **T-04-09** Tuning parts with real physics inputs (Automotive Accuracy Reviewer)
 
 ## In progress
 
-* **T-01-04** Network protocol validation helpers (Multiplayer Architect)
 * **T-01-05** Roblox boot path and service adapters (Integration Manager)
 * **T-02-09** Vehicle controller and proving ground in Roblox (Integration Manager)
-* **T-04-01** Vehicle data schema and catalog of fictional cars (Vehicle Dynamics Engineer)
 * **T-04-03** Hero car exterior model (Exterior Modeling Agent)
 * **T-04-06** Reproducible Blender export to chunked mesh modules (Blender Automation Engineer)
-* **T-04-09** Tuning parts with real physics inputs (Vehicle Customization Designer)
 
 ## Blocked
 
@@ -83,7 +83,7 @@
 | T-01-01 Core runtime: signals, scheduler, services, logging, random | in review | Chief Software Architect | Architecture Reviewer | T-00-02 |
 | T-01-02 Shared units and types | in review | Chief Software Architect | Architecture Reviewer | T-00-02 |
 | T-01-03 Versioned profile schema and migration | ready | Persistence & Database Engineer | Multiplayer QA Engineer | T-01-01 |
-| T-01-04 Network protocol validation helpers | in progress | Multiplayer Architect | Multiplayer QA Engineer | T-01-01 |
+| T-01-04 Network protocol validation helpers | in review | Multiplayer Architect | Multiplayer QA Engineer | T-01-01 |
 | T-01-05 Roblox boot path and service adapters | in progress | Integration Manager | Architecture Reviewer | T-01-01, T-01-02 |
 | T-01-06 Localisation base with German, English, Japanese | ready | Accessibility & Localization Engineer | Player Experience Reviewer | T-01-01 |
 
@@ -122,7 +122,7 @@
 
 | Task | Status | Owner | Reviewer | Depends on |
 |---|---|---|---|---|
-| T-04-01 Vehicle data schema and catalog of fictional cars | in progress | Vehicle Dynamics Engineer | Automotive Accuracy Reviewer | T-02-01 |
+| T-04-01 Vehicle data schema and catalog of fictional cars | in review | Vehicle Dynamics Engineer | Automotive Accuracy Reviewer | T-02-01 |
 | T-04-02 Design sheets for manufacturers and hero car | ready | Automotive Design Director | Creative Director | - |
 | T-04-03 Hero car exterior model | in progress | Exterior Modeling Agent | Asset Topology Inspector | - |
 | T-04-04 Hero car interior and cockpit view | planned | Interior Modeling Agent | Visual Inspector | T-04-03 |
@@ -130,7 +130,7 @@
 | T-04-06 Reproducible Blender export to chunked mesh modules | in progress | Blender Automation Engineer | Asset Topology Inspector | T-00-02 |
 | T-04-07 Paint, rubber, glass and light materials | planned | Texture & Material Artist | Visual Inspector | T-04-03 |
 | T-04-08 Asset validator and manifests | planned | Asset Validation Engineer | Independent Quality Auditor | T-04-06 |
-| T-04-09 Tuning parts with real physics inputs | in progress | Vehicle Customization Designer | Automotive Accuracy Reviewer | T-04-01 |
+| T-04-09 Tuning parts with real physics inputs | in review | Vehicle Customization Designer | Automotive Accuracy Reviewer | T-04-01 |
 | T-04-10 Engine and tire sound from telemetry | planned | Automotive Audio Specialist | Automotive Accuracy Reviewer | T-02-09, T-04-01 |
 | T-04-11 Vehicle production line for the first five cars | planned | Automotive Design Director | Visual Inspector | T-04-03, T-04-06, T-04-08 |
 
