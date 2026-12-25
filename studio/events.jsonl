@@ -23,3 +23,6 @@
 {"time": "2026-12-25T10:30:53Z", "agent": "security-reviewer", "roles": ["RJ-064"], "task": "T-02-09", "event": "reviewed", "note": "ACCEPT WITH CONDITIONS, 5 high and 7 medium findings"}
 {"time": "2026-12-25T10:30:53Z", "agent": "roblox-runtime", "roles": ["RJ-008"], "task": "T-02-09", "event": "started", "note": "fixing security review findings"}
 {"time": "2026-12-25T10:30:53Z", "agent": "main-session", "roles": ["RJ-059"], "task": "T-01-03", "event": "handed_over", "note": "player profile and session lock, 19 tests"}
+{"time": "2026-12-25T10:31:17Z", "agent": "runtime-api-reviewer", "roles": ["RJ-092"], "task": "T-02-09", "event": "reviewed", "note": "ACCEPT WITH CONDITIONS, 4 blocking findings before a phone test"}
+{"time": "2026-12-25T10:31:17Z", "agent": "runtime-api-reviewer", "roles": ["RJ-092"], "task": "T-00-02", "event": "rejected", "note": "src/roblox missing in the layer diagram"}
+{"time": "2026-12-25T10:32:43Z", "agent": "main-session", "roles": ["RJ-023"], "task": "T-03-06", "event": "handed_over", "note": "workshop and dealer rules, 7 tests"}

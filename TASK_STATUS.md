@@ -10,12 +10,11 @@
 2. **T-02-03** Tire model review and sweep (Tire Physics Specialist; unlocks 21)
 3. **T-02-02** Independent physics test suite (Vehicle Physics QA Engineer; unlocks 0)
 4. **T-04-02** Design sheets for manufacturers and hero car (Automotive Design Director; unlocks 0)
-5. **T-03-06** Inspection, repair and replacement (Repair System Architect; unlocks 22)
-6. **T-00-09** Security and permission baseline (Security & Compliance Engineer; unlocks 0)
-7. **T-02-04** Suspension model separated and verified (Suspension Engineer; unlocks 0)
-8. **T-02-06** Aero, brakes and assists verification (Braking & Driving Assists Engineer; unlocks 0)
-9. **T-02-13** Physics performance benchmark (Performance Engineer; unlocks 0)
-10. **T-01-06** Localisation base with German, English, Japanese (Accessibility & Localization Engineer; unlocks 0)
+5. **T-00-09** Security and permission baseline (Security & Compliance Engineer; unlocks 0)
+6. **T-02-04** Suspension model separated and verified (Suspension Engineer; unlocks 0)
+7. **T-02-06** Aero, brakes and assists verification (Braking & Driving Assists Engineer; unlocks 0)
+8. **T-02-13** Physics performance benchmark (Performance Engineer; unlocks 0)
+9. **T-01-06** Localisation base with German, English, Japanese (Accessibility & Localization Engineer; unlocks 0)
 
 ## Waiting for independent review
 
@@ -33,6 +32,7 @@
 * **T-02-01** Vehicle physics core (Physics Mathematics Reviewer)
 * **T-02-08** Virtual proving ground (Vehicle Physics QA Engineer)
 * **T-03-01** Impact, component and wear model (Collision QA Specialist)
+* **T-03-06** Inspection, repair and replacement (World & Gameplay QA Engineer)
 * **T-04-01** Vehicle data schema and catalog of fictional cars (Automotive Accuracy Reviewer)
 * **T-04-09** Tuning parts with real physics inputs (Automotive Accuracy Reviewer)
 
@@ -114,7 +114,7 @@
 | T-03-03 Deterministic body deformation | planned | Body Deformation Engineer | Collision QA Specialist | T-03-01, T-04-03 |
 | T-03-04 Detachable parts, glass, sparks and debris | planned | Destruction & Debris Specialist | Collision QA Specialist | T-03-02, T-04-03 |
 | T-03-05 Long-term wear and maintenance | planned | Vehicle Reliability Engineer | Vehicle Physics QA Engineer | T-03-01, T-02-07 |
-| T-03-06 Inspection, repair and replacement | ready | Repair System Architect | World & Gameplay QA Engineer | T-03-01 |
+| T-03-06 Inspection, repair and replacement | in review | Repair System Architect | World & Gameplay QA Engineer | T-03-01 |
 | T-03-07 Damage codec and late-join sync | planned | Damage Synchronization Engineer | Multiplayer QA Engineer | T-01-04, T-03-01 |
 | T-03-08 Crash matrix from 5 to 250 km/h | planned | Collision QA Specialist | Vehicle Physics QA Engineer | T-03-02, T-03-03 |
 

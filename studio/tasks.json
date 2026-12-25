@@ -945,8 +945,11 @@
     "Quote equals price.",
     "Repair never exceeds built state."
    ],
-   "status": "ready",
-   "evidence": [],
+   "status": "in_review",
+   "evidence": [
+    "tests/profile_workshop.spec.luau",
+    "commit:f9444a7"
+   ],
    "blocker": null,
    "acceptedBy": null
   },
