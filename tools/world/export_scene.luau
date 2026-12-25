@@ -10,7 +10,8 @@ local FirstDistrict = require("../../src/world/roads/FirstDistrict")
 local FirstDistrictGround = require("../../src/world/ground/FirstDistrictGround")
 local Ground = require("../../src/world/ground/Ground")
 local RoadNetwork = require("../../src/world/roads/RoadNetwork")
-local RoadParts = require("../../src/world/ground/RoadParts")
+local Town = require("../../src/world/buildings/Town")
+local World = require("../../src/world/World")
 
 local net = RoadNetwork.build(FirstDistrict)
 local ground = Ground.build(net, FirstDistrictGround)
@@ -26,7 +27,7 @@ for i, y in ground.water do
 end
 table.insert(out, `v {table.concat(water, " ")}`)
 local byStyle: { [string]: { string } } = {}
-for _, p in RoadParts.generate(net, ground) do
+for _, p in World.build(World.load("district")) do
 	local list = byStyle[p.style] or {}
 	byStyle[p.style] = list
 	local numbers: { string } = {}
@@ -39,7 +40,8 @@ for _, p in RoadParts.generate(net, ground) do
 	)
 end
 for style, list in byStyle do
-	table.insert(out, `s {style}`)
+	local look = (Town.STYLES :: any)[style]
+	table.insert(out, if look then `s {style} {table.concat(look.color, " ")}` else `s {style}`)
 	table.insert(out, table.concat(list, "\n"))
 end
 print(table.concat(out, "\n"))

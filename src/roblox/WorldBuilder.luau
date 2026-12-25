@@ -9,6 +9,7 @@ local Localization = require("./Localization")
 local Primitives = require("../world/Primitives")
 local Protocol = require("../network/Protocol")
 local SurfaceTags = require("./SurfaceTags")
+local Town = require("../world/buildings/Town")
 
 local WorldBuilder = {}
 
@@ -57,7 +58,26 @@ local STYLES: { [string]: Style } = {
 	mast = { color = rgb(96, 100, 106), material = Enum.Material.Metal },
 	lamp = { color = rgb(255, 238, 206), material = Enum.Material.Neon },
 }
+for name, style in Town.STYLES do
+	if STYLES[name] then
+		continue -- shared with the roads: street lamps
+	end
+	local color = style.color
+	STYLES[name] = {
+		color = rgb(color[1], color[2], color[3]),
+		material = (Enum.Material :: any)[style.material],
+		transparency = style.transparency,
+		reflectance = style.reflectance,
+		damage = style.damage,
+	}
+end
 local UNKNOWN: Style = { color = rgb(255, 0, 255), material = Enum.Material.SmoothPlastic }
+
+-- Dark letters on light signs
+local function textColor(background: Color3): Color3
+	local light = 0.3 * background.R + 0.59 * background.G + 0.11 * background.B
+	return if light > 0.55 then rgb(24, 26, 32) else rgb(240, 242, 246)
+end
 
 local function addText(part: BasePart, text: string)
 	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
@@ -69,7 +89,7 @@ local function addText(part: BasePart, text: string)
 		local label = Instance.new("TextLabel")
 		label.Size = UDim2.fromScale(1, 1)
 		label.BackgroundTransparency = 1
-		label.TextColor3 = rgb(240, 242, 246)
+		label.TextColor3 = textColor(part.Color)
 		label.Font = Enum.Font.Michroma
 		label.TextScaled = true
 		label.Text = Localization.text(text, "en")

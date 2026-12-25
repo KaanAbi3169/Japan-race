@@ -13,6 +13,7 @@ local RoadNetwork = require("./roads/RoadNetwork")
 local RoadParts = require("./ground/RoadParts")
 local RoadSurface = require("./roads/RoadSurface")
 local RoadTypes = require("./roads/RoadTypes")
+local Town = require("./buildings/Town")
 local Track = require("./Track")
 
 export type Id = "district" | "proving_ground"
@@ -110,7 +111,12 @@ function World.build(world: World): ({ Primitives.Primitive }, Ground.Ground?)
 	local net, layout = world.network, world.provingGround
 	if net then
 		local ground = Ground.build(net, FirstDistrictGround)
-		return RoadParts.generate(net, ground), ground
+		local primitives = RoadParts.generate(net, ground)
+		local town = Town.generate(net, function(x: number, z: number): number
+			return Ground.height(ground, x, z)
+		end)
+		table.move(town.primitives, 1, #town.primitives, #primitives + 1, primitives)
+		return primitives, ground
 	end
 	return (layout :: ProvingGroundLayout.Layout).primitives, nil
 end
