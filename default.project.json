@@ -13,6 +13,7 @@
         "vehicles": { "$path": "src/vehicles" },
         "damage": { "$path": { "optional": "src/damage" } },
         "profile": { "$path": "src/profile" },
+        "race": { "$path": "src/race" },
         "world": { "$path": "src/world" },
         "network": { "$path": "src/network" },
         "roblox": { "$path": "src/roblox" }

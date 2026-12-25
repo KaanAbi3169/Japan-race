@@ -26,3 +26,5 @@
 {"time": "2026-12-25T10:31:17Z", "agent": "runtime-api-reviewer", "roles": ["RJ-092"], "task": "T-02-09", "event": "reviewed", "note": "ACCEPT WITH CONDITIONS, 4 blocking findings before a phone test"}
 {"time": "2026-12-25T10:31:17Z", "agent": "runtime-api-reviewer", "roles": ["RJ-092"], "task": "T-00-02", "event": "rejected", "note": "src/roblox missing in the layer diagram"}
 {"time": "2026-12-25T10:32:43Z", "agent": "main-session", "roles": ["RJ-023"], "task": "T-03-06", "event": "handed_over", "note": "workshop and dealer rules, 7 tests"}
+{"time": "2026-12-25T10:34:04Z", "agent": "damage-reviewer", "roles": ["RJ-086"], "task": "T-03-01", "event": "accepted", "note": "re-review of 1768be4: ACCEPT, offline only"}
+{"time": "2026-12-25T10:34:04Z", "agent": "main-session", "roles": ["RJ-050"], "task": "T-07-01", "event": "started", "note": "race rules with 7 tests, server wiring open"}

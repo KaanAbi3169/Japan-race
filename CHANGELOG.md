@@ -10,6 +10,7 @@ Format: newest first. Only what exists in the repository. "Offline" means checke
 * Virtual proving ground for simulated performance values.
 * Core runtime services with offline tests.
 * Damage, failure and repair model with offline tests.
+* Player profiles with session-locked storage, workshop and dealer rules, race referee and rewards. Pure code with offline tests, not wired into the server yet.
 * Seven fictional cars, 52 functional tuning parts, vehicle records and data export.
 * Roblox runtime: chassis adapter, proving ground, touch controls, HUD, server checks. Builds and type-checks only.
 * Pinned toolchain and one-command check.
@@ -19,5 +20,5 @@ Format: newest first. Only what exists in the repository. "Offline" means checke
 ### Not verified yet
 
 * No part has run in Roblox Studio or on a device.
-* Core passed its independent review (offline). Physics, damage, vehicles and the Roblox runtime are under review.
+* Core passed its independent review (offline). Damage passed as well. Physics fixes and vehicles are under review; the Roblox runtime is being corrected after two reviews.
 * Nothing has been published to Roblox.
