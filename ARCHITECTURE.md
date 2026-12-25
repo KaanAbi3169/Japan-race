@@ -9,6 +9,8 @@ Status: binding contract for all modules. Change it only through the Chief Softw
         \     /
       src/network                  wire formats + validation (pure)
           |
+      src/profile                  player save data, session lock (pure)
+          |
  src/vehicles  src/damage  src/world   domain packages (pure Luau, SI units)
           \      |      /
             src/physics             vehicle simulation (pure)

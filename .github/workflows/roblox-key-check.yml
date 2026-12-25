@@ -13,17 +13,11 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Check key
         env:
           ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
-          ROBLOX_APIKEY: ${{ secrets.ROBLOX_APIKEY }}
-          ROBLOX_KEY: ${{ secrets.ROBLOX_KEY }}
-          ROBLOX_API: ${{ secrets.ROBLOX_API }}
-          ROBLOX_OPEN_CLOUD_KEY: ${{ secrets.ROBLOX_OPEN_CLOUD_KEY }}
-          ROBLOX_OPEN_CLOUD_API_KEY: ${{ secrets.ROBLOX_OPEN_CLOUD_API_KEY }}
-          ROBLOX: ${{ secrets.ROBLOX }}
-          API_KEY: ${{ secrets.API_KEY }}
-          RBX_API_KEY: ${{ secrets.RBX_API_KEY }}
           ROBLOX_PLACE_ID: ${{ secrets.ROBLOX_PLACE_ID || vars.ROBLOX_PLACE_ID }}
           ROBLOX_UNIVERSE_ID: ${{ secrets.ROBLOX_UNIVERSE_ID || vars.ROBLOX_UNIVERSE_ID }}
         run: python3 tools/roblox/check_key.py

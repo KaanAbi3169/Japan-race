@@ -12,6 +12,7 @@
         "physics": { "$path": "src/physics" },
         "vehicles": { "$path": "src/vehicles" },
         "damage": { "$path": { "optional": "src/damage" } },
+        "profile": { "$path": "src/profile" },
         "world": { "$path": "src/world" },
         "network": { "$path": "src/network" },
         "roblox": { "$path": "src/roblox" }
