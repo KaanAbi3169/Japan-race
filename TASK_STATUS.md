@@ -2,7 +2,7 @@
 
 <!-- Generated from studio/tasks.json by tools/studio/tasks.py. Do not edit. -->
 
-0 of 86 tasks accepted. Only accepted tasks count as progress: accepted means evidence exists and a role other than the owner confirmed it.
+2 of 86 tasks accepted. Only accepted tasks count as progress: accepted means evidence exists and a role other than the owner confirmed it.
 
 ## Next up
 
@@ -19,13 +19,11 @@
 ## Waiting for independent review
 
 * **T-00-01** Pinned toolchain and one-command check (Automated Testing Engineer)
-* **T-00-02** Architecture contract (Architecture Reviewer)
 * **T-00-03** Agent registry with generator and drift check (Independent Quality Auditor)
 * **T-00-04** Task graph, validation and ready queue (Independent Quality Auditor)
 * **T-00-05** REDLINE Development Center dashboard (UI/UX Director)
 * **T-00-06** CI workflow on GitHub (GitHub & Repository Manager)
 * **T-00-07** Dry-run capable publish workflow (Security & Compliance Engineer)
-* **T-01-01** Core runtime: signals, scheduler, services, logging, random (Architecture Reviewer)
 * **T-01-02** Shared units and types (Architecture Reviewer)
 * **T-01-03** Versioned profile schema and migration (Multiplayer QA Engineer)
 * **T-01-04** Network protocol validation helpers (Multiplayer QA Engineer)
@@ -62,12 +60,12 @@
 | 9 Story | First chapter playable and consistent, free of charge. | 0 of 2 | open |
 | 10 Release | Audited candidate with rehearsed rollback. | 0 of 3 | open |
 
-## Phase 0: Infrastructure (0 of 9 accepted)
+## Phase 0: Infrastructure (1 of 9 accepted)
 
 | Task | Status | Owner | Reviewer | Depends on |
 |---|---|---|---|---|
 | T-00-01 Pinned toolchain and one-command check | in review | Build & DevOps Engineer | Automated Testing Engineer | - |
-| T-00-02 Architecture contract | in review | Chief Software Architect | Architecture Reviewer | - |
+| T-00-02 Architecture contract | accepted | Chief Software Architect | Architecture Reviewer | - |
 | T-00-03 Agent registry with generator and drift check | in review | Development Coordinator | Independent Quality Auditor | - |
 | T-00-04 Task graph, validation and ready queue | in review | Development Coordinator | Independent Quality Auditor | T-00-03 |
 | T-00-05 REDLINE Development Center dashboard | in review | Development Coordinator | UI/UX Director | T-00-03, T-00-04 |
@@ -76,11 +74,11 @@
 | T-00-08 Create Roblox staging experience, API key and GitHub environments | blocked | Roblox Publishing Engineer | Security & Compliance Engineer | T-00-07 |
 | T-00-09 Security and permission baseline | ready | Security & Compliance Engineer | Independent Quality Auditor | T-00-06 |
 
-## Phase 1: Core (0 of 6 accepted)
+## Phase 1: Core (1 of 6 accepted)
 
 | Task | Status | Owner | Reviewer | Depends on |
 |---|---|---|---|---|
-| T-01-01 Core runtime: signals, scheduler, services, logging, random | in review | Chief Software Architect | Architecture Reviewer | T-00-02 |
+| T-01-01 Core runtime: signals, scheduler, services, logging, random | accepted | Chief Software Architect | Architecture Reviewer | T-00-02 |
 | T-01-02 Shared units and types | in review | Chief Software Architect | Architecture Reviewer | T-00-02 |
 | T-01-03 Versioned profile schema and migration | in review | Persistence & Database Engineer | Multiplayer QA Engineer | T-01-01 |
 | T-01-04 Network protocol validation helpers | in review | Multiplayer Architect | Multiplayer QA Engineer | T-01-01 |

@@ -7,7 +7,7 @@
 local MeshCodec = {}
 
 MeshCodec.MAX_TRIANGLES = 20000
--- The contract allows 65 535, but EditableMesh stops at 60 000 (engine reference, "Limitations").
+-- The index type allows 65 535, but EditableMesh stops at 60 000 (engine reference, "Limitations").
 MeshCodec.MAX_VERTICES = 60000
 
 export type Part = {

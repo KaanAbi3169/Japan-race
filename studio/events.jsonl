@@ -28,3 +28,5 @@
 {"time": "2026-12-25T10:32:43Z", "agent": "main-session", "roles": ["RJ-023"], "task": "T-03-06", "event": "handed_over", "note": "workshop and dealer rules, 7 tests"}
 {"time": "2026-12-25T10:34:04Z", "agent": "damage-reviewer", "roles": ["RJ-086"], "task": "T-03-01", "event": "accepted", "note": "re-review of 1768be4: ACCEPT, offline only"}
 {"time": "2026-12-25T10:34:04Z", "agent": "main-session", "roles": ["RJ-050"], "task": "T-07-01", "event": "started", "note": "race rules with 7 tests, server wiring open"}
+{"time": "2026-12-25T10:37:25Z", "agent": "runtime-api-reviewer", "roles": ["RJ-092"], "task": "T-00-02", "event": "accepted", "note": "re-check at f336b94: ACCEPT"}
+{"time": "2026-12-25T10:37:25Z", "agent": "profile-race-reviewer", "roles": ["RJ-076"], "task": "T-01-03", "event": "started", "note": "independent review of profile, workshop and race"}

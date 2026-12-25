@@ -231,13 +231,14 @@
     "Layers, units, frames, damage channel and mesh format are defined.",
     "Pure packages have no Roblox dependency."
    ],
-   "status": "in_review",
+   "status": "accepted",
    "evidence": [
     "ARCHITECTURE.md",
-    "commit:d946de7"
+    "commit:d946de7",
+    "commit:f336b94"
    ],
    "blocker": null,
-   "acceptedBy": null
+   "acceptedBy": "RJ-092"
   },
   {
    "id": "T-00-03",
@@ -418,7 +419,7 @@
     "Runs in the luau CLI.",
     "Cleanup releases every connection."
    ],
-   "status": "in_review",
+   "status": "accepted",
    "evidence": [
     "docs/CORE.md",
     "tests/core_services.spec.luau",
@@ -426,7 +427,7 @@
     "commit:f97cd55"
    ],
    "blocker": null,
-   "acceptedBy": null
+   "acceptedBy": "RJ-092"
   },
   {
    "id": "T-01-02",
@@ -471,7 +472,9 @@
    "evidence": [
     "tests/profile_data.spec.luau",
     "tests/profile_store.spec.luau",
-    "commit:577ae8a"
+    "commit:577ae8a",
+    "tests/profile_sessions.spec.luau",
+    "commit:f336b94"
    ],
    "blocker": null,
    "acceptedBy": null
