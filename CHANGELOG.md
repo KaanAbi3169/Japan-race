@@ -11,6 +11,7 @@ Format: newest first. Only what exists in the repository. "Offline" means checke
 * Core runtime services with offline tests.
 * Damage, failure and repair model with offline tests.
 * Player profiles with session-locked storage and visit handling (load, autosave, release), workshop and dealer rules, race referee and rewards. Pure code with offline tests, not wired into the server yet.
+* Garage, dealer and workshop texts in German, English and Japanese with a completeness test.
 * Seven fictional cars, 52 functional tuning parts, vehicle records and data export.
 * Roblox runtime: chassis adapter, proving ground, touch controls, HUD, server checks. Builds and type-checks only.
 * Pinned toolchain and one-command check.

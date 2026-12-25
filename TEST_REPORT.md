@@ -32,7 +32,7 @@ Tsurugane Setsuna RS on the virtual proving ground (`tests/vehicles_performance.
 
 | 0-100 km/h | Top speed | 100-0 km/h | Lateral grip |
 |---|---|---|---|
-| 6.22 s | 269 km/h | 39.1 m | 0.93 g |
+| 6.22 s | 274 km/h | 39.1 m | 0.93 g |
 
 ## Independent reviews
 
