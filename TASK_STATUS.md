@@ -2,7 +2,7 @@
 
 <!-- Generated from studio/tasks.json by tools/studio/tasks.py. Do not edit. -->
 
-2 of 86 tasks accepted. Only accepted tasks count as progress: accepted means evidence exists and a role other than the owner confirmed it.
+7 of 86 tasks accepted. Only accepted tasks count as progress: accepted means evidence exists and a role other than the owner confirmed it.
 
 ## Next up
 
@@ -24,22 +24,17 @@
 * **T-00-05** REDLINE Development Center dashboard (UI/UX Director)
 * **T-00-06** CI workflow on GitHub (GitHub & Repository Manager)
 * **T-00-07** Dry-run capable publish workflow (Security & Compliance Engineer)
-* **T-01-02** Shared units and types (Architecture Reviewer)
 * **T-01-03** Versioned profile schema and migration (Multiplayer QA Engineer)
 * **T-01-04** Network protocol validation helpers (Multiplayer QA Engineer)
-* **T-02-01** Vehicle physics core (Physics Mathematics Reviewer)
 * **T-02-08** Virtual proving ground (Vehicle Physics QA Engineer)
-* **T-03-01** Impact, component and wear model (Collision QA Specialist)
 * **T-03-06** Inspection, repair and replacement (World & Gameplay QA Engineer)
-* **T-04-01** Vehicle data schema and catalog of fictional cars (Automotive Accuracy Reviewer)
-* **T-04-09** Tuning parts with real physics inputs (Automotive Accuracy Reviewer)
+* **T-04-03** Hero car exterior model (Asset Topology Inspector)
+* **T-04-06** Reproducible Blender export to chunked mesh modules (Asset Topology Inspector)
 
 ## In progress
 
 * **T-01-05** Roblox boot path and service adapters (Integration Manager)
 * **T-02-09** Vehicle controller and proving ground in Roblox (Integration Manager)
-* **T-04-03** Hero car exterior model (Exterior Modeling Agent)
-* **T-04-06** Reproducible Blender export to chunked mesh modules (Blender Automation Engineer)
 
 ## Blocked
 
@@ -49,9 +44,9 @@
 
 | Gate | Question | Accepted tasks | State |
 |---|---|---|---|
-| 1 Car | A hero car that convinces from outside, inside and in data. | 0 of 5 | open |
-| 2 Physics | Handling proven by independent tests and a measured Studio session. | 0 of 7 | open |
-| 3 Damage | Crashes are deterministic, bounded and repairable. | 0 of 4 | open |
+| 1 Car | A hero car that convinces from outside, inside and in data. | 1 of 5 | open |
+| 2 Physics | Handling proven by independent tests and a measured Studio session. | 1 of 7 | open |
+| 3 Damage | Crashes are deterministic, bounded and repairable. | 1 of 4 | open |
 | 4 World | A connected district that streams at top speed. | 0 of 5 | open |
 | 5 Living world | Traffic and people run for a simulated day without jams. | 0 of 3 | open |
 | 6 Police | Pursuit based on perception, always escapable. | 0 of 1 | open |
@@ -74,22 +69,22 @@
 | T-00-08 Create Roblox staging experience, API key and GitHub environments | blocked | Roblox Publishing Engineer | Security & Compliance Engineer | T-00-07 |
 | T-00-09 Security and permission baseline | ready | Security & Compliance Engineer | Independent Quality Auditor | T-00-06 |
 
-## Phase 1: Core (1 of 6 accepted)
+## Phase 1: Core (2 of 6 accepted)
 
 | Task | Status | Owner | Reviewer | Depends on |
 |---|---|---|---|---|
 | T-01-01 Core runtime: signals, scheduler, services, logging, random | accepted | Chief Software Architect | Architecture Reviewer | T-00-02 |
-| T-01-02 Shared units and types | in review | Chief Software Architect | Architecture Reviewer | T-00-02 |
+| T-01-02 Shared units and types | accepted | Chief Software Architect | Architecture Reviewer | T-00-02 |
 | T-01-03 Versioned profile schema and migration | in review | Persistence & Database Engineer | Multiplayer QA Engineer | T-01-01 |
 | T-01-04 Network protocol validation helpers | in review | Multiplayer Architect | Multiplayer QA Engineer | T-01-01 |
 | T-01-05 Roblox boot path and service adapters | in progress | Integration Manager | Architecture Reviewer | T-01-01, T-01-02 |
 | T-01-06 Localisation base with German, English, Japanese | ready | Accessibility & Localization Engineer | Player Experience Reviewer | T-01-01 |
 
-## Phase 2: Vehicle physics and test centre (0 of 13 accepted)
+## Phase 2: Vehicle physics and test centre (1 of 13 accepted)
 
 | Task | Status | Owner | Reviewer | Depends on |
 |---|---|---|---|---|
-| T-02-01 Vehicle physics core | in review | Vehicle Dynamics Engineer | Physics Mathematics Reviewer | T-00-02, T-01-02 |
+| T-02-01 Vehicle physics core | accepted | Vehicle Dynamics Engineer | Physics Mathematics Reviewer | T-00-02, T-01-02 |
 | T-02-02 Independent physics test suite | ready | Vehicle Physics QA Engineer | Automated Testing Engineer | T-02-01 |
 | T-02-03 Tire model review and sweep | ready | Tire Physics Specialist | Tire Model QA Specialist | T-02-01 |
 | T-02-04 Suspension model separated and verified | ready | Suspension Engineer | Suspension QA Specialist | T-02-01 |
@@ -103,11 +98,11 @@
 | T-02-12 First Studio session with measured baseline | planned | Vehicle Physics QA Engineer | Independent Quality Auditor | T-02-09 |
 | T-02-13 Physics performance benchmark | ready | Performance Engineer | Independent Quality Auditor | T-02-01 |
 
-## Phase 3: Damage (0 of 8 accepted)
+## Phase 3: Damage (1 of 8 accepted)
 
 | Task | Status | Owner | Reviewer | Depends on |
 |---|---|---|---|---|
-| T-03-01 Impact, component and wear model | in review | Collision Physics Engineer | Collision QA Specialist | T-02-01 |
+| T-03-01 Impact, component and wear model | accepted | Collision Physics Engineer | Collision QA Specialist | T-02-01 |
 | T-03-02 Collision adapter for Roblox contacts | planned | Collision Physics Engineer | Collision QA Specialist | T-02-09, T-03-01 |
 | T-03-03 Deterministic body deformation | planned | Body Deformation Engineer | Collision QA Specialist | T-03-01, T-04-03 |
 | T-03-04 Detachable parts, glass, sparks and debris | planned | Destruction & Debris Specialist | Collision QA Specialist | T-03-02, T-04-03 |
@@ -116,19 +111,19 @@
 | T-03-07 Damage codec and late-join sync | planned | Damage Synchronization Engineer | Multiplayer QA Engineer | T-01-04, T-03-01 |
 | T-03-08 Crash matrix from 5 to 250 km/h | planned | Collision QA Specialist | Vehicle Physics QA Engineer | T-03-02, T-03-03 |
 
-## Phase 4: Vehicle production (0 of 11 accepted)
+## Phase 4: Vehicle production (2 of 11 accepted)
 
 | Task | Status | Owner | Reviewer | Depends on |
 |---|---|---|---|---|
-| T-04-01 Vehicle data schema and catalog of fictional cars | in review | Vehicle Dynamics Engineer | Automotive Accuracy Reviewer | T-02-01 |
+| T-04-01 Vehicle data schema and catalog of fictional cars | accepted | Vehicle Dynamics Engineer | Automotive Accuracy Reviewer | T-02-01 |
 | T-04-02 Design sheets for manufacturers and hero car | ready | Automotive Design Director | Creative Director | - |
-| T-04-03 Hero car exterior model | in progress | Exterior Modeling Agent | Asset Topology Inspector | - |
+| T-04-03 Hero car exterior model | in review | Exterior Modeling Agent | Asset Topology Inspector | - |
 | T-04-04 Hero car interior and cockpit view | planned | Interior Modeling Agent | Visual Inspector | T-04-03 |
 | T-04-05 Hero car mechanical parts and wheels | planned | Mechanical Modeling Agent | Automotive Accuracy Reviewer | T-04-03 |
-| T-04-06 Reproducible Blender export to chunked mesh modules | in progress | Blender Automation Engineer | Asset Topology Inspector | T-00-02 |
+| T-04-06 Reproducible Blender export to chunked mesh modules | in review | Blender Automation Engineer | Asset Topology Inspector | T-00-02 |
 | T-04-07 Paint, rubber, glass and light materials | planned | Texture & Material Artist | Visual Inspector | T-04-03 |
 | T-04-08 Asset validator and manifests | planned | Asset Validation Engineer | Independent Quality Auditor | T-04-06 |
-| T-04-09 Tuning parts with real physics inputs | in review | Vehicle Customization Designer | Automotive Accuracy Reviewer | T-04-01 |
+| T-04-09 Tuning parts with real physics inputs | accepted | Vehicle Customization Designer | Automotive Accuracy Reviewer | T-04-01 |
 | T-04-10 Engine and tire sound from telemetry | planned | Automotive Audio Specialist | Automotive Accuracy Reviewer | T-02-09, T-04-01 |
 | T-04-11 Vehicle production line for the first five cars | planned | Automotive Design Director | Visual Inspector | T-04-03, T-04-06, T-04-08 |
 

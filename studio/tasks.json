@@ -444,14 +444,14 @@
     "One conversion point between studs and metres.",
     "Round trips are covered by a test."
    ],
-   "status": "in_review",
+   "status": "accepted",
    "evidence": [
     "src/shared/Units.luau",
     "src/physics/Types.luau",
     "commit:d946de7"
    ],
    "blocker": null,
-   "acceptedBy": null
+   "acceptedBy": "RJ-092"
   },
   {
    "id": "T-01-03",
@@ -562,7 +562,7 @@
     "Host rate independence within stated tolerance.",
     "Independent equation review recorded."
    ],
-   "status": "in_review",
+   "status": "accepted",
    "evidence": [
     "PHYSICS_SPECIFICATION.md",
     "tests/physics_vehicle.spec.luau",
@@ -570,10 +570,11 @@
     "tests/physics_drivetrain.spec.luau",
     "commit:5796d34",
     "tests/physics_regression.spec.luau",
-    "commit:e7e95fe"
+    "commit:e7e95fe",
+    "commit:2bda6d4"
    ],
    "blocker": null,
-   "acceptedBy": null
+   "acceptedBy": "RJ-083"
   },
   {
    "id": "T-02-02",
@@ -838,7 +839,7 @@
     "Component damage depends on location.",
     "Condition is the only channel into physics."
    ],
-   "status": "in_review",
+   "status": "accepted",
    "evidence": [
     "DAMAGE_SPECIFICATION.md",
     "tests/damage_model.spec.luau",
@@ -846,7 +847,7 @@
     "commit:1768be4"
    ],
    "blocker": null,
-   "acceptedBy": null
+   "acceptedBy": "RJ-086"
   },
   {
    "id": "T-03-02",
@@ -1014,14 +1015,14 @@
     "Brands and names are fictional.",
     "Values are plausible for class and era."
    ],
-   "status": "in_review",
+   "status": "accepted",
    "evidence": [
     "VEHICLE_DESIGN_BIBLE.md",
     "tests/vehicles_catalog.spec.luau",
     "commit:31a4ede"
    ],
    "blocker": null,
-   "acceptedBy": null
+   "acceptedBy": "RJ-082"
   },
   {
    "id": "T-04-02",
@@ -1055,8 +1056,11 @@
     "At most 20 000 triangles per part.",
     "Turntable renders pass visual inspection."
    ],
-   "status": "in_progress",
-   "evidence": [],
+   "status": "in_review",
+   "evidence": [
+    "commit:db368f2",
+    "docs/VEHICLE_ASSET_PIPELINE.md"
+   ],
    "blocker": null,
    "acceptedBy": null
   },
@@ -1115,8 +1119,11 @@
     "Repeated export is identical.",
     "Decoded counts match the source."
    ],
-   "status": "in_progress",
-   "evidence": [],
+   "status": "in_review",
+   "evidence": [
+    "commit:db368f2",
+    "docs/VEHICLE_ASSET_PIPELINE.md"
+   ],
    "blocker": null,
    "acceptedBy": null
   },
@@ -1175,13 +1182,13 @@
     "Parts change spec fields only.",
     "Every part has a trade-off."
    ],
-   "status": "in_review",
+   "status": "accepted",
    "evidence": [
     "tests/vehicles_tuning_parts.spec.luau",
     "commit:31a4ede"
    ],
    "blocker": null,
-   "acceptedBy": null
+   "acceptedBy": "RJ-082"
   },
   {
    "id": "T-04-10",
