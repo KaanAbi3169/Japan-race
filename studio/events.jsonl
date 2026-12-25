@@ -39,3 +39,4 @@
 {"time": "2026-12-25T12:06:49Z", "agent": "asset-inspector", "roles": ["RJ-087"], "task": "T-04-06", "event": "accepted", "note": "ACCEPT: 31 files byte-identical over two runs; .blend differs"}
 {"time": "2026-12-25T12:06:49Z", "agent": "asset-inspector", "roles": ["RJ-087"], "task": "T-04-03", "event": "rejected", "note": "small rework: LOD1 highlights, sill and belt rows, arch liner spikes, folded trunk corners, ducktail kink"}
 {"time": "2026-12-25T12:06:59Z", "agent": "hero-car-artist", "roles": ["RJ-026", "RJ-029"], "task": "T-04-03", "event": "started", "note": "rework after inspection"}
+{"time": "2026-12-25T12:12:06Z", "agent": "wiring-security-reviewer", "roles": ["RJ-064"], "task": "T-01-05", "event": "rejected", "note": "Security review of the game wiring rejected: forged race wins, prizes lost when leaving, crashes without cost, launch at top speed, rating queue blocked by one player."}

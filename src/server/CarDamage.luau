@@ -139,6 +139,25 @@ function CarDamage.placed(self: CarDamage, now: number)
 	self._quietUntil = now + QUIET_AFTER_TELEPORT
 end
 
+--[[
+	Before the workshop touches the car or it disappears: whatever has happened so far becomes damage at once.
+	Unlike `placed` it starts no quiet time, so asking for it often hides nothing.
+]]
+function CarDamage.settle(self: CarDamage, now: number)
+	if now < self._quietUntil then
+		return
+	end
+	-- Outside the world (fell out, already removed) the part has no motion of its own any more.
+	local here = self.root:IsDescendantOf(workspace)
+	local velocity = if here then Convert.meters(self.root.AssemblyLinearVelocity) else self._lastVelocity
+	applyImpacts(self, math.huge)
+	local loss, push = ImpactReport.settle(self._watch, velocity)
+	if loss > 0 then
+		addHidden(self, loss, push, now)
+		applyImpacts(self, math.huge)
+	end
+end
+
 -- After a repair: from now on this table describes the car.
 function CarDamage.adopt(self: CarDamage, state: DamageTypes.DamageState)
 	self.state = state

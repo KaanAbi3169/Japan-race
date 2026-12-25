@@ -14,6 +14,7 @@ export type Status = "racing" | "finished" | "retired" | "disqualified"
 export type Entrant = {
 	id: string,
 	topSpeed: number, -- m/s, bound that includes slopes and slipstream
+	quarterMile: number?, -- s, best simulated run of this car from standstill
 	status: Status,
 	lap: number, -- current lap, 1 = first
 	gate: number, -- index of the next gate
@@ -64,6 +65,8 @@ Race.JUMP_START_SPEED = 0.5 -- m/s at green, for starts too short to cover that 
 local ROCKING = 0.15 -- m a waiting car may sway; about a quarter of a second of head start stays unnoticed
 local SPEED_MARGIN = 1.1
 local TIME_MARGIN = 0.5 -- s, jitter of the measured time
+local QUARTER_MILE = 402.336 -- m
+local BEST_CASE = 0.85 -- of the simulated quarter mile: tow, slope, a better start
 local GAP = 0.4 -- s without a new position that count as lag
 local MAX_GAP = 5 -- s; whoever is gone longer has to drive back to the missed gate
 local DETOUR = 1.25 -- road between two known positions / straight line
@@ -94,7 +97,7 @@ function Race.find(race: Race, id: string): Entrant?
 	return nil
 end
 
-function Race.join(race: Race, id: string, topSpeed: number)
+function Race.join(race: Race, id: string, topSpeed: number, quarterMile: number?)
 	assert(not Race.find(race, id), "already in the race")
 	assert(topSpeed > 0, "topSpeed must be positive")
 	assert(not race.over, "the race is over")
@@ -104,6 +107,7 @@ function Race.join(race: Race, id: string, topSpeed: number)
 	table.insert(race.entrants, {
 		id = id,
 		topSpeed = topSpeed,
+		quarterMile = quarterMile,
 		status = "racing" :: Status,
 		lap = 1,
 		gate = 1,
@@ -131,7 +135,13 @@ local function pass(race: Race, entrant: Entrant, at: number)
 	local index = entrant.gate
 	if entrant.passed > 0 then
 		entrant._driven += course.distances[if index == 1 then gates else index - 1]
-		if at - race.greenAt < entrant._driven / (entrant.topSpeed * SPEED_MARGIN) - TIME_MARGIN then
+		local fastest = entrant._driven / (entrant.topSpeed * SPEED_MARGIN) - TIME_MARGIN
+		local quarter = entrant.quarterMile
+		if quarter and entrant._driven > QUARTER_MILE - 1 then
+			local rest = math.max(0, entrant._driven - QUARTER_MILE) / (entrant.topSpeed * SPEED_MARGIN)
+			fastest = math.max(fastest, quarter * BEST_CASE + rest)
+		end
+		if at - race.greenAt < fastest then
 			entrant.status = "disqualified"
 			return
 		end
@@ -396,10 +406,13 @@ function Race.competitors(race: Race): number
 	return count
 end
 
--- Marks the reward as paid. True exactly once per entrant, and only after the race.
-function Race.takeReward(race: Race, id: string): boolean
+-- Marks the reward as paid. True exactly once per entrant, and only after the race; `early`: also for a car that
+-- has finished while others still drive.
+function Race.takeReward(race: Race, id: string, early: boolean?): boolean
 	local entrant = Race.find(race, id)
-	if not race.over or not entrant or entrant.reward == "taken" then
+	if not entrant or entrant.reward == "taken" then
+		return false
+	elseif not race.over and not (early and entrant.status == "finished") then
 		return false
 	end
 	entrant.reward = "taken"

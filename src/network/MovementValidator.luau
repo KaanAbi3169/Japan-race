@@ -40,6 +40,7 @@ export type Verdict = { action: Action, reason: string?, score: number }
 export type State = {
 	limits: Limits,
 	position: vector?,
+	accepted: vector?, -- newest position without any objection since the last teleport; nil until there is one
 	speed: number,
 	recentSpeed: number, -- decaying maximum
 	time: number,
@@ -51,6 +52,7 @@ export type State = {
 	candidate: vector?,
 	expected: vector?,
 	graceUntil: number,
+	placedAt: number?, -- time of the last teleport, until the first sample after it
 	corrections: number,
 	strikes: number, -- recent corrections, forgotten slowly
 	velocity: vector,
@@ -70,7 +72,8 @@ local STRIKES_HOLD = 3
 local STRIKE_DECAY = 1 / 25 -- 1/s
 local GRACE = 1 -- s after a server teleport until old packets are gone
 local STALE = 0.7 -- s after a teleport in which packets from the old place are still expected
-local PLACEMENT_RADIUS = 30 -- m a car can drive during the grace period
+local PLACEMENT_RADIUS = 30 -- m a car can be pushed during the grace period
+local PLACEMENT_SLACK = 6 -- m and m/s, for a car that settles, rolls or slides after being placed
 local DISTANCE_SLACK = 4 -- m
 local CATCH_UP_PAUSE = 10 -- s between two forgiven connection freezes
 local CATCH_UP_LIMIT = 3 -- s, longest freeze that is forgiven
@@ -127,7 +130,8 @@ function MovementValidator.expectTeleport(state: State, position: vector, now: n
 	state.expected = position
 	state.trusted = position
 	state.candidate = position
-	state.position = nil
+	state.position, state.accepted = nil, nil
+	state.placedAt = now
 	state.graceUntil = now + GRACE
 	state.cleanTime = 0
 	state.frozenTime, state.airTime, state.airClock, state.spinning = 0, 0, 0, 0
@@ -196,14 +200,24 @@ function MovementValidator.sample(state: State, position: vector, velocity: vect
 	local previous = state.position
 	if not previous then
 		-- First sample, or first one after a teleport: it must be near the expected place.
-		local expected = state.expected
-		if expected and vector.magnitude(position - expected) > PLACEMENT_RADIUS then
+		-- The server put it down at rest, so the time since then limits distance and speed.
+		local expected, placedAt = state.expected, state.placedAt
+		local since = if placedAt then now - placedAt else math.huge
+		local reach = math.min(PLACEMENT_RADIUS, PLACEMENT_SLACK + limits.maxGain / 2 * since * since)
+		if seen.nearCar then
+			reach = PLACEMENT_RADIUS -- pushed
+		end
+		if expected and vector.magnitude(position - expected) > reach then
 			violate(SCORE_CORRECT, "ignored teleport")
+		elseif placedAt and not seen.nearCar and speed > PLACEMENT_SLACK + limits.maxGain * since then
+			violate(SCORE_CORRECT, "speed after placement")
 		elseif seen.blocked then
 			violate(SCORE_CORRECT, "barrier")
 		end
 		dt = 0
-		state.recentSpeed = peak
+		state.placedAt = nil
+		-- After a teleport the peak may still come from the old place.
+		state.recentSpeed = if placedAt then speed else peak
 		state.distanceCredit = DISTANCE_SLACK + speed * limits.latency
 		state.gainCredit = limits.maxGain * limits.latency
 		state.airHeight = position.y
@@ -284,6 +298,7 @@ function MovementValidator.sample(state: State, position: vector, velocity: vect
 
 	state.position, state.velocity, state.speed = position, velocity, speed
 	if penalty <= 0 then
+		state.accepted = position
 		state.cleanTime += dt
 		-- Never trust a place in mid-air: a correction would restore the flight.
 		if state.score < SCORE_WATCH and not seen.airborne then

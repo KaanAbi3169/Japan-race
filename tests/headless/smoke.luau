@@ -1415,6 +1415,224 @@ scenario("shutdown", function(place)
 	noErrors(rig)
 end)
 
+-- Attacks and unlucky moments, found by the security review ------------------------------------------
+
+local function remotesOf(client: any): any
+	return client.peer.game.ReplicatedStorage.RedlineRemotes
+end
+-- What a manipulated client can do: put its own car anywhere.
+local function jump(rig: any, client: any, p: any)
+	local car = rig:car(client)
+	local frame = rig.place.G.CFrame.new(p.x / 0.28, p.y / 0.28, p.z / 0.28) * car.root.CFrame.Rotation
+	client.peer.physics:pose(client.peer.physics:assembly(car.root._i), frame)
+end
+local function raceLog(client: any): any
+	local log = {}
+	remotesOf(client).Race.OnClientEvent:Connect(function(message)
+		log[message.phase] = message
+	end)
+	return log
+end
+local function eventGates(client: any, id: string): any
+	local peer = client.peer
+	local layout = peer:require(peer.game, "@game/ReplicatedStorage/Redline/world/ProvingGroundLayout").generate()
+	for _, event in peer:require(peer.game, "@game/ReplicatedStorage/Redline/race/Events").list(layout) do
+		if event.id == id then
+			return event.course.gates
+		end
+	end
+	error(id)
+end
+local function toGrid(rig: any, client: any, id: string): any
+	ready(rig, client)
+	rig:run(1)
+	local log = raceLog(client)
+	remotesOf(client).Race:FireServer("enter", id)
+	rig:run(20, function()
+		return log.grid ~= nil
+	end)
+	rig:run(4.1)
+	return log
+end
+
+scenario("forged races", function(place)
+	-- Jumps through the gates in the second after a reset
+	for _, id in { "quarter_mile", "oval_lap" } do
+		local rig = start(place)
+		local client = phone(rig, "phone", 101)
+		local log = toGrid(rig, client, id)
+		local home, gates = rig:car(client).p, eventGates(client, id)
+		local function through(list: any)
+			remotesOf(client).RequestReset:FireServer("upright")
+			rig:run(0.2)
+			for _, gate in list do
+				for _, side in { -1, 1 } do
+					jump(rig, client, gate.center + gate.forward * side + vector.create(0, 0.5, 0))
+					rig:run(1 / 30)
+				end
+			end
+			jump(rig, client, home)
+			rig:run(0.1)
+		end
+		through({ gates[1] })
+		if id == "oval_lap" then
+			rig:run(22)
+			through({ table.unpack(gates, 2, 9) })
+			rig:run(22)
+			local rest = { table.unpack(gates, 10, 16) }
+			table.insert(rest, gates[1])
+			through(rest)
+		else
+			rig:run(12)
+			through({ table.unpack(gates, 2) })
+		end
+		rig:run(3)
+		check(
+			`{id}: jumps after a reset pass no gate`,
+			not (log.racing and log.racing.time) and (log.result == nil or log.result.reward == 0),
+			log.result and log.result.status
+		)
+	end
+	-- One jump over all gates and back within two frames, at different moments between two checks of the server
+	local wins = 0
+	for phase = 0, 5 do
+		local rig = start(place)
+		local client = phone(rig, "phone", 101)
+		local log = toGrid(rig, client, "quarter_mile")
+		local home = rig:car(client).p
+		rig:run(14 + phase / 60)
+		jump(rig, client, home - vector.create(0, 0, 408))
+		rig:run(2 / 60)
+		jump(rig, client, home - vector.create(0, 0, 6))
+		rig:run(2)
+		if log.result and log.result.reward > 0 then
+			wins += 1
+		end
+	end
+	check("a jump there and back wins nothing", wins == 0, `{wins} of 6`)
+	-- Top speed from the first moment on
+	local rig = start(place)
+	local client = phone(rig, "phone", 101)
+	local log = toGrid(rig, client, "quarter_mile")
+	local home, t, d = rig:car(client).p, 0, 0
+	rig:run(8, function()
+		t += 1 / 60
+		d += (if t < 1 then 13 else 80) / 60
+		jump(rig, client, home - vector.create(0, 0, d))
+		client.peer.physics:assembly(rig:car(client).root._i).motion.lin = vector.create(0, 0, -80 / 0.28)
+		return d > 412
+	end)
+	rig:run(2)
+	check(
+		"no top speed from the start",
+		not (log.result and log.result.reward > 0) and #serverLog(rig, "[movement]") > 0
+	)
+end)
+
+scenario("prize when leaving", function(place)
+	for _, how in { "leave", "shutdown" } do
+		local rig = start(place)
+		local a, b = phone(rig, "a", 101), phone(rig, "b", 102)
+		ready(rig, b)
+		remotesOf(b).Race:FireServer("enter", "quarter_mile")
+		local log = toGrid(rig, a, "quarter_mile")
+		press(a, "touch.gas", 0.5, 0.05)
+		rig:run(30, function()
+			return log.racing ~= nil and log.racing.status == "finished"
+		end)
+		check(
+			`{how}: finished before the race is over`,
+			log.racing ~= nil and log.racing.status == "finished" and log.result == nil
+		)
+		if how == "leave" then
+			rig:leave(a)
+			rig:run(2)
+		else
+			rig:close()
+		end
+		local data = stored(rig, 101).data
+		local _, owned = next(data.cars)
+		check(
+			`{how}: prize and race are stored`,
+			data.money > 1_000_000 and owned.record.data.races == 1,
+			`{data.money}, {owned.record.data.races} races`
+		)
+		noErrors(rig)
+	end
+end)
+
+scenario("crash and run", function(place)
+	for _, how in { "stay", "leave", "select" } do
+		local rig = start(place)
+		local client = phone(rig, "phone", 101)
+		local function load(path: string): any
+			return rig.server:require(rig.server.game, `@game/ReplicatedStorage/Redline/profile/{path}`)
+		end
+		seed(rig, 101, CAR, 1_000_000, function(profile)
+			assert(load("Profile").buyCar(profile, "kobune_sanpo_1600", 2, 1_600_000_000, 0))
+		end)
+		ready(rig, client)
+		goTo(rig, client, "crash_lane")
+		local gas, fastest = press(client, "touch.gas", 0.5, 0.1), 0
+		rig:run(25, function()
+			local speed = rig:car(client).speed
+			if speed * 3.6 > 50 and gas then
+				release(client, gas)
+				gas = nil
+			end
+			fastest = math.max(fastest, speed)
+			return speed < fastest - 5
+		end)
+		if how == "select" then
+			rig:run(1.5, function()
+				remotesOf(client).Garage:FireServer("select", "car2")
+				rig:run(0.06)
+				local car = rig:car(client, rig.server)
+				return car == nil or car.model:GetAttribute("VehicleId") ~= CAR
+			end)
+		elseif how == "leave" then
+			rig:run(0.05)
+		end
+		if how ~= "leave" then
+			rig:run(2)
+		end
+		rig:leave(client)
+		rig:run(2)
+		local profile = assert(load("Profile").unpack(stored(rig, 101)))
+		local bill = load("Workshop").repairQuote(profile.cars.car1).total
+		check(`{how}: the crash has to be paid`, bill > 600_000, bill)
+	end
+end)
+
+scenario("rating queue", function(place)
+	local rig = start(place)
+	local a = phone(rig, "a", 101)
+	ready(rig, a)
+	seed(rig, 102, CAR, 1_000_000, function(profile)
+		local workshop = rig.server:require(rig.server.game, "@game/ReplicatedStorage/Redline/profile/Workshop")
+		assert(workshop.installPart(profile, "car1", "weight_interior", 1_600_000_000) == nil)
+	end)
+	local parts = { "brake_pads_sport", "window_tint", "underglow_led", "livery_team" }
+	for _, action in { "install", "remove", "install" } do
+		for _, part in parts do
+			remotesOf(a).Garage:FireServer(action, "car1", part)
+			rig:run(0.5)
+		end
+	end
+	local b = rig:join("b", 102, { locale = "en-us", input = "Touch", viewport = PHONE, insets = INSETS })
+	ready(rig, b)
+	local rated = nil
+	remotesOf(b).Garage.OnClientEvent:Connect(function(update)
+		rated = rated or update.rating
+	end)
+	remotesOf(b).Garage:FireServer("view")
+	local waited = rig:run(60, function()
+		return rated ~= nil
+	end)
+	check("somebody else's tuning does not hold up the queue", waited < 8, `{f(waited)} s`)
+	noErrors(rig)
+end)
+
 return function(place: any, ...: string)
 	local wanted = { ... }
 	print("HEADLESS STAND-IN FOR THE ROBLOX API - NOT RUN IN STUDIO, NOT A DEVICE TEST")

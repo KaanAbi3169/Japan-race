@@ -217,8 +217,8 @@ T.test("attack: driving through a barrier is corrected", function()
 	T.equal(worst, "correct")
 end)
 
-T.test("attack: jumping away during the grace second is limited to 30 m", function()
-	for distance, expected in { [20] = "none", [60] = "correct", [130] = "correct" } do
+T.test("attack: jumping away during the grace second is limited to what a car can drive", function()
+	for distance, expected in { [10] = "none", [20] = "correct", [60] = "correct", [130] = "correct" } do
 		local state = new()
 		MovementValidator.expectTeleport(state, vector.zero, 0)
 		local worst = react(state, 1.5, 0, function(t)
@@ -226,6 +226,48 @@ T.test("attack: jumping away during the grace second is limited to 30 m", functi
 		end)
 		T.equal(worst, expected, `{distance} m`)
 	end
+end)
+
+T.test("attack: full speed right after a placement is corrected, an honest launch is not", function()
+	local cheat = new()
+	MovementValidator.expectTeleport(cheat, vector.zero, 0)
+	T.equal(
+		react(cheat, 1.5, 0, function(t)
+			return vector.create(0, 0, -13 * math.min(t, 1) - 65 * math.max(0, t - 1)), vector.create(0, 0, -65), nil
+		end),
+		"correct"
+	)
+
+	for _, id in { "tsurugane_setsuna_rs", "veltrani_falcetta" } do
+		local car = (require :: any)(`../src/vehicles/catalog/{id}`)
+		local world = ProvingGround.new(car)
+		local state = MovementValidator.new(MovementValidator.defaultLimits(MovementValidator.topSpeedBound(car)))
+		MovementValidator.expectTeleport(state, world.body.position, world.time)
+		world.controls.throttle = 1
+		local nextSample = 0
+		ProvingGround.run(world, 6, function(w)
+			if w.time >= nextSample then
+				nextSample += STEP
+				local verdict = MovementValidator.sample(state, w.body.position, w.body.velocity, w.time)
+				T.equal(verdict.action, "none", `{id} t={w.time} {verdict.reason}`)
+			end
+			return nil
+		end)
+		T.equal(state.score, 0, id)
+		T.equal(state.accepted, state.position, id)
+	end
+end)
+
+T.test("only undisputed positions are evidence", function()
+	local state = new()
+	drive(state, 3, function()
+		return vector.zero, vector.zero
+	end)
+	T.equal(state.accepted, vector.zero)
+	MovementValidator.sample(state, vector.create(0, 0, -400), vector.zero, 3.1)
+	T.equal(state.accepted, vector.zero)
+	MovementValidator.expectTeleport(state, vector.zero, 3.1)
+	T.equal(state.accepted, nil)
 end)
 
 T.test("attack: leaving the world during the grace second is noticed", function()

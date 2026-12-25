@@ -12,7 +12,7 @@ local Performance = require("../vehicles/Performance")
 local Race = require("./Race")
 local Rewards = require("./Rewards")
 
-export type Ticket = { rating: Performance.Rating, topSpeed: number }
+export type Ticket = { rating: Performance.Rating, topSpeed: number, quarterMile: number? }
 export type Message =
 	{ phase: "lobby", event: string, startsIn: number, entrants: number }
 	| { phase: "grid", event: string, greenIn: number }
@@ -201,7 +201,7 @@ local function start(self: Director, session: Session, now: number)
 			send(self, id, { phase = "left" :: "left", event = event.id, code = problem })
 			continue
 		end
-		Race.join(race, id, ticket.topSpeed)
+		Race.join(race, id, ticket.topSpeed, ticket.quarterMile)
 		heat.ratings[id] = ticket.rating
 		heat.progress[id] = { passed = 0, at = race.greenAt }
 		if not (ask(self, id, host.grid, id, event, event.grid[#race.entrants], race.greenAt)) then
@@ -215,15 +215,35 @@ local function start(self: Director, session: Session, now: number)
 	session.heat = if #race.entrants > 0 then heat else nil
 end
 
+local function pay(self: Director, session: Session, heat: Heat, standing: Race.Standing): number
+	local id, field = standing.id, Race.competitors(heat.race)
+	local reward = Rewards.amount(session.event.classes[heat.ratings[id]], standing, field)
+	ask(self, id, self._host.pay, id, session.event, standing, reward, field)
+	return reward
+end
+
+-- The player is about to go. Who has finished gets the prize at once, by the present order, and hears no more.
+function Director.settle(self: Director, id: string)
+	for _, session in self._sessions do
+		local heat = session.heat
+		if heat and Race.takeReward(heat.race, id, true) then
+			heat.gone[id] = true
+			for _, standing in Race.standings(heat.race) do
+				if standing.id == id then
+					pay(self, session, heat, standing)
+				end
+			end
+		end
+	end
+end
+
 local function finish(self: Director, session: Session, heat: Heat)
 	session.heat = nil
 	local race = heat.race
-	local field = Race.competitors(race)
 	for _, standing in Race.standings(race) do
 		local id, reward = standing.id, 0
 		if Race.takeReward(race, id) then
-			reward = Rewards.amount(session.event.classes[heat.ratings[id]], standing, field)
-			ask(self, id, self._host.pay, id, session.event, standing, reward, field)
+			reward = pay(self, session, heat, standing)
 		end
 		if not heat.gone[id] then
 			send(self, id, {

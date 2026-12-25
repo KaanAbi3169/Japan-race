@@ -180,7 +180,7 @@ T.test("order while racing, end after the grace time, reward once", function()
 	T.equal(Race.takeReward(race, "b"), false)
 	T.equal(Race.takeReward(race, "nobody"), false)
 	T.equal(Race.competitors(race), 1, "a retired before half of the distance, d never left the grid")
-	T.equal(pcall(Race.join, race, "late", 80), false)
+	T.equal(pcall(Race.join, race, "late", 80, nil), false)
 end)
 
 T.test("equal times share the place, an empty race does not end, nobody joins a running one", function()
@@ -191,7 +191,7 @@ T.test("equal times share the place, an empty race does not end, nobody joins a 
 		Race.sample(race, id, vector.create(0, 0, 10), 0.001)
 	end
 	drive(race, "zoe", 50, 20, 25)
-	T.equal(pcall(Race.join, race, "late", 80), false)
+	T.equal(pcall(Race.join, race, "late", 80, nil), false)
 	drive(race, "adam", 50, 20, 25)
 	drive(race, "carl", 45, 20, 25)
 	local result = Race.standings(race)
@@ -387,6 +387,27 @@ T.test("jumping from gate to gate is not faster than the speed bound", function(
 			end
 		end
 	end
+end)
+
+T.test("a race faster than the car's own quarter mile allows is disqualified", function()
+	for speed, expected in { [40] = "disqualified", [24] = "finished" } do
+		local race = sprint(100)
+		Race.join(race, "a", 80, 18) -- 1000 m from standstill: at least 15.3 s + 598 m at 88 m/s = 22.1 s
+		drive(race, "a", speed * 1.2, 20, 45)
+		T.equal(assert(Race.find(race, "a")).status, expected, `{speed * 1.2} m/s`)
+	end
+end)
+
+T.test("a finished car can be paid early, once", function()
+	local race = sprint(100)
+	Race.join(race, "a", 80)
+	Race.join(race, "b", 80)
+	T.equal(Race.takeReward(race, "a", true), false)
+	drive(race, "a", 50, 20, 25)
+	T.equal(Race.takeReward(race, "a"), false)
+	T.equal(Race.takeReward(race, "a", true), true)
+	T.equal(Race.takeReward(race, "a", true), false)
+	T.equal(Race.takeReward(race, "b", true), false)
 end)
 
 T.test("late, early and out-of-order positions", function()

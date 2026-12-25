@@ -103,6 +103,7 @@ local log = Log.new({
 })
 
 local visits: { [Player]: Visit } = {}
+local closing = false -- the server shuts down: nothing may change any more
 
 local function setupOf(car: Profile.Car): string
 	return SetupCodec.encode({ parts = car.record.setup.parts, settings = car.record.setup.settings :: any })
@@ -282,7 +283,7 @@ function GameServer.start()
 			return
 		end
 		book(visit)
-		local rated = if car then ratings:get(car.vehicleId, car.setup, car.spec) else nil
+		local rated = if car then ratings:get(visit.player, car.vehicleId, car.setup, car.spec) else nil
 		local message: Protocol.GarageUpdate = {
 			garage = GarageDesk.view(profile, os.time(), data:isTemporary(visit.player)),
 			index = if rated then rated.index else nil,
@@ -292,16 +293,33 @@ function GameServer.start()
 		garage:FireClient(visit.player, message)
 	end
 
+	-- One failing step must not keep the others from happening.
+	local function attempt(visit: Visit, step: string, callback: () -> ())
+		local ok, problem = pcall(callback)
+		if not ok then
+			log:error(step, `{visit.player.UserId}: {problem}`)
+		end
+	end
+
 	local function removeCar(visit: Visit)
 		local car = visit.car
-		if car then
+		if not car then
+			return
+		end
+		attempt(visit, "race", function()
 			director:leave(racerId(visit.player), os.clock())
+		end)
+		if car.released then
+			-- A crash a moment ago still counts.
+			attempt(visit, "damage", function()
+				car.damage:settle(os.clock())
+			end)
+		end
+		attempt(visit, "record", function()
 			book(visit)
-		end
+		end)
 		visit.car = nil
-		if car then
-			car.model:Destroy()
-		end
+		car.model:Destroy()
 	end
 
 	local function spawnCar(visit: Visit)
@@ -390,7 +408,11 @@ function GameServer.start()
 		local visit = visits[player]
 		if visit then
 			visit.active = false
+			attempt(visit, "race", function()
+				director:settle(racerId(player))
+			end)
 			removeCar(visit)
+			ratings:forget(player)
 			visits[player] = nil
 			data:close(player)
 		end
@@ -428,6 +450,8 @@ function GameServer.start()
 			return "already_racing"
 		elseif car and not (vector.magnitude(Convert.meters(car.root.AssemblyLinearVelocity)) < STANDING) then
 			return "stop_first"
+		elseif car and car.heldUntil then
+			return "no_car"
 		end
 		return nil
 	end
@@ -435,7 +459,7 @@ function GameServer.start()
 	garage.OnServerEvent:Connect(function(player, action: unknown, subject: unknown, detail: unknown)
 		local visit = visits[player]
 		local profile = data:profile(player)
-		if not visit or not visit.active or not profile or type(action) ~= "string" then
+		if closing or not visit or not visit.active or not profile or type(action) ~= "string" then
 			return
 		elseif not RateLimiter.allow(visit.menuLimiter, os.clock()) then
 			return
@@ -446,6 +470,10 @@ function GameServer.start()
 		book(visit) -- a sale depends on the odometer
 		local code = refusal(visit, action)
 		if not code then
+			local driven = visit.car
+			if driven and driven.released and action ~= "buy" then
+				driven.damage:settle(os.clock()) -- price and condition include a crash a moment ago
+			end
 			local answer = GarageDesk.request(profile, action, subject, detail, PlayerData.serial(), os.time())
 			code = answer.code
 			local car, active = visit.car, GarageDesk.activeCar(profile)
@@ -694,10 +722,10 @@ function GameServer.start()
 			log:warn("profile", message)
 		end,
 	})
-	ratings = Ratings.new(function(id, setup)
+	ratings = Ratings.new(function(key)
 		for _, visit in visits do
 			local car = visit.car
-			if car and car.vehicleId == id and car.setup == setup then
+			if car and Ratings.key(car.vehicleId, car.setup) == key then
 				showGarage(visit)
 			end
 		end
@@ -711,11 +739,16 @@ function GameServer.start()
 			if not visit or not car or not car.released then
 				return nil, "no_car"
 			end
-			local rated = ratings:get(car.vehicleId, car.setup, car.spec)
+			local rated = ratings:get(visit.player, car.vehicleId, car.setup, car.spec)
 			if not rated then
 				return nil, "measuring"
 			end
-			return { rating = rated.rating, topSpeed = MovementValidator.topSpeedBound(car.spec) }, nil
+			return {
+				rating = rated.rating,
+				topSpeed = MovementValidator.topSpeedBound(car.spec),
+				quarterMile = rated.quarterMile,
+			},
+				nil
 		end,
 		grid = function(racer, event, spot, greenAt)
 			local visit = visitOf(racer)
@@ -742,7 +775,14 @@ function GameServer.start()
 		position = function(racer)
 			local visit = visitOf(racer)
 			local car = if visit then visit.car else nil
-			return if car then Convert.meters(car.root.Position) else nil
+			if not visit or not car then
+				return nil
+			elseif car.heldUntil then
+				return Convert.meters(car.root.Position)
+			end
+			-- The client owns the car: only positions the validator had no objection to are evidence.
+			local validator = visit.validator
+			return if validator then validator.accepted else nil
 		end,
 		send = function(racer, message)
 			local visit = visitOf(racer)
@@ -779,6 +819,9 @@ function GameServer.start()
 	local lastRaceError = -math.huge
 	local sinceValidation = 0
 	RunService.Heartbeat:Connect(function(dt)
+		if closing then
+			return
+		end
 		local now = os.clock()
 		sinceValidation += dt
 		local validate = sinceValidation >= VALIDATION_INTERVAL
@@ -804,8 +847,20 @@ function GameServer.start()
 
 	Players.PlayerRemoving:Connect(leave)
 	game:BindToClose(function()
-		for _, visit in visits do
-			book(visit)
+		closing = true
+		for player, visit in visits do
+			attempt(visit, "race", function()
+				director:settle(racerId(player))
+			end)
+			local car = visit.car
+			if car and car.released then
+				attempt(visit, "damage", function()
+					car.damage:settle(os.clock())
+				end)
+			end
+			attempt(visit, "record", function()
+				book(visit)
+			end)
 		end
 		data:closeAll()
 	end)
