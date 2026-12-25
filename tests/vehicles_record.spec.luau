@@ -200,6 +200,24 @@ T.test("damaged or manipulated data is rejected with a reason", function()
 		purchase = function(d)
 			d.purchase = nil
 		end,
+		unknownCar = function(d)
+			d.catalogId = "gone"
+		end,
+		otherCar = function(d)
+			d.catalogId = "kobune_piko"
+		end,
+		partsAsMap = function(d)
+			d.setup.parts = { a = "tires_slick" }
+		end,
+		unknownField = function(d)
+			d.extra = string.rep("x", 100)
+		end,
+		ownerCount = function(d)
+			d.previousOwnerCount = 0
+		end,
+		soundness = function(d)
+			d.soundness = 1.5
+		end,
 		ownerDates = function(d)
 			d.previousOwners[1].to = 0
 		end,
@@ -231,6 +249,16 @@ T.test("invalid updates fail loudly instead of poisoning the record", function()
 	T.throws(function()
 		VehicleRecord.changePart(new(), NOW, "clutch_sport", "remove", 1)
 	end)
+end)
+
+T.test("small scratches do not wash out an old crash", function()
+	local r = VehicleRecord.addAccident(new(), NOW, 1, "wall")
+	local crashed = VehicleRecord.appraise(r, 2003)
+	for _ = 1, VehicleRecord.MAX_HISTORY + 5 do
+		r = VehicleRecord.addAccident(r, NOW, 0, "scratch")
+	end
+	T.equal(VehicleRecord.appraise(r, 2003), crashed)
+	T.truthy(crashed < VehicleRecord.appraise(new(), 2003))
 end)
 
 T.test("market value follows age, distance, wear, accidents and fame", function()

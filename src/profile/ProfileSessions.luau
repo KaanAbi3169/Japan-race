@@ -50,7 +50,8 @@ ProfileSessions.TEMPORARY_RETRY = 30 -- s
 ProfileSessions.SAVE_RETRY = 15 -- s
 ProfileSessions.REQUEST_TIMEOUT = 30 -- s
 ProfileSessions.RELEASE_TIME = 24 -- s; Roblox ends a closing server after 30
-local RELEASE_RETRY = 3 -- s
+local RELEASE_RETRY = 3 -- s after a failed release
+local RELEASE_PATIENCE = 7 -- s until a second release starts next to one that does not answer
 local POLL = 0.1 -- s
 
 function ProfileSessions.new(options: Options): ProfileSessions
@@ -94,16 +95,17 @@ local function tryLoad(self: ProfileSessions, visit: Visit): string?
 	local options = self._options
 	local result = request(self, ProfileSessions.REQUEST_TIMEOUT, function(): ProfileStore.LoadResult
 		local answer = options.store:load(visit.key, visit.session)
-		if answer.ok and visit.status == "closed" then
+		-- `close` waits for the first load only.
+		if answer.ok and visit._leaving and visit.status ~= "loading" then
 			options.store:unlock(visit.key, visit.session)
 		end
 		return answer
 	end)
-	if visit.status == "closed" then
+	if visit._leaving and visit.status ~= "loading" then
 		return "closed"
 	elseif not result then
 		options.report(visit.key, "load: no answer")
-		return "unavailable"
+		return "timeout"
 	elseif not result.ok then
 		options.report(visit.key, `load: {result.code}, {result.message}`)
 		return result.code
@@ -124,8 +126,8 @@ function ProfileSessions.load(self: ProfileSessions, visit: Visit)
 		problem = tryLoad(self, visit)
 		if not problem then
 			return
-		elseif problem == "unreadable" then
-			break
+		elseif problem == "unreadable" or problem == "timeout" then
+			break -- do not keep the player waiting; `run` tries again
 		elseif attempt < ProfileSessions.LOAD_ATTEMPTS and not visit._leaving then
 			self._options.wait(ProfileSessions.LOAD_RETRY)
 		end
@@ -215,26 +217,36 @@ function ProfileSessions.close(self: ProfileSessions, visit: Visit): boolean
 	while visit.status == "loading" and options.now() < deadline do
 		options.wait(POLL)
 	end
-	local active = visit.status == "active"
 	-- A temporary visit may still own a lock, if a load was written but its answer got lost.
-	local owed = active or (visit.status == "temporary" and visit.problem == "unavailable")
-	while owed and options.now() < deadline do
-		local rest = deadline - options.now()
-		local done, final
-		if active then
-			local code = save(self, visit, true, rest)
-			visit._stored = code == "ok"
-			done, final = visit._stored, code ~= "unavailable"
-			visit.problem = if done then nil else code
-		else
-			done = request(self, rest, function()
-				return options.store:unlock(visit.key, visit.session)
-			end) == true
+	local unlockOnly = visit.status == "temporary"
+	local finished = not (unlockOnly or visit.status == "active")
+	local nextAttempt = options.now()
+	while not finished and options.now() < deadline do
+		if options.now() >= nextAttempt then
+			nextAttempt = options.now() + RELEASE_PATIENCE
+			options.spawn(function()
+				local rest = deadline - options.now()
+				if unlockOnly then
+					local done = request(self, rest, function()
+						return options.store:unlock(visit.key, visit.session)
+					end)
+					finished = finished or done == true
+				else
+					local code = save(self, visit, true, rest)
+					if finished then
+						return
+					elseif code == "invalid" then
+						unlockOnly = true -- nothing can be stored, but the next server should not have to wait
+					else
+						finished = code ~= "unavailable"
+						visit._stored = code == "ok"
+					end
+					visit.problem = if visit._stored then nil else code
+				end
+				nextAttempt = math.min(nextAttempt, options.now() + RELEASE_RETRY)
+			end)
 		end
-		if done or final or options.now() + RELEASE_RETRY >= deadline then
-			break
-		end
-		options.wait(RELEASE_RETRY)
+		options.wait(POLL)
 	end
 	visit.status = "closed"
 	self._open[visit] = nil

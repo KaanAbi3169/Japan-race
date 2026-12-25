@@ -197,18 +197,22 @@ T.test("performance index: better in any discipline means a higher index", funct
 		quarterMileSpeed = 48,
 		topSpeed = 76,
 		braking100 = 40,
+		braking200 = 155,
 		lateralG = 0.9,
 		lateralLimitReached = true,
 		rollAngle = 0.04,
 	}
 	T.equal(Performance.index(base), 500)
 	for key, value in
-		{ to100 = 7, quarterMileSpeed = 50, topSpeed = 80, braking100 = 37, lateralG = 1 } :: { [string]: number }
+		{ to100 = 7, quarterMileSpeed = 50, topSpeed = 80, braking100 = 37, braking200 = 140, lateralG = 1 } :: { [string]: number }
 	do
 		local better: any = table.clone(base)
 		better[key] = value
 		T.truthy(Performance.index(better) > 500, key)
 	end
+	local weak = table.clone(base)
+	weak.lateralG, weak.lateralLimitReached = 0.5, false
+	T.truthy(Performance.index(weak) > 480, "a grip figure limited by power must not lower the index")
 	local slow = table.clone(base)
 	slow.to100 = nil
 	T.truthy(Performance.index(slow) < 300, "a car that never reaches 100 km/h")

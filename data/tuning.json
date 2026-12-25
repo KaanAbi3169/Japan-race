@@ -230,7 +230,8 @@
       "price": 1350000,
       "requires": [
         ["ecu_stage2", "ecu_stage3"],
-        ["exhaust_sport", "exhaust_race"]
+        ["exhaust_sport", "exhaust_race"],
+        ["engine_forged"]
       ],
       "slot": "turbo",
       "streetLegal": true,
@@ -276,7 +277,8 @@
       "nameKey": "part.supercharger_kit.name",
       "price": 1180000,
       "requires": [
-        ["ecu_stage2", "ecu_stage3"]
+        ["ecu_stage2", "ecu_stage3"],
+        ["engine_forged"]
       ],
       "slot": "turbo",
       "streetLegal": true,

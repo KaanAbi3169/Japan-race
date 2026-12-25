@@ -12,6 +12,7 @@
 	repeated load by the same session gets its own lock again.
 ]]
 local Profile = require("./Profile")
+local Workshop = require("./Workshop")
 
 export type Backend = { update: (key: string, transform: (old: any) -> any) -> (boolean, string?) }
 export type LoadCode = "locked" | "unavailable" | "unreadable"
@@ -80,6 +81,9 @@ function ProfileStore.load(self: ProfileStore, key: string, session: string): Lo
 			profile = self._create(now)
 		else
 			profile, problem = Profile.unpack(old)
+			if profile then
+				Workshop.mend(profile, now)
+			end
 		end
 		local document: any
 		if profile then
@@ -90,7 +94,9 @@ function ProfileStore.load(self: ProfileStore, key: string, session: string): Lo
 			result = { ok = false :: false, code = "unreadable" :: LoadCode, message = tostring(problem) }
 			return nil
 		end
-		document.lock = { session = session, time = now }
+		-- A repeated load of the same visit must not make an older save acceptable again.
+		local sequence = if owner == session then old.lock.sequence else nil
+		document.lock = { session = session, time = now, sequence = sequence }
 		result = { ok = true :: true, profile = profile }
 		return document
 	end)

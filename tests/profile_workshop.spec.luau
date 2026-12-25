@@ -7,6 +7,7 @@ local Repair = require("../src/damage/Repair")
 local Settings = require("../src/damage/Settings")
 local T = require("./support/T")
 local Tuning = require("../src/vehicles/Tuning")
+local VehicleRecord = require("../src/vehicles/VehicleRecord")
 local Workshop = require("../src/profile/Workshop")
 
 local DATE = 1_798_000_000 -- 2026
@@ -199,6 +200,35 @@ T.test("a wreck is worth less than a sound car but never nothing", function()
 	local wreck = Workshop.salePrice(car, DATE)
 	print(`    sound {sound}, 8 m/s crash {damaged}, wreck {wreck}`)
 	T.truthy(sound > damaged and damaged > wreck and wreck > 0, `{sound} {damaged} {wreck}`)
+end)
+
+T.test("a set-up that this build cannot make any more is mended with a refund", function()
+	local p = owner(CAR)
+	T.equal(Workshop.installPart(p, "car1", "suspension_coilover", DATE), nil)
+	T.equal(Workshop.setSettings(p, "car1", { springFront = 1.2 }), nil)
+	local car = p.cars.car1
+	Workshop.mend(p, DATE)
+	T.equal(car.record.setup.settings.springFront, 1.2, "a working set-up stays as it is")
+
+	-- A part that has been removed from the game
+	car.record = VehicleRecord.changePart(car.record, DATE, "old_part", "install", 70000)
+	local money = p.money
+	Workshop.mend(p, DATE)
+	T.equal(p.money, money + 70000)
+	T.equal(table.concat(car.record.setup.parts, ","), "suspension_coilover")
+	T.equal(car.record.setup.settings.springFront, 1.2)
+
+	-- A setting outside of a new, narrower range
+	car.record = VehicleRecord.setSettings(car.record, { springFront = 9 })
+	Workshop.mend(p, DATE)
+	T.equal(next(car.record.setup.settings), nil)
+	T.equal(#car.record.setup.parts, 1)
+
+	-- Parts that do not fit together any more
+	car.record = VehicleRecord.changePart(car.record, DATE, "suspension_race", "install", 780000)
+	Workshop.mend(p, DATE)
+	T.equal(#car.record.setup.parts, 0)
+	T.truthy(Profile.pack(p))
 end)
 
 T.finish()

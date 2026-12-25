@@ -138,7 +138,7 @@ part("turbo", "turbo_conversion", 1350000, {
 	set("engine.spoolRate", 3),
 	mul("engine.bsfc", 1.05),
 	mass(24),
-}, { aspirations = { "na" }, requires = { { "ecu_stage2", "ecu_stage3" }, EXHAUSTS } })
+}, { aspirations = { "na" }, requires = { { "ecu_stage2", "ecu_stage3" }, EXHAUSTS, { "engine_forged" } } })
 part("turbo", "supercharger_kit", 1180000, {
 	set("engine.aspiration", "supercharged"),
 	set("engine.maxBoost", 0.45),
@@ -146,7 +146,7 @@ part("turbo", "supercharger_kit", 1180000, {
 	ratio("engine.boostFullRpm", "engine.redlineRpm", 0.5),
 	add("engine.frictionPerRads", 0.02),
 	mass(32),
-}, { aspirations = { "na" }, requires = { { "ecu_stage2", "ecu_stage3" } } })
+}, { aspirations = { "na" }, requires = { { "ecu_stage2", "ecu_stage3" }, { "engine_forged" } } })
 part("intake", "intake_sport", 65000, {
 	curve({ 0, 1 }, { 0.5, 1.01 }, { 1, 1.025 }),
 	mul("engine.throttleResponse", 1.1),

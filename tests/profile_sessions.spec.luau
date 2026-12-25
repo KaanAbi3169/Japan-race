@@ -319,6 +319,78 @@ T.test("a load that answers after the visit was closed gives its lock back", fun
 	T.equal(documents.p.lock, nil)
 end)
 
+T.test("one unanswered release is overtaken by a second one", function()
+	reset()
+	local host = server()
+	local visit = join(host, "p")
+	advance(1)
+	earn(visit, 500)
+	latency = 1e6
+	local answer = leave(host, visit)
+	advance(1)
+	latency = 0.2
+	advance(10)
+	T.equal(answer.stored, true)
+	T.equal(documents.p.data.money, 1500)
+	T.equal(documents.p.lock, nil)
+end)
+
+T.test("a late load does not make an older save acceptable again", function()
+	reset()
+	local store = ProfileStore.new(backend, function()
+		return EPOCH + time
+	end, function(now)
+		return Profile.new(now, 1000, 2)
+	end)
+	local function at(delay: number, call: () -> ())
+		latency = delay
+		spawn(call)
+	end
+	at(0.1, function()
+		store:load("p", "s")
+	end)
+	advance(1)
+	local old, new = Profile.new(EPOCH, 1001, 2), Profile.new(EPOCH, 1501, 2)
+	at(10, function()
+		store:save("p", "s", old)
+	end)
+	at(5, function()
+		store:load("p", "s")
+	end)
+	at(0.2, function()
+		store:save("p", "s", new)
+	end)
+	advance(30)
+	T.equal(documents.p.data.money, 1501)
+end)
+
+T.test("a store that never answers does not keep the player waiting", function()
+	reset()
+	latency = 1e6
+	local host = server()
+	local visit = join(host, "p")
+	advance(ProfileSessions.REQUEST_TIMEOUT + 1)
+	T.equal(visit.status, "temporary")
+end)
+
+T.test("leaving at any moment of a background load leaves no lock", function()
+	for step = 0, 40 do
+		reset()
+		failure = "before"
+		local host = server()
+		local visit = join(host, "p")
+		while visit.status ~= "temporary" do
+			advance(1)
+		end
+		failure, latency = "no", 1.5
+		advance(ProfileSessions.TEMPORARY_RETRY - 2 + step * 0.2)
+		leave(host, visit)
+		advance(60)
+		T.equal(visit.status, "closed")
+		T.equal(documents.p and documents.p.lock, nil, `step {step}`)
+	end
+end)
+
 T.test("joining a closing server loads nothing", function()
 	reset()
 	local host = server()

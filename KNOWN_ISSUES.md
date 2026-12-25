@@ -40,3 +40,10 @@ No device has been measured and no baseline device is chosen. The numbers in `PE
 * Skidpad figures above 100 m radius are a lower bound for weak cars.
 
 **Next:** tasks T-02-03 (camber) and T-02-05 (engine).
+
+## Open points of the vehicle review
+
+* The `sport` compound suits the 2002 Setsuna, the Markgraf and the Drover would come on better tires (T-02-03).
+* Slicks are the best value of all parts. Events must check `streetLegal`, tire wear must reach the simulation (T-03-05).
+* Race classes need a performance index computed by the server after every change of parts or settings.
+* Repairing a wreck costs more than a new cheap car, and a player with one wrecked car and no money is stuck (T-09-01).

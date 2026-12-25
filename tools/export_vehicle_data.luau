@@ -82,6 +82,7 @@ local FIELDS: { [string]: string } = {
 	toe = "rad per wheel, positive = toe-in",
 	name = "display name",
 	aspiration = "na, turbo, supercharged or electric",
+	displacement = "litres, combustion engines only",
 	torqueCurve = "[rpm, N*m] pairs, full load without boost",
 	idleRpm = "rpm",
 	redlineRpm = "rpm",
@@ -139,7 +140,7 @@ local ENUMS: { [string]: { string } } = {
 	layout = { "fwd", "rwd", "awd" },
 	compound = TireCompounds.names(),
 }
-local OPTIONAL = { enginePosition = true }
+local OPTIONAL = { enginePosition = true, displacement = true }
 
 -- JSON Schema of a value, derived from the real data so that it cannot fall behind the types.
 local function describe(value: any, key: string?, parent: string?): any
@@ -206,6 +207,7 @@ for _, entry in entries do
 		quarterMileSpeed = round(r.quarterMileSpeed, 2),
 		topSpeed = round(r.topSpeed, 1),
 		braking100 = round(r.braking100, 1),
+		braking200 = round(r.braking200, 1),
 		lateralG = round(r.lateralG, 3),
 		lateralLimitReached = r.lateralLimitReached,
 		rollAngle = round(r.rollAngle, 4),
@@ -224,6 +226,7 @@ for _, entry in entries do
 			"quarterMileSpeed",
 			"topSpeed",
 			"braking100",
+			"braking200",
 			"lateralG",
 			"lateralLimitReached",
 			"rollAngle",
@@ -319,6 +322,7 @@ local schema: any = {
 				"source",
 				"topSpeed",
 				"braking100",
+				"braking200",
 				"lateralG",
 				"lateralLimitReached",
 				"rollAngle",
@@ -333,6 +337,7 @@ local schema: any = {
 				quarterMileSpeed = { type = "number", exclusiveMinimum = 0, description = "m/s" },
 				topSpeed = { type = "number", exclusiveMinimum = 0, description = "m/s" },
 				braking100 = { type = "number", exclusiveMinimum = 0, description = "m, 100-0 km/h" },
+				braking200 = { type = "number", exclusiveMinimum = 0, description = "m, 200-0 km/h" },
 				lateralG = positive,
 				lateralLimitReached = {
 					type = "boolean",

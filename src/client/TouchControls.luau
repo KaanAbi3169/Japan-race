@@ -2,7 +2,8 @@
 --[[
 	On-screen controls. Left thumb: analog steering strip. Right thumb: two analog pedals close
 	enough to roll from one to the other. Every pad follows the finger that started on it, even
-	when it slides off, so quick movements never drop an input.
+	when it slides off, so quick movements never drop an input. The end of a touch can get lost, so
+	a new finger always takes over and hiding the controls releases everything.
 ]]
 local Input = require("./Input")
 local Localization = require("@game/ReplicatedStorage/Redline/roblox/Localization")
@@ -24,7 +25,7 @@ local function pad(parent: Instance, position: UDim2, size: UDim2, text: string)
 	button.BackgroundTransparency = 0.5
 	button.TextColor3 = PAPER
 	button.Font = Enum.Font.BuilderSansMedium
-	button.TextSize = 15
+	button.TextSize = 18
 	button.Text = text
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, 10)
@@ -33,7 +34,7 @@ local function pad(parent: Instance, position: UDim2, size: UDim2, text: string)
 	return button
 end
 
-local function track(button: GuiButton, change: (x: number, y: number) -> (), release: () -> ())
+local function track(area: Frame, button: GuiButton, change: (x: number, y: number) -> (), release: () -> ())
 	local finger: InputObject? = nil
 	local function read(input: InputObject)
 		local size, origin = button.AbsoluteSize, button.AbsolutePosition
@@ -50,7 +51,7 @@ local function track(button: GuiButton, change: (x: number, y: number) -> (), re
 		end
 	end
 	button.InputBegan:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.Touch and not finger then
+		if input.UserInputType == Enum.UserInputType.Touch then
 			finger = input
 			button.BackgroundTransparency = 0.25
 			read(input)
@@ -68,6 +69,7 @@ local function track(button: GuiButton, change: (x: number, y: number) -> (), re
 	end)
 	-- Calls and app switches swallow the end of a touch.
 	UserInputService.WindowFocusReleased:Connect(drop)
+	area:GetPropertyChangedSignal("Visible"):Connect(drop)
 end
 
 function TouchControls.new(area: Frame, input: Input.Input, language: Localization.Language)
@@ -84,7 +86,7 @@ function TouchControls.new(area: Frame, input: Input.Input, language: Localizati
 	knob.BorderSizePixel = 0
 	knob.BackgroundColor3 = RED
 	knob.Parent = strip
-	track(strip, function(x)
+	track(area, strip, function(x)
 		touch.steer = math.clamp((x - 0.5) / 0.42, -1, 1)
 		knob.Position = UDim2.fromScale(x, 0.5)
 	end, function()
@@ -96,17 +98,17 @@ function TouchControls.new(area: Frame, input: Input.Input, language: Localizati
 	local function pressure(y: number): number
 		return math.clamp(1.25 - y, 0.25, 1)
 	end
-	track(pad(area, UDim2.fromScale(0.88, 0.5), UDim2.fromScale(0.11, 0.48), t("touch.gas")), function(_, y)
+	track(area, pad(area, UDim2.fromScale(0.88, 0.5), UDim2.fromScale(0.11, 0.48), t("touch.gas")), function(_, y)
 		touch.throttle = pressure(y)
 	end, function()
 		touch.throttle = 0
 	end)
-	track(pad(area, UDim2.fromScale(0.76, 0.6), UDim2.fromScale(0.11, 0.38), t("touch.brake")), function(_, y)
+	track(area, pad(area, UDim2.fromScale(0.76, 0.6), UDim2.fromScale(0.11, 0.38), t("touch.brake")), function(_, y)
 		touch.brake = pressure(y)
 	end, function()
 		touch.brake = 0
 	end)
-	track(pad(area, UDim2.fromScale(0.76, 0.42), UDim2.fromScale(0.11, 0.16), t("touch.handbrake")), function()
+	track(area, pad(area, UDim2.fromScale(0.76, 0.42), UDim2.fromScale(0.11, 0.16), t("touch.handbrake")), function()
 		touch.handbrake = true
 	end, function()
 		touch.handbrake = false
@@ -123,8 +125,8 @@ function TouchControls.new(area: Frame, input: Input.Input, language: Localizati
 	for i, item in buttons do
 		local button = pad(
 			area,
-			UDim2.fromScale(0.99 - (#buttons - i + 1) * 0.085, 0.02),
-			UDim2.fromScale(0.078, 0.14),
+			UDim2.fromScale(0.99 - (#buttons - i + 1) * 0.092, 0.02),
+			UDim2.fromScale(0.086, 0.14),
 			t(item[1])
 		)
 		button.Activated:Connect(function()

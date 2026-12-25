@@ -324,4 +324,11 @@ T.test("invalid inputs are rejected, state survives", function()
 	end, "mass")
 end)
 
+T.test("driving off with full steering lock: traction control leaves enough drive", function()
+	local w = ProvingGround.new(require("../src/vehicles/catalog/tsurugane_setsuna_rs"))
+	w.controls.throttle, w.controls.steer = 1, 0.5
+	ProvingGround.run(w, 1.5)
+	T.between(ProvingGround.speed(w), 3.8, 6)
+end)
+
 T.finish()

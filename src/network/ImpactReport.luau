@@ -45,87 +45,171 @@ function ImpactReport.decode(payload: unknown): Claim?
 	return { position = read(0, 1000), normal = normal / length, relativeVelocity = read(12, 100) }
 end
 
---[[
-	Bounds a claim with server knowledge. nil = impossible (outside the body).
-	maxSpeed: highest speed of this car (plus the obstacle's) the server saw recently.
-]]
-function ImpactReport.bound(claim: Claim, halfSize: vector, center: vector, maxSpeed: number): Claim?
+-- Is the claimed contact on the car at all? (0.3 m tolerance)
+function ImpactReport.onBody(claim: Claim, halfSize: vector, center: vector): boolean
 	local d = claim.position - center
 	local slack = 0.3
-	if
-		math.abs(d.x) > halfSize.x + slack
-		or math.abs(d.y) > halfSize.y + slack
-		or math.abs(d.z) > halfSize.z + slack
-	then
-		return nil
-	end
-	local speed = vector.magnitude(claim.relativeVelocity)
-	local limit = maxSpeed + 3
-	if speed > limit then
-		return {
-			position = claim.position,
-			normal = claim.normal,
-			relativeVelocity = claim.relativeVelocity * (limit / speed),
-		}
-	end
-	return claim
+	return math.abs(d.x) <= halfSize.x + slack
+		and math.abs(d.y) <= halfSize.y + slack
+		and math.abs(d.z) <= halfSize.z + slack
 end
 
--- Sliding comparison of observed speed loss with what tires and reported impacts can explain.
+-- maxSpeed: highest speeds of this car and the obstacle the server saw recently, added up.
+function ImpactReport.limitSpeed(claim: Claim, maxSpeed: number): Claim
+	local speed = vector.magnitude(claim.relativeVelocity)
+	local limit = maxSpeed + 3
+	if speed <= limit then
+		return claim
+	end
+	return {
+		position = claim.position,
+		normal = claim.normal,
+		relativeVelocity = claim.relativeVelocity * (limit / speed),
+	}
+end
+
+--[[
+	Compares the observed loss of speed with what tires and applied impacts can explain (world
+	frame). A sudden loss opens a case that is settled after WAIT seconds, when every honest report
+	has arrived; whatever then remains is a collision the client did not report.
+]]
 export type SpeedWatch = {
-	reference: number,
-	unexplained: number, -- s
-	credit: number, -- m/s of loss explained by reports; report and speed arrive in any order
+	reference: number, -- m/s the car should still have
+	velocity: vector, -- when it last had that speed
+	loss: number, -- m/s, open case; 0 = none
+	push: vector, -- direction of the change of velocity when the case was opened
+	lowest: number, -- m/s, slowest speed since then
+	waited: number, -- s
+	credit: number, -- m/s explained by an applied impact; it may arrive before or after the loss
+	creditNormal: vector,
 	creditLeft: number, -- s until the credit expires
+	inferred: number, -- m/s, last collision found without a report
+	inferredLeft: number, -- s in which its late report is ignored
+	frozenTime: number,
 }
 
 local MAX_DECELERATION = 18 -- m/s^2: tires, drag and slope with a margin
 local TRIGGER = 6 -- m/s; smaller cheats are not worth false positives
+local RECOVERY = 8 -- m/s gained while waiting: more than an engine can do, so nothing was lost
+local WAIT = 0.4 -- s for the report to arrive and be merged
+local MEMORY = 1.5 -- s
+local MAX_FREEZE = 1.5 -- s of braking assumed behind a stalled connection
 
 function ImpactReport.newWatch(): SpeedWatch
-	return { reference = 0, unexplained = 0, credit = 0, creditLeft = 0 }
+	return {
+		reference = 0,
+		velocity = vector.zero,
+		loss = 0,
+		push = vector.zero,
+		lowest = 0,
+		waited = 0,
+		credit = 0,
+		creditNormal = vector.zero,
+		creditLeft = 0,
+		inferred = 0,
+		inferredLeft = 0,
+		frozenTime = 0,
+	}
 end
 
-function ImpactReport.resetWatch(watch: SpeedWatch, speed: number)
-	watch.reference, watch.unexplained = speed, 0
+local function restart(watch: SpeedWatch, velocity: vector)
+	watch.reference, watch.velocity = vector.magnitude(velocity), velocity
+	watch.loss, watch.waited, watch.frozenTime = 0, 0, 0
 	watch.credit, watch.creditLeft = 0, 0
 end
 
--- A verified report explains the loss of up to its closing speed.
-function ImpactReport.explain(watch: SpeedWatch, claim: Claim)
-	watch.credit += math.max(0, -vector.dot(claim.relativeVelocity, claim.normal))
-	watch.creditLeft = 1.5
+function ImpactReport.resetWatch(watch: SpeedWatch, velocity: vector)
+	restart(watch, velocity)
+	watch.inferred, watch.inferredLeft = 0, 0
 end
 
 --[[
-	Call with the replicated speed. `reference` falls no faster than the tires allow; a loss that
-	stays unexplained for 0.3 s (time for the report to arrive) is returned in m/s, else nil.
+	An impact that was APPLIED as damage explains a loss up to `speed`, provided the car is then
+	pushed the way `normal` (world, measured by the server) points. Only the strongest one counts,
+	so many small ones are worth no more than one. Never call this for a mere claim.
 ]]
-function ImpactReport.watch(watch: SpeedWatch, speed: number, dt: number): number?
-	watch.reference = math.max(speed, watch.reference - MAX_DECELERATION * dt)
+function ImpactReport.explain(watch: SpeedWatch, speed: number, normal: vector)
+	if speed > 0 and speed >= watch.credit then
+		watch.credit, watch.creditNormal, watch.creditLeft = speed, normal, MEMORY
+	end
+end
+
+-- The collision was already applied without its report, which arrives too late.
+function ImpactReport.isLate(watch: SpeedWatch, closing: number): boolean
+	return watch.inferredLeft > 0 and closing <= watch.inferred * 1.1 + 1
+end
+
+local function note(watch: SpeedWatch, velocity: vector)
+	local speed = vector.magnitude(velocity)
+	local loss = watch.reference - speed
+	if watch.loss > 0 then
+		watch.loss = math.max(watch.loss, loss)
+		watch.lowest = math.min(watch.lowest, speed)
+	elseif loss >= TRIGGER then
+		-- Remember the direction now: later the car may have bounced back or spun.
+		watch.loss, watch.lowest, watch.waited = loss, speed, 0
+		watch.push = vector.normalize(velocity - watch.velocity)
+	end
+end
+
+-- Settles the open case at once: unexplained loss of speed (0 = none) and direction of the push.
+function ImpactReport.settle(watch: SpeedWatch, velocity: vector): (number, vector)
+	note(watch, velocity)
+	local loss, push = watch.loss, watch.push
+	local credit = if vector.dot(push, watch.creditNormal) > 0.3 then watch.credit else 0
+	restart(watch, velocity)
+	if loss - credit < TRIGGER then
+		return 0, push
+	end
+	-- Damage goes by energy: what the applied impact has not dissipated yet.
+	return math.sqrt(loss * loss - credit * credit), push
+end
+
+--[[
+	Call every frame with the replicated velocity. frozen: position and velocity are bit-identical
+	to the last frame; the car may be braking behind a stalled connection. Returns the closing
+	speed and push direction of a collision that stayed unreported.
+]]
+function ImpactReport.watch(watch: SpeedWatch, velocity: vector, dt: number, frozen: boolean?): (number?, vector?)
+	local speed = vector.magnitude(velocity)
 	watch.creditLeft -= dt
 	if watch.creditLeft <= 0 then
 		watch.credit = 0
 	end
-	local loss = watch.reference - speed
-	if loss >= TRIGGER and watch.credit > 0 then
-		local used = math.min(loss, watch.credit)
-		watch.reference -= used
-		watch.credit -= used
-		loss -= used
+	watch.inferredLeft -= dt
+	if frozen then
+		watch.frozenTime += dt
+		if watch.frozenTime <= MAX_FREEZE then
+			watch.reference = math.max(0, watch.reference - MAX_DECELERATION * dt)
+		end
+	else
+		watch.frozenTime = 0
+		watch.reference -= MAX_DECELERATION * dt
+		if speed >= watch.reference then
+			watch.reference = speed
+			if watch.loss == 0 then
+				watch.velocity = velocity
+			end
+		end
 	end
-	if loss < TRIGGER then
-		watch.unexplained = 0
-		return nil
+	note(watch, velocity)
+	if watch.loss == 0 then
+		return nil, nil
 	end
-	watch.unexplained += dt
-	if watch.unexplained < 0.3 then
-		return nil
+	if speed > watch.lowest + RECOVERY then
+		watch.loss = 0 -- a glitch of replication
+		return nil, nil
 	end
-	-- the reference already decayed while waiting
-	loss += MAX_DECELERATION * watch.unexplained
-	ImpactReport.resetWatch(watch, speed)
-	return loss
+	watch.waited += dt
+	if watch.waited < WAIT then
+		return nil, nil
+	end
+	local loss, push = ImpactReport.settle(watch, velocity)
+	if loss <= 0 then
+		return nil, nil
+	end
+	watch.inferred, watch.inferredLeft = loss, MEMORY
+	return loss, push
 end
 
 return table.freeze(ImpactReport)

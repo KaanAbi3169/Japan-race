@@ -5,10 +5,10 @@ local Protocol = {}
 Protocol.FOLDER = "RedlineRemotes"
 Protocol.READY = "Ready" -- client -> server: car and track are loaded, release me
 Protocol.RESET = "RequestReset" -- client -> server: (kind, station index?)
-Protocol.CAR_PLACED = "CarPlaced" -- server -> client: (reason) car was teleported by the server
+Protocol.CAR_PLACED = "CarPlaced" -- server -> client: (reason, frame) the server moved the car, do the same
 Protocol.STATE = "DriverState" -- unreliable, client -> server: DriverState buffer
 Protocol.IMPACT = "Impact" -- client -> server: ImpactReport buffer (a claim)
-Protocol.DAMAGE = "Damage" -- server -> clients: (car model, damage Codec buffer)
+Protocol.DAMAGE = "Damage" -- server -> driver: (car model, damage Codec buffer)
 
 -- Attributes on a car model
 Protocol.ATTRIBUTE_VEHICLE = "VehicleId"

@@ -11,19 +11,20 @@
   "makerId": "ridgemark",
   "modelCode": "DR70R",
   "performance": {
-    "braking100": 40.3,
+    "braking100": 40.2,
+    "braking200": 153.3,
     "lateralG": 0.894,
     "lateralLimitReached": true,
-    "performanceIndex": 566,
-    "quarterMile": 13.51,
-    "quarterMileSpeed": 52.22,
+    "performanceIndex": 567,
+    "quarterMile": 13.42,
+    "quarterMileSpeed": 52.28,
     "rating": "B",
     "rollAngle": 0.0527,
     "source": "simulated",
-    "to100": 5.65,
-    "to200": 14.98,
-    "topSpeed": 82.6,
-    "understeer": 0.91
+    "to100": 5.6,
+    "to200": 14.87,
+    "topSpeed": 82.2,
+    "understeer": 0.94
   },
   "soldUsed": false,
   "spec": {
@@ -73,6 +74,7 @@
       "boostThresholdRpm": 0,
       "bsfc": 285,
       "coolingCapacity": 4870,
+      "displacement": 7,
       "frictionPerRads": 0.08,
       "frictionTorque": 40,
       "idleRpm": 700,
@@ -143,7 +145,7 @@
       "efficiency": 0.92,
       "finalDrive": 3.55,
       "kind": "manual",
-      "ratios": [2.97, 2.05, 1.43, 1, 0.79, 0.6],
+      "ratios": [2.86, 1.98, 1.41, 1, 0.78, 0.6],
       "reverseRatio": 3.1,
       "shiftTime": 0.3,
       "upshiftRpm": 6400
@@ -202,6 +204,6 @@
     "wheelbase": 2.76,
     "width": 1.92
   },
-  "specFingerprint": "b1e07290",
+  "specFingerprint": "0aec366e",
   "year": 2016
 }

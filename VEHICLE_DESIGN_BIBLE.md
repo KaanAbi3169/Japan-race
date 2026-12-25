@@ -17,7 +17,7 @@ Owner of the data: `src/vehicles/**`. All driving figures here are **simulated**
 |---|---|---|---|---|---|
 | Kobune | budget urban, Japan | wide-set rounded square lamps, single wave crease | small NA fours | little power, big gains from weight and tires | Piko, Sanpo |
 | Tsurugane | Japanese sports | bell-curve shoulder line, four separate ring lamps | compact turbo fours | deepest tuning tree | Setsuna RS |
-| Kaltenrode | European performance saloons | vertical twin-slat grille, rail-like waist line | twin-turbo sixes and eights | boost comes easily, mass and heat limit | Markgraf V8 |
+| Kaltenrode | European performance saloons | closed nose above one low intake, rail-like waist line | twin-turbo sixes and eights | boost comes easily, mass and heat limit | Markgraf V8 |
 | Ridgemark | American muscle | full-width shadow-gap grille, twin hood ridges | big NA V8s | superchargers; tires must follow | Drover 7.0 |
 | Veltrani | Italian exotics | single-arc roof, feather side intakes | high-revving NA V10/V12 | aero and chassis, little engine headroom | Falcetta |
 | Averline | international premium | uninterrupted horizon light bar | refined sixes, electric | comfort biased | planned |
@@ -48,16 +48,17 @@ were not searched.**
 
 | Car | Class | Drive | PS | kg | 0-100 s | 0-200 s | 1/4 mile s | Top km/h | 100-0 m | Lateral g | PI |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Kobune Sanpo 1600 | starter | RWD | 82 | 1040 | 12.92 | - | 18.99 | 167 | 48.1 | 0.72 | 274 E |
-| Kobune Piko 1.2 | city | FWD | 90 | 950 | 10.55 | - | 17.62 | 185 | 45.1 | 0.83 | 345 D |
-| Tsurugane Setsuna RS | sport | RWD | 279 | 1310 | 6.22 | 18.46 | 14.29 | 274 | 39.1 | 0.93 | 542 B |
-| Ridgemark Drover 7.0 | muscle | RWD | 505 | 1780 | 5.65 | 14.98 | 13.51 | 297 | 40.3 | 0.89 | 566 B |
-| Shiranami Isoshigi | track | RWD, mid | 230 | 640 | 3.77 | 12.46 | 11.74 | 236 | 30.2 | 1.17 | 678 A |
-| Kaltenrode Markgraf V8 | performance_sedan | AWD | 599 | 2040 | 3.93 | 11.54 | 11.82 | 339 | 40.5 | 0.86 | 631 A |
-| Veltrani Falcetta | exotic | RWD, mid | 600 | 1520 | 3.77 | 9.55 | 11.29 | 339 | 32.5 | 1.05 | 704 S |
+| Kobune Sanpo 1600 | starter | RWD | 82 | 1040 | 12.80 | - | 18.96 | 167 | 48.2 | 0.72 | 283 E |
+| Kobune Piko 1.2 | city | FWD | 90 | 950 | 10.48 | - | 17.57 | 185 | 45.1 | 0.83 | 356 D |
+| Tsurugane Setsuna RS | sport | RWD | 279 | 1310 | 6.05 | 18.76 | 14.17 | 274 | 39.2 | 0.93 | 551 B |
+| Ridgemark Drover 7.0 | muscle | RWD | 505 | 1780 | 5.60 | 14.87 | 13.42 | 296 | 40.2 | 0.89 | 567 B |
+| Shiranami Isoshigi | track | RWD, mid | 230 | 640 | 3.71 | 12.40 | 11.69 | 236 | 30.2 | 1.17 | 723 S |
+| Kaltenrode Markgraf V8 | performance_sedan | AWD | 599 | 2040 | 3.92 | 11.53 | 11.81 | 340 | 40.5 | 0.87 | 624 A |
+| Veltrani Falcetta | exotic | RWD, mid | 600 | 1520 | 3.69 | 9.47 | 11.22 | 339 | 32.5 | 1.05 | 719 S |
 
 Conditions: 20 degC, dry asphalt, ABS/TC/ESC and automatic shifting on. Lateral g: best sustained value on a
-50 m radius circle. PI = weighted geometric mean of the five disciplines against a reference car (= 500),
+50 m radius circle. PI = weighted geometric mean of six disciplines (0-100, 1/4 mile
+speed, top speed, 100-0, 200-0 and lateral grip) against a reference car (= 500),
 squashed to 0..1000; classes E <300, D <400, C <500, B <600, A <700, S <800, X.
 
 ## 4. Why these ranges
@@ -122,3 +123,10 @@ Market value: age, distance, wear, accidents, owners, wins, and 40 % of the part
 * On circles of 200 m and more `ProvingGround.skidpad` gives no steady-state value for the Setsuna RS: at 200 m
   it reports 0.96 g at 107 km/h, but v^2/r is only 0.45 g (probably a slide counted as cornering).
 * Averline and Vaucresse have no cars yet.
+
+## Tuning limits
+
+* Without boost, the gain of camshaft, intake, exhaust and mapping shrinks as the stock engine approaches 15 bar
+  mean effective pressure. The Isoshigi and the Falcetta start close to it, so set-up and chassis matter more there.
+* Turbo and supercharger conversions need forged internals.
+* Cars that would roll over before they slide (tall car, slick tires) show the warning `rollover_risk`.

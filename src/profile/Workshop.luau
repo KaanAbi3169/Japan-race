@@ -246,6 +246,47 @@ function Workshop.setSettings(profile: Profile.Profile, carId: string, settings:
 	return nil
 end
 
+--[[
+	A new build may rename parts or change what fits together. A car whose set-up it cannot build any more would be
+	unusable, so parts it no longer knows go back at the price paid; if the rest still does not work, the settings
+	are reset and finally all parts are bought back. Called after every load.
+]]
+function Workshop.mend(profile: Profile.Profile, date: number)
+	for _, car in profile.cars do
+		local spec = entryOf(car).spec
+		local function works(): boolean
+			return Tuning.apply(spec, car.record.setup :: Tuning.Setup).ok
+		end
+		local function buyBack(partId: string)
+			local paid = 0
+			for _, change in car.record.tuningHistory do
+				if change.part == partId and change.action == "install" then
+					paid = change.cost
+				end
+			end
+			if Profile.credit(profile, math.floor(paid), "part_recall", date) == nil then
+				car.record = VehicleRecord.changePart(car.record, date, partId, "remove", paid)
+			end
+		end
+		if works() then
+			continue
+		end
+		for _, id in table.clone(car.record.setup.parts) do
+			if not Tuning.getPart(id) then
+				buyBack(id)
+			end
+		end
+		if not works() then
+			car.record = VehicleRecord.setSettings(car.record, {})
+		end
+		if not works() then
+			for _, id in table.clone(car.record.setup.parts) do
+				buyBack(id)
+			end
+		end
+	end
+end
+
 -- Dealer -----------------------------------------------------------------------------------------
 
 -- What the dealer pays today: market value minus open repairs, never below scrap value.

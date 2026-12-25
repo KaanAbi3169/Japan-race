@@ -81,6 +81,7 @@ function CameraRig.update(self: CameraRig, root: BasePart, accelLong: number, lo
 	local camera = workspace.CurrentCamera
 	camera.CameraType = Enum.CameraType.Scriptable
 	local frame = root.CFrame
+	camera.Focus = frame -- a scriptable camera leaves this alone, but level of detail depends on it
 	local velocity = Convert.meters(root.AssemblyLinearVelocity)
 	local fraction = math.clamp(vector.magnitude(velocity) / TOP, 0, 1)
 

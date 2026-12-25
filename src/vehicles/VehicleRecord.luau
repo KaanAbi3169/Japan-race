@@ -35,6 +35,7 @@ export type Record = {
 	totals: { accidents: number, services: number, repairs: number, tuning: number }, -- lifetime, unbounded
 	setup: { parts: { string }, settings: { [string]: number } }, -- input of Tuning.apply
 	wear: { [string]: number }, -- 0 new .. 1 worn out, keys = WEAR_PARTS
+	soundness: number, -- 1 = never crashed; every accident lowers it for good
 	marketValue: number, -- yen
 	races: number,
 	wins: number,
@@ -99,6 +100,12 @@ function VehicleRecord.checkDigit(vin: string): string?
 	return if remainder == 10 then "X" else tostring(remainder)
 end
 
+local function vinPrefix(entry: Catalog.Entry): string
+	local maker = Manufacturers.get(entry.makerId)
+	assert(maker, "every catalogue entry has a known maker")
+	return maker.vinCode .. entry.modelCode
+end
+
 --[[
 	0 | maker (2) | model code (5) | check | year | plant | serial (6).
 	The leading 0 is not assigned to any country, so a game VIN cannot equal a real one.
@@ -107,13 +114,9 @@ function VehicleRecord.makeVin(entry: Catalog.Entry, serial: number): string
 	if not (serial >= 0 and serial <= VehicleRecord.MAX_SERIAL and serial % 1 == 0) then
 		error(`VIN serial out of range: {serial}`, 2)
 	end
-	local maker = Manufacturers.get(entry.makerId)
-	if not maker then
-		error(`unknown maker "{entry.makerId}"`, 2)
-	end
 	local yearIndex = (entry.year - 1980) % 30 + 1
 	local plantIndex = serial // 1000000 + 1
-	local head = "0" .. maker.vinCode .. entry.modelCode
+	local head = "0" .. vinPrefix(entry)
 	local tail = string.sub(YEAR_CODES, yearIndex, yearIndex)
 		.. string.sub(PLANT_CODES, plantIndex, plantIndex)
 		.. string.format("%06d", serial % 1000000)
@@ -156,6 +159,43 @@ local function knownKeys(names: { string }): { [string]: boolean }
 	return set
 end
 local WEAR_SET = knownKeys(VehicleRecord.WEAR_PARTS)
+-- A new field needs a new schema version; an unknown one would be carried along unchecked.
+local FIELDS = knownKeys({
+	"id",
+	"vin",
+	"catalogId",
+	"makerId",
+	"model",
+	"year",
+	"odometer",
+	"engineHours",
+	"purchase",
+	"previousOwnerCount",
+	"previousOwners",
+	"accidents",
+	"services",
+	"repairs",
+	"tuningHistory",
+	"totals",
+	"setup",
+	"wear",
+	"soundness",
+	"marketValue",
+	"races",
+	"wins",
+	"records",
+})
+
+local function isList(value: any, maxLength: number): boolean
+	if type(value) ~= "table" or #value > maxLength then
+		return false
+	end
+	local count = 0
+	for _ in value do
+		count += 1
+	end
+	return count == #value
+end
 
 local ENTRY_CHECKS: { [string]: { [string]: (any) -> boolean } } = {
 	accidents = {
@@ -184,8 +224,20 @@ function VehicleRecord.validate(data: any): string?
 			return `{key} must be a non-empty string`
 		end
 	end
+	for key in data do
+		if not FIELDS[key] then
+			return `unknown field "{string.sub(tostring(key), 1, 64)}"`
+		end
+	end
 	if not VehicleRecord.vinIsValid(data.vin) then
 		return "vin has a wrong format or check digit"
+	end
+	-- Catalogue ids, maker codes and model codes are permanent: cars of players refer to them.
+	local entry = Catalog.get(data.catalogId)
+	if not entry then
+		return `unknown vehicle "{data.catalogId}"`
+	elseif data.makerId ~= entry.makerId or string.sub(data.vin, 2, 8) ~= vinPrefix(entry) then
+		return "maker or vin belongs to another model"
 	end
 	if not (isCount(data.year) and data.year >= 1900 and data.year <= 2100) then
 		return "year out of range"
@@ -194,6 +246,8 @@ function VehicleRecord.validate(data: any): string?
 		return "odometer out of range"
 	elseif not isNumber(data.engineHours, 0, 1e6) then
 		return "engineHours out of range"
+	elseif not isNumber(data.soundness, 0, 1) then
+		return "soundness out of range"
 	elseif not isNumber(data.marketValue, 0, MAX_MONEY) then
 		return "marketValue out of range"
 	end
@@ -224,7 +278,7 @@ function VehicleRecord.validate(data: any): string?
 
 	for name, fields in ENTRY_CHECKS do
 		local list = data[name]
-		if type(list) ~= "table" or #list > VehicleRecord.MAX_HISTORY then
+		if not isList(list, VehicleRecord.MAX_HISTORY) then
 			return `{name} must be a list of at most {VehicleRecord.MAX_HISTORY} entries`
 		end
 		if data.totals[if name == "tuningHistory" then "tuning" else name] < #list then
@@ -246,8 +300,10 @@ function VehicleRecord.validate(data: any): string?
 			end
 		end
 	end
-	if type(data.previousOwners) ~= "table" or #data.previousOwners > VehicleRecord.MAX_HISTORY then
+	if not isList(data.previousOwners, VehicleRecord.MAX_HISTORY) then
 		return "previousOwners must be a bounded list"
+	elseif data.previousOwnerCount < #data.previousOwners then
+		return "fewer previous owners than listed"
 	end
 	for i, owner in data.previousOwners do
 		if
@@ -279,8 +335,8 @@ function VehicleRecord.validate(data: any): string?
 	if type(setup) ~= "table" or type(setup.parts) ~= "table" or type(setup.settings) ~= "table" then
 		return "setup needs parts and settings"
 	end
-	if #setup.parts > VehicleRecord.MAX_PARTS then
-		return "too many parts"
+	if not isList(setup.parts, VehicleRecord.MAX_PARTS) then
+		return "setup.parts must be a bounded list"
 	end
 	for _, part in setup.parts do
 		if not isText(part) then
@@ -392,6 +448,7 @@ function VehicleRecord.create(catalogId: string, info: NewRecord): Record
 		totals = { accidents = 0, services = 0, repairs = 0, tuning = 0 },
 		setup = { parts = {}, settings = {} },
 		wear = wear,
+		soundness = 1,
 		marketValue = price,
 		races = 0,
 		wins = 0,
@@ -421,6 +478,7 @@ function VehicleRecord.addAccident(record: Record, date: number, severity: numbe
 	local r = copy(record)
 	push(r.accidents, { date = date, odometer = r.odometer, severity = severity, cause = cause })
 	r.totals.accidents += 1
+	r.soundness *= 1 - 0.25 * severity
 	return finish(r)
 end
 
@@ -524,17 +582,13 @@ function VehicleRecord.appraise(record: Record, currentYear: number, partsValue:
 		wearSum += record.wear[part] - entry.initialWear
 	end
 	local wearFactor = math.clamp(1 - 0.6 * wearSum / #VehicleRecord.WEAR_PARTS, 0.3, 1.4)
-	local accidentFactor = 1
-	for _, accident in record.accidents do
-		accidentFactor *= 1 - 0.25 * accident.severity
-	end
 	local ownerFactor = math.max(0.85, 1 - 0.02 * math.max(0, record.previousOwnerCount - 1))
 	local fame = 1 + 0.25 * (1 - math.exp(-record.wins / 40))
 	local value = entry.basePrice
 		* ageFactor
 		* distanceFactor
 		* wearFactor
-		* math.max(accidentFactor, 0.4)
+		* math.max(record.soundness, 0.4)
 		* ownerFactor
 		* fame
 	return math.round((value + 0.4 * (partsValue or 0)) / 1000) * 1000

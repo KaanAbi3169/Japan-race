@@ -242,26 +242,89 @@ T.test("laps on the real oval: a clean drive counts, the infield and reversing d
 	T.truthy(circling.passed <= 1, "driving circles over the line is no lap")
 end)
 
+T.test("silence does not give gates away", function()
+	local oval = Track.oval(Layout.OVAL)
+	local course = Course.fromTrack(oval, 8)
+	local function start(): (Race.Race, Race.Entrant, (s: number, t: number, aside: number?) -> ())
+		local race = Race.new(course, { laps = 1, greenAt = 0, timeLimit = 1000 })
+		Race.join(race, "a", 90)
+		local function at(s: number, t: number, aside: number?)
+			Race.sample(race, "a", Track.point(oval, s % oval.length, 6 + (aside or 0)), t)
+		end
+		at(-3, 0.1)
+		at(3, 0.3)
+		return race, assert(Race.find(race, "a")), at
+	end
+	-- Reversing over the start line and waiting is no lap.
+	local _, parked, at = start()
+	at(-3, 1)
+	at(-2.9, 40)
+	at(3, 40.3)
+	T.equal(parked.passed, 1)
+	-- Beside gate 2 and past it, then silence.
+	for _, silence in { 1, 3, 4.9 } do
+		local _, beside, move = start()
+		local gateAt = oval.length / 8
+		move(gateAt - 20, 6, 30)
+		move(gateAt + 10, 6.3, 30)
+		move(gateAt + 12, 6.3 + silence, 0)
+		T.equal(beside.passed, 1, `{silence} s`)
+	end
+	-- Across the infield to the last gate
+	local _, cutter, jump = start()
+	jump(oval.length * 0.9, 5.2)
+	T.equal(cutter.passed, 1)
+end)
+
+T.test("a stop before the finish line gives no time away", function()
+	local race = sprint(0)
+	Race.join(race, "a", 80)
+	drive(race, "a", 50, 20, 20) -- 10 m before the finish
+	for i = 1, 200 do
+		Race.sample(race, "a", vector.create(0, 0, -990), 20 + i / 20)
+	end
+	Race.sample(race, "a", vector.create(0, 0, -1001), 30.5)
+	T.between(assert(Race.find(race, "a")).finishTime :: number, 30, 30.5)
+end)
+
+T.test("a run-up from behind the grid is disqualified", function()
+	local race = sprint(20)
+	Race.join(race, "a", 80)
+	for i = 0, 30 * 20 do
+		local t = i / 20
+		local z = if t < 12 then 10 + 10 * t else 130 - 1.5 * (t - 12) ^ 2
+		Race.sample(race, "a", vector.create(0, 0, z), t)
+	end
+	T.equal(assert(Race.find(race, "a")).status, "disqualified")
+end)
+
 T.test("lag neither disqualifies nor loses gates", function()
 	local oval = Track.oval(Layout.OVAL)
 	for _, case in { { 8, 72, 3 }, { 8, 81, 2 }, { 16, 72, 2 }, { 32, 72, 1 }, { 32, 81, 0.8 }, { 8, 72, 4 } } do
 		local count, speed, freeze = case[1], case[2], case[3]
 		local course = Course.fromTrack(oval, count)
 		local lap = oval.length / speed
-		for start = 0.5, lap, 0.5 do
-			local race = Race.new(course, { laps = 1, greenAt = 0, timeLimit = 1000 })
-			Race.join(race, "a", 90)
-			for i = 0, math.ceil((lap + 5) * 20) do
-				local t = i / 20
-				if t <= start or t >= start + freeze then
-					local s = (-20 + speed * t) % oval.length
-					Race.sample(race, "a", Track.point(oval, s, 6), t + 0.001)
+		-- During a freeze the server either gets nothing or keeps reading the old position.
+		for _, repeated in { false, true } do
+			for start = 0.5, lap, 0.5 do
+				local race = Race.new(course, { laps = 1, greenAt = 0, timeLimit = 1000 })
+				Race.join(race, "a", 90)
+				local last = vector.zero
+				for i = 0, math.ceil((lap + 5) * 20) do
+					local t = i / 20
+					local frozen = t > start and t < start + freeze
+					if not frozen then
+						last = Track.point(oval, (-20 + speed * t) % oval.length, 6)
+					end
+					if not frozen or repeated then
+						Race.sample(race, "a", last, t + 0.001)
+					end
 				end
+				local entrant = assert(Race.find(race, "a"))
+				local name = `{count} gates, {speed} m/s, {freeze} s at {start}, repeated {repeated}`
+				T.equal(entrant.status, "finished", name)
+				T.near(entrant.finishTime :: number, (oval.length + 20) / speed, freeze, name)
 			end
-			local entrant = assert(Race.find(race, "a"))
-			local name = `{count} gates, {speed} m/s, {freeze} s at {start}`
-			T.equal(entrant.status, "finished", name)
-			T.near(entrant.finishTime :: number, (oval.length + 20) / speed, freeze, name)
 		end
 	end
 end)

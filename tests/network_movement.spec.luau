@@ -152,4 +152,200 @@ T.test("the score decays with clean driving", function()
 	T.equal(state.score, 0)
 end)
 
+-- Security review: attack traces -------------------------------------------------------------
+
+local function react(
+	state: MovementValidator.State,
+	seconds: number,
+	start: number,
+	motion: (number) -> (vector, vector, MovementValidator.View?)
+): string
+	local worst = "none"
+	for i = 1, math.floor(seconds / STEP) do
+		local p, v, view = motion(i * STEP)
+		local verdict = MovementValidator.sample(state, p, v, start + i * STEP, view)
+		if rank[verdict.action] > rank[worst] then
+			worst = verdict.action
+		end
+	end
+	return worst
+end
+
+T.test("attack: hovering and flying level are corrected, falling and jumping are not", function()
+	for _, speed in { 0, 5, 40 } do
+		local worst = react(new(), 8, 0, function(t)
+			return vector.create(0, 20, -speed * t), vector.create(0, 0, -speed), { airborne = true }
+		end)
+		T.truthy(rank[worst] >= rank.correct, `hover at {speed} m/s: {worst}`)
+	end
+	-- pretending to move while the pose never changes
+	local worst = react(new(), 12, 0, function()
+		return vector.create(0, 20, 0), vector.create(0, 0, -5), { airborne = true }
+	end)
+	T.truthy(rank[worst] >= rank.correct, `frozen hover: {worst}`)
+	worst = react(new(), 6, 0, function(t)
+		local up = 14 -- m/s, far more than any ramp of the test track gives
+		local y = math.max(0, up * t - 4.905 * t * t)
+		local vy = if y > 0 then up - 9.81 * t else 0
+		return vector.create(0, y, -40 * t), vector.create(0, vy, -40), { airborne = y > 1.5 }
+	end)
+	T.equal(worst, "none", "honest jump")
+end)
+
+T.test("attack: spinning the car is corrected, one glitch and a rollover are not", function()
+	local function spin(rate: (number) -> number): string
+		return react(new(), 3, 0, function(t)
+			return vector.zero, vector.zero, { spin = rate(t) }
+		end)
+	end
+	T.truthy(rank[spin(function()
+		return 60
+	end)] >= rank.correct)
+	T.equal(
+		spin(function(t)
+			return if math.abs(t - 1) < 0.01 then 60 else 12
+		end),
+		"none"
+	)
+end)
+
+T.test("attack: driving through a barrier is corrected", function()
+	local state = new()
+	local worst = react(state, 4, 0, function(t)
+		return vector.create(0, 0, -20 * t), vector.create(0, 0, -20), { blocked = math.abs(t - 3) < 0.01 }
+	end)
+	T.equal(worst, "correct")
+end)
+
+T.test("attack: jumping away during the grace second is limited to 30 m", function()
+	for distance, expected in { [20] = "none", [60] = "correct", [130] = "correct" } do
+		local state = new()
+		MovementValidator.expectTeleport(state, vector.zero, 0)
+		local worst = react(state, 1.5, 0, function(t)
+			return vector.create(if t > 0.5 then distance else 0, 0, 0), vector.zero, nil
+		end)
+		T.equal(worst, expected, `{distance} m`)
+	end
+end)
+
+T.test("attack: leaving the world during the grace second is noticed", function()
+	for _, place in { vector.create(5000, 0, 0), vector.create(0, -200, 0), vector.create(0, 500, 0) } do
+		local state = new()
+		MovementValidator.expectTeleport(state, vector.zero, 0)
+		T.truthy(rank[react(state, 0.95, 0, function()
+			return place, vector.zero, nil
+		end)] >= rank.correct)
+	end
+end)
+
+T.test("attack: a new car keeps the score and the strikes", function()
+	local state = new()
+	local held = false
+	for i = 1, 6 do
+		local verdict = MovementValidator.sample(state, vector.create(0, -300, 0), vector.zero, i * 5)
+		held = held or verdict.action == "hold"
+		MovementValidator.rebase(state, state.limits, vector.zero, i * 5 + 0.1)
+	end
+	T.truthy(held)
+end)
+
+T.test("attack: reporting 97 m/s while moving 121 m/s is held, 250 m/s bursts are seen", function()
+	local bound = MovementValidator.topSpeedBound(spec)
+	local state = MovementValidator.new(MovementValidator.defaultLimits(bound))
+	T.truthy(rank[react(state, 10, 0, function(t)
+		return vector.create(0, 0, 600 - bound * 1.25 * t), vector.create(0, 0, -bound), nil
+	end)] >= rank.correct)
+	-- fast between two validations only
+	T.truthy(rank[react(new(), 6, 0, function()
+		return vector.zero, vector.zero, { peakSpeed = 250 }
+	end)] >= rank.correct)
+end)
+
+T.test("attack: not-a-number every sample ends in a hold", function()
+	local state = new()
+	local worst = react(state, 1, 0, function()
+		return vector.create(0 / 0, 0, 0), vector.zero, nil
+	end)
+	T.equal(worst, "hold")
+end)
+
+-- Honest traces -------------------------------------------------------------------------------
+
+T.test("honest: a stalled connection at top speed is forgiven once", function()
+	for _, freeze in { 0.6, 1, 1.4, 2, 2.8 } do
+		local state = new()
+		local worst = react(state, 14, 0, function(t)
+			local seen = if t > 5 and t < 5 + freeze then 5 else t
+			return vector.create(0, 0, 900 - 68 * seen), vector.create(0, 0, -68), nil
+		end)
+		T.equal(worst, "none", `freeze {freeze} s`)
+	end
+	-- Used as a cheat it does not pay twice.
+	local state = new()
+	local worst = react(state, 9, 0, function(t)
+		return vector.create(0, 0, -(t // 1.5) * 150), vector.create(0, 0, -50), nil
+	end)
+	T.truthy(rank[worst] >= rank.correct, worst)
+end)
+
+T.test("honest: after a correction the same mistake is not punished at once", function()
+	local state = new()
+	drive(state, 3, function()
+		return vector.zero, vector.zero
+	end)
+	T.equal(MovementValidator.sample(state, vector.create(100, 0, 0), vector.zero, 3.1).action, "correct")
+	T.between(state.score, 1, 2)
+	MovementValidator.expectTeleport(state, vector.zero, 3.1)
+	T.equal(
+		react(state, 5, 3.1, function()
+			return vector.zero, vector.zero, nil
+		end),
+		"none"
+	)
+end)
+
+T.test("honest: random delay, loss and freezes never cause a correction", function()
+	local seed = 7
+	local function random(): number
+		seed = (seed * 16807) % 2147483647
+		return seed / 2147483647
+	end
+	for run = 1, 200 do
+		local state = new()
+		state.limits.bounds = 1e5
+		local top = 20 + 49 * random()
+		local seen, clear = 0, 0
+		local worst = react(state, 40, 0, function(t)
+			if t >= clear then
+				seen = math.max(seen, t - 0.05 - 0.25 * random())
+				if random() < 0.03 then
+					clear = t + 0.7 * random() -- lost packets
+				end
+			end
+			-- accelerates, brakes, repeats
+			local phase = seen % 16
+			local v = if phase < 8 then math.min(top, 9 * phase) else math.max(0, math.min(top, 72) - 10 * (phase - 8))
+			local x, step = 0, 0.02
+			for i = 0, math.floor(seen / step) do
+				local q = (i * step) % 16
+				x += (if q < 8 then math.min(top, 9 * q) else math.max(0, math.min(top, 72) - 10 * (q - 8))) * step
+			end
+			return vector.create(x, 0, 0), vector.create(v, 0, 0), nil
+		end)
+		T.truthy(rank[worst] < rank.correct, `run {run}: {worst}`)
+	end
+end)
+
+T.test("honest: being rammed repeatedly is not a speed hack", function()
+	local state = new()
+	local x, v = 0, 0
+	local worst = react(state, 9, 0, function(t)
+		v = if math.floor(t * 10 + 0.5) % 20 == 0 then 28 else math.max(0, v - 1)
+		x += v * STEP
+		return vector.create(x, 0, 0), vector.create(v, 0, 0), { nearCar = true }
+	end)
+	T.equal(worst, "none")
+	T.equal(state.score, 0)
+end)
+
 T.finish()

@@ -33,6 +33,7 @@ export type Figures = {
 	rollGradient: number, -- rad per g
 	rollStiffnessShare: number, -- front share 0..1
 	gearSpeeds: { number }, -- m/s at the redline in every gear
+	rolloverMargin: number, -- cornering in g that lifts the inner wheels / grip of cold-to-warm tires on dry asphalt
 	coolingMargin: number, -- heat rejected / produced at full power, 100 km/h, power-reduction limit
 	clutchMargin: number, -- clutch capacity / peak torque
 }
@@ -97,6 +98,7 @@ function SpecAnalysis.figures(spec: VehicleSpec): Figures
 	for i, ratio in spec.gearbox.ratios do
 		speeds[i] = engine.redlineRpm * Units.RADS_PER_RPM / (ratio * spec.gearbox.finalDrive) * driven
 	end
+	local grip = spec.frontTire.peakMuLat * spec.frontWeight + spec.rearTire.peakMuLat * (1 - spec.frontWeight)
 	local a, b = spec.wheelbase * (1 - spec.frontWeight), spec.wheelbase * spec.frontWeight
 	local rollAxis = spec.frontSuspension.rollCenterHeight * spec.frontWeight
 		+ spec.rearSuspension.rollCenterHeight * (1 - spec.frontWeight)
@@ -117,6 +119,7 @@ function SpecAnalysis.figures(spec: VehicleSpec): Figures
 		rollGradient = spec.mass * Units.GRAVITY * (spec.cgHeight - rollAxis) / rollStiffness,
 		rollStiffnessShare = front.rollStiffness / rollStiffness,
 		gearSpeeds = speeds,
+		rolloverMargin = (spec.trackFront + spec.trackRear) / (4 * spec.cgHeight) / grip,
 		coolingMargin = engine.coolingCapacity * (engine.overheatTemperature - 20) / heat,
 		clutchMargin = spec.gearbox.clutchCapacity / torque,
 	}
@@ -171,6 +174,10 @@ function SpecAnalysis.check(spec: VehicleSpec, tuned: boolean?): Findings
 	if f.clutchMargin < 1.05 then
 		local capacity = spec.gearbox.clutchCapacity
 		report(soft, "clutch_overload", string.format("%.0f N*m on a %.0f N*m clutch", f.peakTorque, capacity))
+	end
+	if f.rolloverMargin < 0.87 then
+		local percent = f.rolloverMargin * 100
+		report(warnings, "rollover_risk", string.format("rolls over at %.0f %% of the tire grip", percent))
 	end
 	if f.coolingMargin < 1 then
 		local percent = f.coolingMargin * 100

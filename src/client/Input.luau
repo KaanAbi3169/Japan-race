@@ -10,10 +10,12 @@ local UserInputService = game:GetService("UserInputService")
 local Input = {}
 Input.__index = Input
 
+export type Device = "touch" | "keyboard" | "gamepad"
 export type Touch = { throttle: number, brake: number, steer: number, handbrake: boolean }
 
 type Fields = {
 	touch: Touch,
+	device: Device, -- what the player used last
 	raw: InputLogic.Raw,
 	_actions: { [string]: InputAction },
 	_listeners: { [string]: { () -> () } },
@@ -26,6 +28,14 @@ local ACTION_TYPES = {
 	steer = Enum.InputActionType.Direction2D,
 }
 
+local function preferred(): Device
+	local input = UserInputService.PreferredInput
+	return if input == Enum.PreferredInput.Touch
+		then "touch"
+		elseif input == Enum.PreferredInput.Gamepad then "gamepad"
+		else "keyboard"
+end
+
 function Input.new(bindings: { [string]: Bindings.Action }?): Input
 	local context = Instance.new("InputContext")
 	context.Name = "RedlineDriving"
@@ -35,6 +45,7 @@ function Input.new(bindings: { [string]: Bindings.Action }?): Input
 	local self = setmetatable(
 		{
 			touch = { throttle = 0, brake = 0, steer = 0, handbrake = false },
+			device = preferred(),
 			raw = {
 				throttle = 0,
 				brake = 0,
@@ -73,6 +84,18 @@ function Input.new(bindings: { [string]: Bindings.Action }?): Input
 		actions[name] = action
 	end
 	context.Parent = game:GetService("ReplicatedStorage")
+	-- PreferredInput stays on a paired gamepad or keyboard although the player uses the screen, so
+	-- the last real touch or key decides. Stick movement does not count: sticks drift.
+	UserInputService.TouchStarted:Connect(function()
+		self.device = "touch"
+	end)
+	UserInputService.InputBegan:Connect(function(item)
+		if item.UserInputType == Enum.UserInputType.Keyboard then
+			self.device = "keyboard"
+		elseif string.sub(item.UserInputType.Name, 1, 7) == "Gamepad" then
+			self.device = "gamepad"
+		end
+	end)
 	return self
 end
 
@@ -94,8 +117,8 @@ function Input.isDown(self: Input, name: string): boolean
 	return action ~= nil and action:GetState() == true
 end
 
-function Input.isTouch(_self: Input): boolean
-	return UserInputService.PreferredInput == Enum.PreferredInput.Touch
+function Input.isTouch(self: Input): boolean
+	return self.device == "touch"
 end
 
 function Input._pedal(self: Input, name: string, deadzone: number): number
@@ -114,7 +137,7 @@ function Input.sample(self: Input): InputLogic.Raw
 		raw.digitalPedals, raw.digitalSteer = false, false
 		return raw
 	end
-	local keyboard = UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
+	local keyboard = self.device == "keyboard"
 	local deadzone = if keyboard then 0 else Bindings.TRIGGER_DEADZONE
 	raw.throttle = self:_pedal("Throttle", deadzone)
 	raw.brake = self:_pedal("Brake", deadzone)

@@ -1,0 +1,1163 @@
+--!nonstrict
+--[[
+	Headless smoke test of the real server and client code. Stand-in for the Roblox API, NOT RUN IN STUDIO, not a
+	device test. Expected numbers come from docs/STUDIO_TEST_PLAN.md (offline simulation) and from geometry.
+	Arguments: names of scenarios; none = all.
+]]
+local Peer = require("./Peer")
+local Rig = require("./Rig")
+local Services = require("./Services")
+local TestMesh = require("./TestMesh")
+
+local CAR = "tsurugane_setsuna_rs"
+local PHONE = { 844, 390 }
+local INSETS = { 47, 36, 47, 21 } -- notch, top bar, notch, home bar (assumed values)
+
+local failures, passed = 0, 0
+local failed: { string } = {}
+local current = ""
+local function check(name: string, ok: any, detail: any?)
+	if ok then
+		passed += 1
+	else
+		failures += 1
+		table.insert(failed, `{current}: {name}{if detail ~= nil then ` - {detail}` else ""}`)
+	end
+	print(`  {if ok then "ok  " else "FAIL"} {name}{if detail ~= nil then ` - {detail}` else ""}`)
+end
+local function near(value: number?, expected: number, tolerance: number): boolean
+	return value ~= nil and math.abs(value - expected) <= tolerance
+end
+local function f(value: number?, digits: number?): string
+	return if value then string.format(`%.{digits or 2}f`, value) else "nil"
+end
+
+-- Session helpers ---------------------------------------------------------------------------------
+
+local function phone(rig: any, name: string, id: number, more: any?): any
+	local config = { locale = "en-us", input = "Touch", viewport = PHONE, insets = INSETS }
+	for key, v in more or {} do
+		(config :: any)[key] = v
+	end
+	return rig:join(name, id, config)
+end
+
+local function hudGui(client: any): any
+	return client.peer.localPlayer.PlayerGui:FindFirstChild("RedlineHud")
+end
+
+local function text(client: any, key: string): string
+	local peer = client.peer
+	local localization = peer:require(peer.game, "@game/ReplicatedStorage/Redline/roblox/Localization")
+	return localization.text(key, localization.language(client.config.locale))
+end
+
+local function labels(client: any): { any }
+	local out = {}
+	for _, item in hudGui(client):GetDescendants() do
+		if item:IsA("TextLabel") then
+			table.insert(out, item)
+		end
+	end
+	return out
+end
+
+local function showsText(client: any, wanted: string): boolean
+	for _, item in labels(client) do
+		if item.Text == wanted and Services.visible(item) then
+			return true
+		end
+	end
+	return false
+end
+
+-- Value next to a caption in the same row
+local function row(client: any, key: string): string?
+	local caption
+	for _, item in labels(client) do
+		if item.Text == text(client, key) then
+			caption = item
+		end
+	end
+	for _, item in labels(client) do
+		if caption and item ~= caption and item.Parent == caption.Parent and item.Position.Y == caption.Position.Y then
+			return item.Text
+		end
+	end
+	return nil
+end
+
+-- Length of the bar below a caption of the vehicle panel, 0..1
+local function bar(client: any, key: string): number?
+	for _, caption in labels(client) do
+		if caption.Text == text(client, key) then
+			for _, item in caption.Parent:GetChildren() do
+				if
+					item:IsA("Frame")
+					and item.Position.Y.Offset == caption.Position.Y.Offset + 20
+					and item.Position.X == caption.Position.X
+				then
+					return item:GetChildren()[1].Size.X.Scale
+				end
+			end
+		end
+	end
+	return nil
+end
+
+local function big(client: any, alignment: string): string
+	for _, item in labels(client) do
+		if item.TextSize == 58 and item.TextXAlignment.Name == alignment then
+			return item.Text
+		end
+	end
+	error("speed label not found")
+end
+
+local function button(client: any, key: string?): any
+	for _, item in hudGui(client):GetDescendants() do
+		if item:IsA("TextButton") and item.Text == (if key then text(client, key) else "") then
+			return item
+		end
+	end
+	error(`button {key or "steering strip"} not found`)
+end
+
+-- Finger at a fraction of a button
+local function point(client: any, key: string?, x: number, y: number): (number, number)
+	local box = Services.box(button(client, key))
+	return box.x + box.w * x, box.y + box.h * y
+end
+local function press(client: any, key: string?, x: number?, y: number?): any
+	local px, py = point(client, key, x or 0.5, y or 0.5)
+	return Services.touch(client.peer, "Begin", px, py)
+end
+local function release(client: any, finger: any)
+	Services.touch(client.peer, "End", finger.Position.x, finger.Position.y, finger)
+end
+local function tap(rig: any, client: any, key: string)
+	local finger = press(client, key)
+	rig:run(0.05)
+	release(client, finger)
+	rig:run(0.05)
+end
+
+local function serverLog(rig: any, pattern: string): { string }
+	local out = {}
+	for _, entry in rig.server.log do
+		if string.find(entry.text, pattern, 1, true) then
+			table.insert(out, entry.text)
+		end
+	end
+	return out
+end
+
+local function noErrors(rig: any)
+	local count = 0
+	for _, peer in rig.peers do
+		count += #peer.errors
+		for _, entry in peer.log do
+			if
+				entry.kind == "warn"
+				and not string.find(entry.text, "PLACEHOLDER")
+				and not string.find(entry.text, "[movement]", 1, true)
+			then
+				check(`no warning on {peer.name}`, false, entry.text)
+			end
+		end
+	end
+	check("no script errors on any machine", count == 0, `{count} different errors`)
+end
+
+local latest: any
+local function start(place: any): any
+	local rig = Rig.new(place)
+	latest = rig
+	rig.peers = { rig.server }
+	local join = rig.join
+	rig.join = function(self, ...)
+		local client = join(self, ...)
+		table.insert(self.peers, client.peer)
+		return client
+	end
+	rig:startServer()
+	return rig
+end
+
+local function ready(rig: any, client: any): boolean
+	rig:run(15, function()
+		local car = rig:car(client)
+		return hudGui(client) ~= nil and car ~= nil and not car.root.Anchored and car.root.ReceiveAge == 0
+	end)
+	local car = rig:car(client)
+	return car ~= nil and hudGui(client) ~= nil and car.root.ReceiveAge == 0
+end
+
+local function stationIndex(client: any, id: string): number
+	local peer = client.peer
+	local layout = peer:require(peer.game, "@game/ReplicatedStorage/Redline/world/ProvingGroundLayout").generate()
+	for i, station in layout.stations do
+		if station.id == id then
+			return i
+		end
+	end
+	error(id)
+end
+
+-- Sends the request of the TEST button for one particular station (the limiter allows one every 2 s).
+local function goTo(rig: any, client: any, id: string)
+	client.peer.game.ReplicatedStorage.RedlineRemotes.RequestReset:FireServer("station", stationIndex(client, id))
+	rig:run(2.2)
+end
+
+-- Scenarios ---------------------------------------------------------------------------------------
+
+local scenarios: { { any } } = {}
+local function scenario(name: string, run: (any) -> ())
+	table.insert(scenarios, { name, run })
+end
+
+scenario("boot", function(place)
+	local rig = start(place)
+	-- The client joins while the server still builds the world.
+	local client = phone(rig, "phone", 101)
+	rig:run(0.05)
+	check("loading screen first", client.peer.localPlayer.PlayerGui:FindFirstChild("RedlineLoading") ~= nil)
+	check("car spawned, owned and simulated by the client", ready(rig, client), `after {f(rig.clock.t)} s`)
+	rig:run(3)
+	local car, seen = rig:car(client), rig:car(client, rig.server)
+	check(
+		"rests on its wheels",
+		vector.magnitude(car.v) < 0.02 and car.up.y > 0.999,
+		`{f(vector.magnitude(car.v), 4)} m/s`
+	)
+	check("ride height", near(car.p.y, 0.47, 0.03), `centre of mass at {f(car.p.y, 3)} m`)
+	check("at the first station", near(car.p.x, -15, 0.05) and near(car.p.z, 360, 0.05), tostring(car.p))
+	check("server sees the same place", vector.magnitude(car.p - seen.p) < 0.01)
+	check("mass properties verified", #serverLog(rig, "match the spec") == 1)
+	check("loading screen removed", client.peer.localPlayer.PlayerGui:FindFirstChild("RedlineLoading") == nil)
+	check("no walking characters", rig.server:service("Players").CharacterAutoLoads == false)
+	check("touch controls visible", Services.visible(button(client, "touch.gas")))
+	noErrors(rig)
+end)
+
+scenario("start failure", function(place)
+	-- A phone has no console, so a failed start has to be readable on the loading screen.
+	local rig = start(place)
+	local client = phone(rig, "phone", 101)
+	rig:run(5, function()
+		local car = rig:car(client, rig.server)
+		if car then
+			car.model:SetAttribute("VehicleId", "no_such_car")
+		end
+		return car ~= nil
+	end)
+	rig:run(6)
+	local loading = client.peer.localPlayer.PlayerGui:FindFirstChild("RedlineLoading")
+	local shown = ""
+	for _, item in if loading then loading:GetDescendants() else {} do
+		if item:IsA("TextLabel") then
+			shown ..= item.Text
+		end
+	end
+	check(
+		"the loading screen shows the reason",
+		string.find(shown, text(client, "state.error"), 1, true) and string.find(shown, "no_such_car", 1, true),
+		string.gsub(shown, "%s+", " ")
+	)
+	check("the server is not affected", #rig.server.errors == 0)
+end)
+
+scenario("drive", function(place)
+	local rig = start(place)
+	local client = phone(rig, "phone", 101)
+	ready(rig, client)
+	rig:run(1)
+	tap(rig, client, "touch.station")
+	rig:run(0.3)
+	check("toast names the station", showsText(client, text(client, "station.dragstrip")))
+	rig:run(2)
+	local home = rig:car(client).p
+	check("dragstrip", near(home.x, -220, 0.1), tostring(home))
+
+	local gas = press(client, "touch.gas", 0.5, 0.1)
+	local begun, moved, to100 = rig.clock.t, nil, nil
+	rig:run(12, function()
+		local car = rig:car(client)
+		if not moved and car.speed > 0.3 then
+			moved = rig.clock.t
+		end
+		if car.speed * 3.6 >= 100 then
+			to100 = rig.clock.t
+		end
+		return to100 ~= nil
+	end)
+	local own = to100 and to100 - begun
+	check("0-100 km/h, plan says 6.2 s", near(own, 6.2, 0.4), `{f(own)} s after touching GAS`)
+	rig:run(0.3)
+	local car = rig:car(client)
+	check(
+		"HUD speed",
+		near(tonumber(big(client, "Right")), car.speed * 3.6, 2),
+		`{big(client, "Right")} at {f(car.speed * 3.6)} km/h`
+	)
+	local measured = row(client, "timer.to100")
+	check(
+		"HUD shows the measured time",
+		measured and near(tonumber(string.match(measured, "%d+%.%d+")), own or 0, 0.3),
+		measured
+	)
+	check("goes straight without steering", near(car.p.x, home.x, 0.3), `{f(car.p.x - home.x)} m sideways`)
+	local seen = rig:car(client, rig.server)
+	check("server follows", near(seen.speed, car.speed, 2) and vector.magnitude(seen.p - car.p) < 5)
+
+	release(client, gas)
+	rig:run(0.02)
+	local brake = press(client, "touch.brake", 0.5, 0.05)
+	local from, line = car.speed, nil
+	local stopped = rig:run(10, function()
+		local now = rig:car(client)
+		if not line and now.speed * 3.6 <= 100 then
+			line = now.p
+		end
+		return now.speed < 0.05
+	end)
+	local rest = rig:car(client).p
+	local length = line and vector.magnitude(rest - line)
+	check("100-0, plan says 39 m", near(length, 39, 3), `{f(length)} m, {f(stopped)} s from {f(from * 3.6)} km/h`)
+	rig:run(2)
+	check(
+		"holding BRAKE reverses",
+		rig:car(client).speed < -1 and big(client, "Left") == "R",
+		`{f(rig:car(client).speed)} m/s, gear {big(client, "Left")}`
+	)
+	release(client, brake)
+	check(
+		"no correction by the server",
+		#serverLog(rig, "[movement]") == 0,
+		table.concat(serverLog(rig, "[movement]"), "; ")
+	)
+	noErrors(rig)
+end)
+
+scenario("steer", function(place)
+	local rig = start(place)
+	local client = phone(rig, "phone", 101)
+	ready(rig, client)
+	for _, side in { 1, -1 } do
+		goTo(rig, client, "apron")
+		local car = rig:car(client)
+		local origin, right = car.p, car.right
+		local gas = press(client, "touch.gas", 0.5, 0.85)
+		rig:run(2.5)
+		local strip = press(client, nil, 0.5 + side * 0.15, 0.5)
+		rig:run(1.2)
+		car = rig:car(client)
+		local sideways = vector.dot(car.p - origin, right)
+		local name = if side > 0 then "right" else "left"
+		check(`finger {name}: car goes {name}`, sideways * side > 0.5, `{f(sideways)} m along +right`)
+		check(`finger {name}: turns {name}`, car.spin.y * side < -0.05, `yaw rate {f(car.spin.y)} rad/s`)
+		check("server sees the wheels turned", rig:car(client, rig.server).model:GetAttribute("Steer") * side > 0.1)
+		-- The finger leaves the strip upwards and keeps control.
+		local x, y = point(client, nil, 0.5 + side * 0.4, -0.6)
+		Services.touch(client.peer, "Change", x, y, strip)
+		rig:run(0.3)
+		check(
+			"steering follows a finger that slid off",
+			rig:car(client, rig.server).model:GetAttribute("Steer") * side > 0.2
+		)
+		release(client, strip)
+		release(client, gas)
+		rig:run(1)
+		check("steering centres", near(rig:car(client, rig.server).model:GetAttribute("Steer"), 0, 0.051))
+	end
+	-- An app switch swallows the end of the touch.
+	press(client, "touch.gas", 0.5, 0.1)
+	rig:run(0.2)
+	Peer.notify(client.peer:service("UserInputService"), "WindowFocusReleased")
+	rig:run(0.1)
+	local speed = rig:car(client).speed
+	rig:run(1)
+	check("losing focus releases GAS", rig:car(client).speed <= speed + 0.05)
+	noErrors(rig)
+end)
+
+scenario("same physics", function(place)
+	-- The assembly must move like the pure simulation under the same pedals; wrong units or signs show here first.
+	local rig = start(place)
+	local client = phone(rig, "phone", 101)
+	ready(rig, client)
+	goTo(rig, client, "dragstrip")
+	local peer = client.peer
+	local redline = "@game/ReplicatedStorage/Redline/"
+	local pure = peer:require(peer.game, redline .. "vehicles/ProvingGround")
+	local logic = peer:require(peer.game, redline .. "roblox/InputLogic")
+	local bindings = peer:require(peer.localPlayer.PlayerScripts.RedlineClient.ClientMain, "./Bindings")
+	local world = pure.new(peer:require(peer.game, redline .. `vehicles/catalog/{CAR}`))
+	pure.run(world, 2)
+	local gas = press(client, "touch.gas", 0.5, 0.45)
+	world.controls.throttle = 0.8
+	local strip
+	local worst: { [string]: number } = { pitch = 0, yaw = 0, roll = 0, speed = 0 }
+	local peak: { [string]: number } = { pitch = 0, yaw = 0, roll = 0, speed = 0 }
+	rig:run(4, function(t)
+		pure.step(world)
+		if t > 2.5 and not strip then
+			strip = press(client, nil, 0.7, 0.5)
+			world.controls.steer = logic.axis(0.2 / 0.42, 0.03, bindings.TOUCH_STEER_EXPONENT)
+		end
+		local car, body = rig:car(client), world.body
+		local compared: { [string]: { any } } = {
+			pitch = { car.ahead.y, -body.back.y },
+			roll = { car.right.y, body.right.y },
+			yaw = { car.spin.y, body.angularVelocity.y },
+			speed = { car.speed, pure.speed(world) },
+		}
+		for key, pair in compared do
+			worst[key] = math.max(worst[key], math.abs(pair[1] - pair[2]))
+			peak[key] = math.max(peak[key], math.abs(pair[2]))
+		end
+		return false
+	end)
+	for key, limit in { pitch = 0.1, roll = 0.1, yaw = 0.1, speed = 0.02 } do
+		check(
+			`{key} like the pure simulation`,
+			worst[key] < limit * peak[key] + 1e-4,
+			`deviates by up to {f(worst[key] / peak[key] * 100, 1)} % of the peak {f(peak[key], 3)}`
+		)
+	end
+	release(client, gas)
+	noErrors(rig)
+end)
+
+scenario("stations", function(place)
+	local rig = start(place)
+	local client = phone(rig, "phone", 101)
+	ready(rig, client)
+	local peer = client.peer
+	local stations = peer:require(peer.game, "@game/ReplicatedStorage/Redline/world/ProvingGroundLayout")
+		.generate().stations
+	local bad = {}
+	for i = 1, #stations do
+		local station = stations[i % #stations + 1]
+		tap(rig, client, "touch.station")
+		rig:run(2.2)
+		local car = rig:car(client)
+		local off = vector.magnitude((car.p - station.position) * vector.create(1, 0, 1))
+		if off > 0.5 or car.up.y < 0.85 or vector.magnitude(car.v) > 0.1 then
+			table.insert(bad, `{station.id}: {f(off)} m off, up {f(car.up.y)}, {f(vector.magnitude(car.v))} m/s`)
+		end
+	end
+	check(`TEST visits all {#stations} stations and the car rests there`, #bad == 0, table.concat(bad, "; "))
+	check(
+		"no correction by the server",
+		#serverLog(rig, "[movement]") == 0,
+		table.concat(serverLog(rig, "[movement]"), "; ")
+	)
+	noErrors(rig)
+end)
+
+scenario("crash", function(place)
+	local rig = start(place)
+	local client = phone(rig, "phone", 101)
+	ready(rig, client)
+	goTo(rig, client, "crash_lane")
+	tap(rig, client, "touch.panel")
+	rig:run(0.2)
+	local bars = { "hud.engine", "hud.radiator", "hud.gearbox", "hud.steering" }
+	local function health(): number
+		local sum = 0
+		for _, key in bars do
+			sum += assert(bar(client, key), key)
+		end
+		return sum
+	end
+	check("condition bars full before", near(health(), 4, 1e-3))
+	local wall
+	for _, part in client.peer.workspace.ProvingGround.Solid:GetDescendants() do
+		if part.Name == "crash_wall" then
+			wall = part
+		end
+	end
+	local face = (wall.Position.z + wall.Size.z / 2) * 0.28
+	local gas = press(client, "touch.gas", 0.5, 0.1)
+	local fastest, hit = 0, nil
+	rig:run(25, function()
+		local car = rig:car(client)
+		if car.speed * 3.6 > 50 and gas then
+			release(client, gas)
+			gas = nil
+		end
+		fastest = math.max(fastest, car.speed)
+		hit = car.speed < fastest - 5
+		return hit
+	end)
+	check("reaches the wall", hit, `at up to {f(fastest * 3.6)} km/h`)
+	rig:run(2)
+	local car = rig:car(client)
+	local nose = car.p.z - face
+	check(
+		"stops in front of the wall",
+		nose > 1.5 and nose < 6 and vector.magnitude(car.v) < 1,
+		`centre of mass {f(nose)} m before it, {f(vector.magnitude(car.v))} m/s`
+	)
+	check("still on its wheels", car.up.y > 0.95, f(car.up.y, 3))
+	local damaged = health()
+	check("server damage arrives in the HUD", damaged < 3.95 and damaged > 0, `sum of four bars {f(damaged)}`)
+	local rebound = health()
+	rig:run(1)
+	check("damage does not grow while standing", near(health(), rebound, 0.02), f(health()))
+	tap(rig, client, "touch.reset")
+	rig:run(1.5)
+	car = rig:car(client)
+	check("RESET: upright, damage kept", car.up.y > 0.999 and near(health(), damaged, 0.05), f(health()))
+	local backwards = press(client, "touch.brake", 0.5, 0.05)
+	rig:run(3)
+	check("drives away from the wall", rig:car(client).speed < -0.5, `{f(rig:car(client).speed)} m/s`)
+	release(client, backwards)
+	rig:run(2.2)
+	tap(rig, client, "touch.station")
+	rig:run(2)
+	check("TEST repairs", near(health(), 4, 1e-3), f(health()))
+	check(
+		"no correction by the server",
+		#serverLog(rig, "[movement]") == 0,
+		table.concat(serverLog(rig, "[movement]"), "; ")
+	)
+	noErrors(rig)
+end)
+
+local function insideScreen(client: any): { string }
+	local bad = {}
+	local w, h = PHONE[1] - INSETS[1] - INSETS[3], PHONE[2] - INSETS[2] - INSETS[4]
+	for _, item in hudGui(client):GetDescendants() do
+		if
+			item:IsA("GuiObject")
+			and Services.visible(item)
+			and (item:IsA("TextButton") or (item:IsA("TextLabel") and item.Text ~= ""))
+		then
+			local b = Services.box(item)
+			if b.x < -0.5 or b.y < -0.5 or b.x + b.w > w + 0.5 or b.y + b.h > h + 0.5 then
+				table.insert(bad, `"{item.Text}" {f(b.x, 0)},{f(b.y, 0)} {f(b.w, 0)}x{f(b.h, 0)}`)
+			end
+		end
+	end
+	return bad
+end
+
+-- Rough text widths: Latin 0.55 em, wide capitals of Michroma 0.8 em, CJK 1 em. An estimate, not a font.
+local function tooLong(client: any): { string }
+	local bad = {}
+	for _, item in hudGui(client):GetDescendants() do
+		if (item:IsA("TextLabel") or item:IsA("TextButton")) and Services.visible(item) then
+			local width = 0
+			for _, code in utf8.codes(item.Text) do
+				width += if code > 0x2E80 then 1 else 0.55
+			end
+			local b = Services.box(item)
+			width *= item.TextSize * b.scale
+			local rows = if item.TextWrapped then math.max(1, b.h // (item.TextSize * b.scale)) else 1
+			if width > b.w * rows + 1 then
+				table.insert(bad, `"{item.Text}" about {f(width, 0)} of {f(b.w * rows, 0)} px`)
+			end
+		end
+	end
+	return bad
+end
+
+local function overlaps(client: any): { string }
+	local bad, list = {}, {}
+	for _, item in hudGui(client):GetDescendants() do
+		if Services.visible(item) and (item:IsA("TextButton") or (item:IsA("TextLabel") and item.Text ~= "")) then
+			table.insert(list, item)
+		end
+	end
+	for i, a in list do
+		for k = i + 1, #list do
+			local b = list[k]
+			if a:IsA("TextButton") or b:IsA("TextButton") then
+				local p, q = Services.box(a), Services.box(b)
+				local dx = math.min(p.x + p.w, q.x + q.w) - math.max(p.x, q.x)
+				local dy = math.min(p.y + p.h, q.y + q.h) - math.max(p.y, q.y)
+				if dx > 1 and dy > 1 then
+					table.insert(bad, `"{a.Text}" and "{b.Text}" by {f(dx, 0)}x{f(dy, 0)} px`)
+				end
+			end
+		end
+	end
+	return bad
+end
+
+scenario("hud", function(place)
+	local rig = start(place)
+	for i, locale in { "en-us", "de-de", "ja-jp" } do
+		local client = phone(rig, locale, 100 + i, { locale = locale })
+		check(`{locale}: ready`, ready(rig, client))
+		rig:run(0.5)
+		for panel, keys in
+			{
+				{
+					"timer.title",
+					"timer.to100",
+					"timer.brake",
+					"hud.speed_unit",
+					"hud.boost",
+					"hud.automatic",
+					"touch.gas",
+				},
+				{ "hud.temp", "hud.damage", "hud.steering" },
+				{ "hud.speed_unit" },
+			}
+		do
+			local missing = {}
+			for _, key in keys do
+				if not showsText(client, text(client, key)) and string.sub(key, 1, 5) ~= "touch" then
+					table.insert(missing, key)
+				end
+			end
+			check(`{locale}: panel {panel} in this language`, #missing == 0, table.concat(missing, ", "))
+			check(
+				`{locale}: panel {panel} inside the safe area`,
+				#insideScreen(client) == 0,
+				table.concat(insideScreen(client), "; ")
+			)
+			check(
+				`{locale}: panel {panel} no control covers text`,
+				#overlaps(client) == 0,
+				table.concat(overlaps(client), "; ")
+			)
+			for _, problem in tooLong(client) do
+				print(`  note {locale}: text may be too long: {problem}`)
+			end
+			tap(rig, client, "touch.panel")
+			rig:run(0.2)
+		end
+		-- Signs in the world
+		local wrong = 0
+		for _, item in client.peer.tagged.RedlineLocalized or {} do
+			if item.Text ~= text(client, item:GetAttribute("TextKey")) then
+				wrong += 1
+			end
+		end
+		check(
+			`{locale}: signs translated`,
+			wrong == 0 and #(client.peer.tagged.RedlineLocalized or {}) > 20,
+			`{wrong} wrong of {#(client.peer.tagged.RedlineLocalized or {})}`
+		)
+		rig:leave(client)
+		rig:run(0.3)
+	end
+	noErrors(rig)
+end)
+
+scenario("camera", function(place)
+	local rig = start(place)
+	local client = phone(rig, "phone", 101)
+	ready(rig, client)
+	rig:run(1)
+	local camera = client.peer.workspace.CurrentCamera
+	local names = { "chase", "hood", "bumper", "cockpit" }
+	for i, name in names do
+		local car = rig:car(client)
+		local view = camera.CFrame
+		local offset = view.Position * 0.28 - car.p
+		local ahead, high = vector.dot(offset, car.ahead), vector.dot(offset, car.up)
+		local detail = `{f(ahead)} m ahead, {f(high)} m above the centre of mass`
+		if name == "chase" then
+			check(
+				"chase: behind and above, looks at the car",
+				ahead < -3 and high > 0.5 and vector.dot(view.LookVector, car.ahead) > 0.9,
+				detail
+			)
+		else
+			check(
+				`{name}: at the car, looks ahead`,
+				ahead > -1
+					and ahead < 3
+					and high > -0.3
+					and high < 1.2
+					and vector.dot(view.LookVector, car.ahead) > 0.99,
+				detail
+			)
+		end
+		check(
+			`{name}: field of view`,
+			camera.FieldOfView > 50 and camera.FieldOfView < 90 and camera.CameraType.Name == "Scriptable"
+		)
+		tap(rig, client, "touch.camera")
+		rig:run(0.1)
+		check(
+			"toast",
+			showsText(client, `{text(client, "toast.camera")}: {text(client, "camera." .. names[i % 4 + 1])}`)
+		)
+	end
+	client.peer.config.reducedMotion = true
+	rig:run(2)
+	check("reduced motion: constant field of view", near(camera.FieldOfView, 68, 0.2), f(camera.FieldOfView))
+	client.peer.config.reducedMotion = false
+	-- A wall 3 m behind the car: the chase camera must stay on the near side.
+	local car = rig:car(client)
+	local wall = rig.server:create("Part")
+	wall.Anchored = true
+	wall.Size = vector.create(40, 20, 1)
+	wall.CFrame = car.root.CFrame + car.ahead * (-3 / 0.28)
+	wall.Parent = rig.server.workspace
+	rig:run(0.5)
+	local behind = vector.dot(camera.CFrame.Position * 0.28 - car.p, car.ahead)
+	check("chase: stays in front of a wall behind the car", behind > -3 and behind < -1, `{f(behind)} m, wall at -3 m`)
+	noErrors(rig)
+end)
+
+scenario("surfaces", function(place)
+	local rig = start(place)
+	local client = phone(rig, "phone", 101)
+	ready(rig, client)
+	local peer = client.peer
+	local layout = peer:require(peer.game, "@game/ReplicatedStorage/Redline/world/ProvingGroundLayout").generate()
+	local bad, travelled = {}, {}
+	for _, station in layout.stations do
+		goTo(rig, client, station.id)
+		local from = rig:car(client).p
+		local gas = press(client, "touch.gas", 0.5, 0.5)
+		local lowest, tilt = math.huge, 1
+		rig:run(7, function()
+			local car = rig:car(client)
+			lowest, tilt = math.min(lowest, car.p.y), math.min(tilt, car.up.y)
+			return false
+		end)
+		release(client, gas)
+		local way = vector.magnitude(rig:car(client).p - from)
+		table.insert(travelled, `{station.id} {f(way, 0)} m`)
+		if lowest < 0.2 or way < 3 or (tilt < 0.9 and station.id ~= "rollover") then
+			table.insert(bad, `{station.id}: lowest {f(lowest)} m, tilt {f(tilt)}, {f(way)} m`)
+		end
+	end
+	check(
+		"75 % throttle for 7 s from every station",
+		#bad == 0,
+		if #bad > 0 then table.concat(bad, "; ") else table.concat(travelled, ", ")
+	)
+	check(
+		"honest driving is not corrected",
+		#serverLog(rig, "[movement]") == 0,
+		table.concat(serverLog(rig, "[movement]"), "; ")
+	)
+	noErrors(rig)
+end)
+
+scenario("slow network", function(place)
+	-- 0.3 s each way and 30 frames per second: a bad mobile connection, but an honest player.
+	local rig = start(place)
+	rig.network.latency, rig.dt = 0.3, 1 / 30
+	local client = phone(rig, "phone", 101)
+	check("ready", ready(rig, client), `after {f(rig.clock.t)} s`)
+	rig:run(2)
+	goTo(rig, client, "skidpad")
+	local gas = press(client, "touch.gas", 0.5, 0.05)
+	local strip
+	for i = 1, 8 do
+		strip = press(client, nil, if i % 2 == 0 then 0.1 else 0.9, 0.5)
+		rig:run(1.5)
+		release(client, strip)
+	end
+	release(client, gas)
+	tap(rig, client, "touch.reset")
+	rig:run(2)
+	local car = rig:car(client)
+	check(
+		"RESET works",
+		car.up.y > 0.99 and car.root.ReceiveAge == 0 and math.abs(car.speed) < 0.5,
+		`{f(car.speed)} m/s`
+	)
+	goTo(rig, client, "crash_lane")
+	gas = press(client, "touch.gas", 0.5, 0.05)
+	rig:run(8)
+	release(client, gas)
+	rig:run(2)
+	tap(rig, client, "touch.panel")
+	rig:run(0.5)
+	check("a crash damages the car", bar(client, "hud.radiator") < 0.95, f(bar(client, "hud.radiator")))
+	check(
+		"honest driving is not corrected",
+		#serverLog(rig, "[movement]") == 0,
+		table.concat(serverLog(rig, "[movement]"), "; ")
+	)
+	noErrors(rig)
+end)
+
+scenario("frame rate", function(place)
+	local times = {}
+	for i, rate in { 30, 60, 144 } do
+		local rig = start(place)
+		rig.dt = 1 / rate
+		local client = phone(rig, `{rate} fps`, 101)
+		ready(rig, client)
+		goTo(rig, client, "dragstrip")
+		local gas = press(client, "touch.gas", 0.5, 0.1)
+		times[i] = rig:run(10, function()
+			return rig:car(client).speed * 3.6 >= 100
+		end)
+		release(client, gas)
+		noErrors(rig)
+	end
+	local spread = math.max(table.unpack(times)) / math.min(table.unpack(times)) - 1
+	check("0-100 at 30, 60 and 144 fps within 2 %", spread < 0.02, `{f(times[1])}, {f(times[2])}, {f(times[3])} s`)
+end)
+
+scenario("meshes", function(place)
+	local rig = start(place)
+	local function visual(client: any): any
+		return client.peer.workspace:FindFirstChild(`Visual_{CAR}`)
+	end
+	local function count(client: any, class: string): number
+		local n = 0
+		for _, part in visual(client):GetChildren() do
+			n += if part:IsA(class) then 1 else 0
+		end
+		return n
+	end
+	local function warned(client: any): string
+		for _, entry in client.peer.log do
+			local reason = string.match(entry.text, "PLACEHOLDER body: (.*)")
+			if reason then
+				return reason
+			end
+		end
+		return ""
+	end
+	local good = phone(rig, "mesh", 201, { meshes = TestMesh.install(CAR) })
+	ready(rig, good)
+	rig:run(1)
+	check(
+		"valid mesh replaces the placeholder",
+		count(good, "MeshPart") == 5 and count(good, "Part") == 0,
+		`{count(good, "MeshPart")} mesh parts, {warned(good)}`
+	)
+	check("editable meshes are freed", good.peer.meshes == 0, tostring(good.peer.meshes))
+	local gas = press(good, "touch.gas", 0.5, 0.1)
+	rig:run(1)
+	local car = rig:car(good)
+	local highest, body = 0, nil
+	for _, part in visual(good):GetChildren() do
+		if part.Name == "body" then
+			body = part
+		end
+		highest = math.max(highest, vector.magnitude(part.Position * 0.28 - car.p))
+	end
+	check("meshes move with the car", highest < 3 and body ~= nil, `farthest part {f(highest)} m`)
+	check(
+		"mesh height as designed",
+		near(body.Position.y * 0.28 - car.p.y, 0.7 - 0.45, 0.06),
+		f(body.Position.y * 0.28)
+	)
+	release(good, gas)
+	rig:leave(good)
+
+	for i, case in
+		{
+			{ "characters", "invalid base64", nil },
+			{ "short", "bytes, expected", nil },
+			{ "missing chunk", 'mesh chunk "body_2" is missing', nil },
+			{ "version", "unsupported mesh version", nil },
+			{ nil, "refused", "refused" },
+			{ nil, "memory budget", "budget" },
+		} :: { { any } }
+	do
+		local name = case[1] or case[3]
+		local client = phone(rig, name, 201 + i, { meshes = TestMesh.install(CAR, case[1]), mesh = case[3] })
+		ready(rig, client)
+		rig:run(1)
+		check(
+			`{name}: placeholder with the reason`,
+			count(client, "Part") > 20
+				and count(client, "MeshPart") == 0
+				and string.find(warned(client), case[2], 1, true),
+			warned(client)
+		)
+		check(`{name}: toast`, showsText(client, text(client, "state.placeholder")))
+		check(`{name}: drivable`, rig:car(client).root.ReceiveAge == 0)
+		rig:leave(client)
+		rig:run(0.2)
+	end
+	local live = phone(rig, "live", 210, { meshes = TestMesh.install(CAR), mesh = "live" })
+	ready(rig, live)
+	rig:run(1)
+	check(
+		"no opaque content: the editable mesh is used",
+		count(live, "MeshPart") == 5 and live.peer.meshes == 2,
+		`{live.peer.meshes} live meshes`
+	)
+	noErrors(rig)
+end)
+
+scenario("real meshes", function(place)
+	local rig = start(place)
+	local client = phone(rig, "phone", 101)
+	ready(rig, client)
+	rig:run(2)
+	local meshes = client.peer.game.ReplicatedStorage.Redline.roblox:FindFirstChild("meshes")
+	local module = meshes and meshes:FindFirstChild(CAR)
+	if not module then
+		print("  skip no generated meshes in src/roblox/meshes")
+		return
+	end
+	local manifest = client.peer:require(client.peer.game, module)
+	local shown, car = {}, rig:car(client)
+	local low, high = vector.one * math.huge, vector.one * -math.huge
+	for _, part in client.peer.workspace:FindFirstChild(`Visual_{CAR}`):GetChildren() do
+		if part:IsA("MeshPart") then
+			local offset = (part.Position * 0.28) - car.p
+			local at = vector.create(vector.dot(offset, car.right), offset.y, vector.dot(offset, car.ahead))
+			shown[part.Name] = shown[part.Name] or {}
+			table.insert(shown[part.Name], at)
+			local half = part.Size * 0.14
+			half = vector.create(half.x, half.y, half.z)
+			low, high = vector.min(low, at - half), vector.max(high, at + half)
+		end
+	end
+	local missing, triangles = {}, 0
+	for _, entry in manifest.parts do
+		triangles += entry.triangles
+		if not shown[entry.name] then
+			table.insert(missing, entry.name)
+		end
+	end
+	check(
+		`every one of the {#manifest.parts} parts is built`,
+		#missing == 0,
+		`{triangles} triangles; missing: {table.concat(missing, ", ")}`
+	)
+	check("editable meshes are freed", client.peer.meshes == 0, tostring(client.peer.meshes))
+	local size = high - low
+	check(
+		"size of a car",
+		size.x > 1.6 and size.x < 2.3 and size.y > 1 and size.y < 1.6 and size.z > 4 and size.z < 5,
+		`{f(size.x)} x {f(size.y)} x {f(size.z)} m`
+	)
+	check("stands on the road", near(low.y + car.p.y, 0, 0.05), `lowest point at {f(low.y + car.p.y, 3)} m`)
+	local front, left = shown.bumper_front, shown.door_L
+	check("front bumper is in front", front and front[1].z > 1, front and f(front[1].z))
+	check("left door is on the left", left and left[1].x < -0.5, left and f(left[1].x))
+	noErrors(rig)
+end)
+
+scenario("multiplayer", function(place)
+	local rig = start(place)
+	local a = phone(rig, "phone", 101)
+	ready(rig, a)
+	rig:run(1)
+	local serverConnections, clientConnections = rig.server.connections, a.peer.connections
+	local children = #a.peer.workspace:GetChildren()
+	local b = rig:join(
+		"desktop",
+		102,
+		{ locale = "de-de", input = "KeyboardAndMouse", viewport = { 1920, 1080 }, insets = { 0, 36, 0, 0 } }
+	)
+	check("second player ready", ready(rig, b))
+	rig:run(1)
+	local first, second = rig:car(a), rig:car(b)
+	check(
+		"cars do not spawn inside each other",
+		vector.magnitude(first.p - second.p) > 5,
+		`{f(vector.magnitude(first.p - second.p))} m apart`
+	)
+	check("desktop: no touch controls", not Services.visible(button(b, "touch.gas")))
+	Services.key(b.peer, "L", true)
+	Services.key(b.peer, "W", true)
+	Services.key(b.peer, "D", true)
+	rig:run(1.5)
+	Services.key(b.peer, "L", false)
+	local own, remote = rig:car(b), rig:car(b, a.peer)
+	check(
+		"W and D drive to the right",
+		own.speed > 2 and own.spin.y < -0.02,
+		`{f(own.speed)} m/s, yaw rate {f(own.spin.y)}`
+	)
+	check(
+		"the other player sees it move",
+		remote ~= nil and vector.magnitude(remote.p - own.p) < 3 and remote.speed > 1.5
+	)
+	check(
+		"lights and steering replicate",
+		remote.model:GetAttribute("Lights") == true and remote.model:GetAttribute("Steer") > 0.1
+	)
+	-- Visuals of the remote car: folder whose parts are near it
+	local folders = 0
+	for _, item in a.peer.workspace:GetChildren() do
+		if string.sub(item.Name, 1, 7) == "Visual_" then
+			folders += 1
+		end
+	end
+	check("one visual per car", folders == 2, folders)
+	Services.key(b.peer, "W", false)
+	Services.key(b.peer, "D", false)
+	Services.key(b.peer, "Space", true)
+	rig:run(3)
+	check("handbrake holds", math.abs(rig:car(b).speed) < 0.3, f(rig:car(b).speed))
+	Services.key(b.peer, "Space", false)
+	Services.key(b.peer, "M", true)
+	Services.key(b.peer, "M", false)
+	rig:run(0.3)
+	check("M switches to manual", showsText(b, text(b, "hud.manual")))
+	Services.key(b.peer, "T", true)
+	Services.key(b.peer, "T", false)
+	rig:run(0.2)
+	check("T changes the assists", showsText(b, `{text(b, "toast.assists")}: {text(b, "toast.assists_sport")}`))
+	rig:leave(b)
+	rig:run(1)
+	check(
+		"leaving removes the car",
+		rig:car(b, rig.server) == nil
+			and rig:car(b, a.peer) == nil
+			and #rig.server.workspace.Vehicles:GetChildren() == 1
+	)
+	check(
+		"leaving removes its visuals",
+		#a.peer.workspace:GetChildren() == children,
+		`{#a.peer.workspace:GetChildren()} of {children}`
+	)
+	check(
+		"no connection left on the server",
+		rig.server.connections == serverConnections,
+		`{rig.server.connections} of {serverConnections}`
+	)
+	check(
+		"no connection left on the other client",
+		a.peer.connections == clientConnections,
+		`{a.peer.connections} of {clientConnections}`
+	)
+	rig:run(1)
+	check("the first player still drives", rig:car(a).root.ReceiveAge == 0)
+	noErrors(rig)
+end)
+
+scenario("server rules", function(place)
+	local rig = start(place)
+	local client = phone(rig, "phone", 101)
+	ready(rig, client)
+	rig:run(2.5)
+	local peer = client.peer
+	local connections = peer.connections
+	local home = rig:car(client).p
+	-- A cheat: the owner moves the car 300 m.
+	local car = rig:car(client)
+	peer.physics:pose(peer.physics:assembly(car.root._i), car.root.CFrame + vector.create(0, 0, -300 / 0.28))
+	rig:run(1.5)
+	check(
+		"teleport is corrected",
+		#serverLog(rig, "correct") >= 1 and vector.magnitude(rig:car(client).p - home) < 5,
+		`{f(vector.magnitude(rig:car(client).p - home))} m from home; {serverLog(rig, "[movement]")[1]}`
+	)
+	check("the driver owns the car again", rig:car(client).root.ReceiveAge == 0)
+	-- Upside down: RESET puts it back on its wheels in the same place.
+	rig:run(2)
+	car = rig:car(client)
+	peer.physics:pose(
+		peer.physics:assembly(car.root._i),
+		car.root.CFrame * rig.place.G.CFrame.Angles(0, 0, math.pi) + vector.create(0, 3, 0)
+	)
+	rig:run(2)
+	check("rolled over", rig:car(client).up.y < 0, f(rig:car(client).up.y))
+	local before = rig:car(client).p
+	tap(rig, client, "touch.reset")
+	rig:run(1.5)
+	car = rig:car(client)
+	check(
+		"RESET turns it upright in place",
+		car.up.y > 0.999 and vector.magnitude((car.p - before) * vector.create(1, 0, 1)) < 3,
+		`{f(vector.magnitude(car.p - before))} m`
+	)
+	-- Repeated teleports: the server holds the car for 3 s, then gives it back.
+	local held = false
+	for _ = 1, 8 do
+		car = rig:car(client)
+		peer.physics:pose(peer.physics:assembly(car.root._i), car.root.CFrame + vector.create(0, 0, -300 / 0.28))
+		rig:run(1.6)
+		held = held or rig:car(client, rig.server).root.Anchored
+		if held then
+			break
+		end
+	end
+	check("repeated teleports: the server holds the car", held and #serverLog(rig, "hold") > 0)
+	rig:run(4)
+	check("released after the hold", rig:car(client).root.ReceiveAge == 0 and not rig:car(client).root.Anchored)
+	rig:run(2)
+	-- The car falls out of the world.
+	local old = rig:car(client).model
+	rig.server:destroy(rig:car(client, rig.server).root)
+	rig:run(3)
+	car = rig:car(client)
+	check("lost car is replaced", car ~= nil and car.model ~= old and car.root.ReceiveAge == 0)
+	local gas = press(client, "touch.gas", 0.5, 0.1)
+	rig:run(2)
+	check("the new car drives", rig:car(client).speed > 3, `{f(rig:car(client).speed)} m/s`)
+	release(client, gas)
+	check("no connection leaks with a new car", peer.connections <= connections, `{peer.connections} of {connections}`)
+	-- Garbage from a modified client
+	local remotes = peer.game.ReplicatedStorage.RedlineRemotes
+	for _, junk in
+		{ 0 / 1, "x", true, { 1, 2 }, buffer.create(3), buffer.create(18), buffer.create(10), vector.one } :: { any }
+	do
+		remotes.Impact:FireServer(junk)
+		remotes.DriverState:FireServer(junk)
+		remotes.RequestReset:FireServer(junk, junk)
+		remotes.RequestReset:FireServer("station", junk)
+		remotes.Ready:FireServer(junk)
+	end
+	remotes.RequestReset:FireServer()
+	rig:run(1)
+	check("junk remotes are ignored", rig:car(client) ~= nil)
+	for _ = 1, 10 do
+		remotes.RequestReset:FireServer("station", 2)
+	end
+	rig:run(1)
+	rig:leave(client)
+	rig:run(1)
+	check("server is empty after leaving", #rig.server.workspace.Vehicles:GetChildren() == 0)
+	noErrors(rig)
+end)
+
+return function(place: any, ...: string)
+	local wanted = { ... }
+	print("HEADLESS STAND-IN FOR THE ROBLOX API - NOT RUN IN STUDIO, NOT A DEVICE TEST")
+	local started = os.clock()
+	local ran = 0
+	for _, entry in scenarios do
+		if #wanted == 0 or table.find(wanted, entry[1]) then
+			ran += 1
+			current = entry[1]
+			print(current)
+			latest = nil
+			local begun = os.clock()
+			local ok, problem = xpcall(entry[2], function(e)
+				return `{e}\n{debug.traceback()}`
+			end, place)
+			if not ok then
+				local lines = string.split(string.gsub(problem, "%.[%w_%-/%.]*/src/", "src/"), "\n")
+				check("scenario runs to its end", false, lines[1])
+				-- noErrors was not reached: what the game itself reported is usually the cause.
+				for _, peer in if latest then latest.peers else {} do
+					for _, item in peer.log do
+						if item.kind == "warn" then
+							print(`    [{peer.name}] WARNING {string.gsub(item.text, "%.[%w_%-/%.]*/src/", "src/")}`)
+						end
+					end
+				end
+			end
+			print(`  ({f(os.clock() - begun, 1)} s)`)
+		end
+	end
+	for _, line in failed do
+		print(`FAILED {line}`)
+	end
+	local bad = failures > 0 or ran == 0
+	print(
+		`RESULT headless {if bad then "FAIL" else "PASS"}: {passed} checks passed, {failures} failed, {f(
+			os.clock() - started,
+			1
+		)} s (stand-in, NOT RUN IN STUDIO)`
+	)
+	if bad then
+		error("headless smoke test failed", 0)
+	end
+end

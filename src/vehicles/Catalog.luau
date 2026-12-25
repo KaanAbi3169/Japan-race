@@ -122,7 +122,7 @@ local list: { Entry } = {
 		class = "exotic",
 		year = 2020,
 		price = 34500000,
-		code = "FA52M",
+		code = "FA54M",
 	}),
 }
 

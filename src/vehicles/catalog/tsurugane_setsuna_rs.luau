@@ -79,6 +79,7 @@ local spec: Types.VehicleSpec = {
 	},
 	engine = {
 		name = "TG20-T",
+		displacement = 2.0,
 		aspiration = "turbo",
 		torqueCurve = {
 			{ 0, 90 },
@@ -114,7 +115,7 @@ local spec: Types.VehicleSpec = {
 		kind = "manual",
 		ratios = { 3.32, 1.98, 1.43, 1.12, 0.92, 0.76 },
 		reverseRatio = 3.4,
-		finalDrive = 3.69,
+		finalDrive = 3.78,
 		shiftTime = 0.28,
 		efficiency = 0.93,
 		clutchCapacity = 520,

@@ -12,16 +12,17 @@
   "modelCode": "MG44A",
   "performance": {
     "braking100": 40.5,
+    "braking200": 156.1,
     "lateralG": 0.865,
     "lateralLimitReached": true,
-    "performanceIndex": 631,
-    "quarterMile": 11.82,
-    "quarterMileSpeed": 56.31,
+    "performanceIndex": 624,
+    "quarterMile": 11.81,
+    "quarterMileSpeed": 56.3,
     "rating": "A",
     "rollAngle": 0.0399,
     "source": "simulated",
-    "to100": 3.93,
-    "to200": 11.54,
+    "to100": 3.92,
+    "to200": 11.53,
     "topSpeed": 94.3,
     "understeer": 0.63
   },
@@ -73,6 +74,7 @@
       "boostThresholdRpm": 1200,
       "bsfc": 255,
       "coolingCapacity": 5400,
+      "displacement": 4.4,
       "frictionPerRads": 0.06,
       "frictionTorque": 28,
       "idleRpm": 650,
@@ -202,6 +204,6 @@
     "wheelbase": 2.98,
     "width": 1.91
   },
-  "specFingerprint": "c41cf10e",
+  "specFingerprint": "2400196f",
   "year": 2021
 }

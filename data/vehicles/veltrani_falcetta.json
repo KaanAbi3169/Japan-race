@@ -9,19 +9,20 @@
   "initialOdometerKm": 8,
   "initialWear": 0,
   "makerId": "veltrani",
-  "modelCode": "FA52M",
+  "modelCode": "FA54M",
   "performance": {
     "braking100": 32.5,
+    "braking200": 121.5,
     "lateralG": 1.05,
     "lateralLimitReached": true,
-    "performanceIndex": 704,
-    "quarterMile": 11.29,
-    "quarterMileSpeed": 60.55,
+    "performanceIndex": 719,
+    "quarterMile": 11.22,
+    "quarterMileSpeed": 60.53,
     "rating": "S",
     "rollAngle": 0.026,
     "source": "simulated",
-    "to100": 3.77,
-    "to200": 9.55,
+    "to100": 3.69,
+    "to200": 9.47,
     "topSpeed": 94.1,
     "understeer": 0.36
   },
@@ -73,6 +74,7 @@
       "boostThresholdRpm": 0,
       "bsfc": 270,
       "coolingCapacity": 5550,
+      "displacement": 5.4,
       "frictionPerRads": 0.05,
       "frictionTorque": 32,
       "idleRpm": 950,
@@ -203,6 +205,6 @@
     "wheelbase": 2.65,
     "width": 1.95
   },
-  "specFingerprint": "32634fe3",
+  "specFingerprint": "880c0af5",
   "year": 2020
 }

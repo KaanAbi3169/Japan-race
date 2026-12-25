@@ -64,6 +64,9 @@ local ROCKING = 0.15 -- m a waiting car may sway; about a quarter of a second of
 local SPEED_MARGIN = 1.1
 local TIME_MARGIN = 0.5 -- s, jitter of the measured time
 local GAP = 0.4 -- s without a new position that count as lag
+local MAX_GAP = 5 -- s; whoever is gone longer has to drive back to the missed gate
+local DETOUR = 1.25 -- road between two known positions / straight line
+Race.FALSE_START_DISTANCE = 8 -- m away from the grid at green: disqualified, a run-up would beat every penalty
 
 function Race.new(course: Course.Course, options: Options): Race
 	assert(options.laps >= 1 and options.laps % 1 == 0, "laps must be a positive integer")
@@ -158,9 +161,14 @@ end
 local function catchUp(race: Race, entrant: Entrant, a: vector, b: vector, since: number, now: number): boolean
 	local course = race.course
 	local gates = #course.gates
-	local reach = entrant.topSpeed * SPEED_MARGIN * (now - since)
+	-- The straight line counts as well: a car that stands or turns round has not driven a lap.
+	local reach = math.min(entrant.topSpeed * SPEED_MARGIN * (now - since), DETOUR * vector.magnitude(b - a))
 	local index = entrant.gate
-	local path = vector.magnitude(course.gates[index].center - a)
+	local first = course.gates[index]
+	if vector.dot(a - first.center, first.forward) >= 0 then
+		return false -- already behind the gate without having driven through it
+	end
+	local path = vector.magnitude(first.center - a)
 	local at = { path } -- metres driven at each gate
 	for _ = 1, gates - 1 do
 		local gate = course.gates[index]
@@ -199,7 +207,8 @@ local function catchUp(race: Race, entrant: Entrant, a: vector, b: vector, since
 	return false
 end
 
--- Feed every entrant with the position the server knows, at any rate. Out-of-order times are ignored.
+-- Feed every entrant with the position the server knows, at any rate, also when it has not changed.
+-- Out-of-order times are ignored.
 function Race.sample(race: Race, id: string, position: vector, now: number)
 	local entrant = Race.find(race, id)
 	if race.over or not entrant or entrant.status ~= "racing" then
@@ -208,6 +217,9 @@ function Race.sample(race: Race, id: string, position: vector, now: number)
 		return
 	end
 	local previous, before = entrant._position, entrant._time
+	if position == previous and now > race.greenAt then
+		return -- standing or lagging; the next different position tells
+	end
 	entrant._position, entrant._time = position, now
 	if now <= race.greenAt then
 		local grid = entrant._grid or position
@@ -217,6 +229,14 @@ function Race.sample(race: Race, id: string, position: vector, now: number)
 		end
 		local rolling = previous and vector.magnitude(position - grid) > ROCKING
 		entrant._speed = if rolling then vector.magnitude(position - previous :: vector) / (now - before) else 0
+	elseif
+		before <= race.greenAt
+		and previous
+		and entrant._grid
+		and vector.magnitude(previous - entrant._grid) > Race.FALSE_START_DISTANCE
+	then
+		entrant.status = "disqualified"
+		return
 	elseif before <= race.greenAt and entrant._speed > Race.JUMP_START_SPEED then
 		entrant.penalty = Race.JUMP_START_PENALTY
 	end
@@ -233,8 +253,16 @@ function Race.sample(race: Race, id: string, position: vector, now: number)
 		end
 		return
 	end
-	if now - before > GAP and entrant.passed > 0 and catchUp(race, entrant, previous, position, before, now) then
-		return
+	if now - before > GAP then
+		if
+			entrant.passed > 0
+			and now - before <= MAX_GAP
+			and catchUp(race, entrant, previous, position, before, now)
+		then
+			return
+		end
+		-- After a stop the movement began recently; spreading it over the whole gap would give time away.
+		before = math.max(before, now - vector.magnitude(position - previous) / (entrant.topSpeed / 2))
 	end
 	local expected = entrant.gate
 	-- A long movement (lag) can cross several gates.

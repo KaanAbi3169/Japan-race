@@ -65,7 +65,7 @@
       "pricePosition": "mid",
       "priceRange": [3200000, 7800000],
       "segment": "japanese_sports",
-      "signature": ["Bell-curve shoulder line rising over the rear wheel", "Four separate round tail-lamp rings", "Offset intake in the front bumper"],
+      "signature": ["Bell-curve shoulder line rising over the rear wheel", "One slim tail lamp per side that repeats the shoulder curve", "Offset intake in the front bumper"],
       "tuningCharacter": "The richest tuning tree: turbo, cooling, clutch and differential upgrades build on each other.",
       "vinCode": "TG"
     },
@@ -85,7 +85,7 @@
           "status": "planned"
         },
         {
-          "name": "Kurier",
+          "name": "Eilbote",
           "role": "compact sports saloon",
           "status": "planned"
         }
@@ -99,7 +99,7 @@
       "pricePosition": "premium",
       "priceRange": [8900000, 24000000],
       "segment": "european_performance",
-      "signature": ["Vertical twin-slat grille with a wide central gap", "Straight rail-like waist line from lamp to lamp", "L-shaped daytime running light signature"],
+      "signature": ["Closed nose above one low, full-width intake", "Straight rail-like waist line from lamp to lamp", "L-shaped daytime running light signature"],
       "tuningCharacter": "Electronics and boost unlock torque quickly; mass, clutch and heat become the limit.",
       "vinCode": "KR"
     },
@@ -172,12 +172,12 @@
       "enginePhilosophy": "Refined sixes and electric drive units; torque without audible effort.",
       "families": [
         {
-          "name": "Meridian",
+          "name": "Aldermoor",
           "role": "luxury saloon",
           "status": "planned"
         },
         {
-          "name": "Solstice Tourer",
+          "name": "Halcyon Tourer",
           "role": "electric grand tourer",
           "status": "planned"
         },
@@ -206,7 +206,7 @@
       "enginePhilosophy": "Small-series twin-turbo V8 with electric front axle; every engine signed by its builder.",
       "families": [
         {
-          "name": "Heure Bleue",
+          "name": "Point du Jour",
           "role": "hybrid hypercar",
           "status": "planned"
         },

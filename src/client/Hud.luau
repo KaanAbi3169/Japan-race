@@ -17,6 +17,7 @@ Hud.__index = Hud
 local TEETH = 36
 -- Screen height (offset units) at which the design is drawn 1:1
 local HEIGHT_PHONE, HEIGHT_DESKTOP = 430, 760
+local CAPTION = 18 -- smallest text; the phone layout is scaled down to 0.7
 
 local rgb = Color3.fromRGB
 local INK = rgb(12, 14, 18)
@@ -53,6 +54,7 @@ type Fields = {
 	_tires: { Tire },
 	_condition: { [string]: Frame },
 	_timers: { [string]: TextLabel },
+	_diagnostics: TextLabel,
 	_toast: TextLabel,
 	_toastUntil: number,
 	_sinceSlow: number,
@@ -132,20 +134,20 @@ function Hud.new(parent: Instance, spec: PhysicsTypes.VehicleSpec, language: Loc
 	local gear = label(cluster, px(4, 68), px(80, 62), "N", 58)
 	gear.FontFace = NUMERALS
 	label(cluster, px(300, 104), px(80, 20), t("hud.speed_unit"), 18)
-	local mode = label(cluster, px(300, 80), px(80, 18), "", 15, DIM)
+	local mode = label(cluster, px(296, 80), px(84, 20), "", CAPTION, DIM)
 
 	local boostRow = frame(cluster, px(0, 138), px(190, 18))
 	boostRow.Visible = spec.engine.maxBoost > 0
-	label(boostRow, px(0, 0), px(96, 18), t("hud.boost"), 14, DIM)
-	local boostTrack = frame(boostRow, px(98, 7), px(84, 5), OFF)
+	label(boostRow, px(0, 0), px(112, 18), t("hud.boost"), CAPTION, DIM)
+	local boostTrack = frame(boostRow, px(116, 7), px(72, 5), OFF)
 	local boost = frame(boostTrack, UDim2.new(), UDim2.fromScale(0, 1), BLUE)
 	local lamps: { [string]: TextLabel } = {}
 	for i, name in { "ABS", "TC", "ESC", "P" } do
-		lamps[name] = label(cluster, px(200 + (i - 1) * 46, 136), px(44, 20), name, 17, OFF)
+		lamps[name] = label(cluster, px(200 + (i - 1) * 46, 136), px(44, 20), name, CAPTION, OFF)
 	end
 
 	local vehicle = frame(content, UDim2.new(), px(260, 160))
-	label(vehicle, px(0, 0), px(120, 18), t("hud.temp"), 14, DIM)
+	label(vehicle, px(0, 0), px(120, 18), t("hud.temp"), CAPTION, DIM)
 	local tires: { Tire } = {}
 	for i = 1, 4 do
 		local x = if i % 2 == 1 then 0 else 56
@@ -155,26 +157,31 @@ function Hud.new(parent: Instance, spec: PhysicsTypes.VehicleSpec, language: Loc
 		stroke.Thickness = 2
 		stroke.Color = GREEN
 		stroke.Parent = box
-		local text = label(box, UDim2.new(), UDim2.fromScale(1, 1), "", 17, nil, Enum.TextXAlignment.Center)
+		local text = label(box, UDim2.new(), UDim2.fromScale(1, 1), "", CAPTION, nil, Enum.TextXAlignment.Center)
 		tires[i] = { box = box, text = text, stroke = stroke }
 	end
-	label(vehicle, px(126, 0), px(134, 18), t("hud.damage"), 14, DIM)
+	label(vehicle, px(126, 0), px(134, 18), t("hud.damage"), CAPTION, DIM)
 	local condition: { [string]: Frame } = {}
 	for i, name in { "engine", "radiator", "gearbox", "steering" } do
 		local y = 22 + (i - 1) * 32
-		label(vehicle, px(126, y), px(80, 18), t(`hud.{name}`), 14)
+		label(vehicle, px(126, y), px(80, 20), t(`hud.{name}`), CAPTION)
 		local track = frame(vehicle, px(126, y + 20), px(120, 5), OFF)
 		condition[name] = frame(track, UDim2.new(), UDim2.fromScale(1, 1), GREEN)
 	end
 
 	local results = frame(content, px(16, 10), px(240, 160))
-	label(results, px(0, 0), px(220, 18), t("timer.title"), 14, DIM)
+	label(results, px(0, 0), px(220, 18), t("timer.title"), CAPTION, DIM)
 	local timers: { [string]: TextLabel } = {}
 	for i, name in { "to100", "to200", "quarter", "brake", "lap", "best" } do
 		local y = 20 + (i - 1) * 22
-		label(results, px(0, y), px(140, 20), t(`timer.{name}`), 16)
-		timers[name] = label(results, px(140, y), px(100, 20), "–", 16, nil, Enum.TextXAlignment.Right)
+		label(results, px(0, y), px(150, 20), t(`timer.{name}`), CAPTION)
+		timers[name] = label(results, px(150, y), px(90, 20), "–", CAPTION, nil, Enum.TextXAlignment.Right)
 	end
+
+	-- For reports from a phone, where no console is at hand
+	local diagnostics = label(content, px(16, 176), px(560, 66), "", CAPTION, DIM)
+	diagnostics.TextWrapped = true
+	diagnostics.TextYAlignment = Enum.TextYAlignment.Top
 
 	local toast = label(content, UDim2.new(0.5, -200, 0.26, 0), px(400, 28), "", 20, nil, Enum.TextXAlignment.Center)
 	gui.Parent = parent
@@ -199,6 +206,7 @@ function Hud.new(parent: Instance, spec: PhysicsTypes.VehicleSpec, language: Loc
 			_tires = tires,
 			_condition = condition,
 			_timers = timers,
+			_diagnostics = diagnostics,
 			_toast = toast,
 			_toastUntil = 0,
 			_sinceSlow = 1,
@@ -242,6 +250,7 @@ export type View = {
 	results: TestTimers.Results,
 	damage: DamageTypes.DamageState?,
 	touch: boolean,
+	diagnostics: () -> string, -- only called while it is shown
 }
 
 local function arrange(self: Hud, touch: boolean)
@@ -258,6 +267,7 @@ local function arrange(self: Hud, touch: boolean)
 	self._vehicle.Position = if touch then px(16, 10) else UDim2.new(0, 20, 1, -180)
 	self._results.Visible = not touch or self.panel == 1
 	self._vehicle.Visible = not touch or self.panel == 2
+	self._diagnostics.Visible = self.panel == 2
 end
 
 function Hud.update(self: Hud, view: View, dt: number)
@@ -292,6 +302,9 @@ function Hud.update(self: Hud, view: View, dt: number)
 	end
 	self._sinceSlow = 0
 	arrange(self, view.touch)
+	if self._diagnostics.Visible then
+		self._diagnostics.Text = view.diagnostics()
+	end
 	self._mode.Text = Localization.text(if view.automatic then "hud.automatic" else "hud.manual", self.language)
 	for i, tire in self._tires do
 		local wheel = telemetry.wheels[i]

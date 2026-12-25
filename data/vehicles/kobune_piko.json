@@ -12,15 +12,16 @@
   "modelCode": "PK12F",
   "performance": {
     "braking100": 45.1,
+    "braking200": 168.4,
     "lateralG": 0.832,
     "lateralLimitReached": true,
-    "performanceIndex": 345,
-    "quarterMile": 17.62,
-    "quarterMileSpeed": 36.23,
+    "performanceIndex": 356,
+    "quarterMile": 17.57,
+    "quarterMileSpeed": 36.25,
     "rating": "D",
     "rollAngle": 0.0573,
     "source": "simulated",
-    "to100": 10.55,
+    "to100": 10.48,
     "topSpeed": 51.4,
     "understeer": 0.95
   },
@@ -72,6 +73,7 @@
       "boostThresholdRpm": 0,
       "bsfc": 255,
       "coolingCapacity": 860,
+      "displacement": 1.2,
       "frictionPerRads": 0.02,
       "frictionTorque": 9,
       "idleRpm": 780,
@@ -201,6 +203,6 @@
     "wheelbase": 2.42,
     "width": 1.66
   },
-  "specFingerprint": "41fd31e3",
+  "specFingerprint": "c2a9c3df",
   "year": 2019
 }

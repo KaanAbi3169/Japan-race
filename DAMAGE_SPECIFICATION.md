@@ -167,7 +167,7 @@ with the current balancing is 1.38 times its value.
 
 * No soft body, no crash pulse over time, no buckling, no penetration of objects between zones.
 * Stiffness of the other car is unknown; vehicle energy is always split 50:50.
-* A kerb is met by one wheel; mounting it with both front wheels at once (contact in the middle) damages neither.
+* The server finds the wheels that touched a kerb (`src/roblox/KerbContact.luau`); each of them takes its own hit.
 * Many small hits crush less than one hit of the same total energy, because each has to exceed the elastic threshold.
 * One dent list for all surfaces: dents move nearby vertices on either side of a panel and cannot tear or fold metal.
 * `VehicleSpec` has no overhangs or tank position: overhangs are assumed symmetric,

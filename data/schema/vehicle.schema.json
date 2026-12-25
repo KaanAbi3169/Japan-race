@@ -55,6 +55,11 @@
           "exclusiveMinimum": 0,
           "type": "number"
         },
+        "braking200": {
+          "description": "m, 200-0 km/h",
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
         "lateralG": {
           "exclusiveMinimum": 0,
           "type": "number"
@@ -108,7 +113,7 @@
           "type": "number"
         }
       },
-      "required": ["source", "topSpeed", "braking100", "lateralG", "lateralLimitReached", "rollAngle", "performanceIndex", "rating"],
+      "required": ["source", "topSpeed", "braking100", "braking200", "lateralG", "lateralLimitReached", "rollAngle", "performanceIndex", "rating"],
       "type": "object"
     },
     "soldUsed": {
@@ -301,6 +306,10 @@
             },
             "coolingCapacity": {
               "description": "W/K at 100 km/h",
+              "type": "number"
+            },
+            "displacement": {
+              "description": "litres, combustion engines only",
               "type": "number"
             },
             "frictionPerRads": {

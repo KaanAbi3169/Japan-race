@@ -111,6 +111,7 @@ export type SuspensionAxleSpec = {
 export type EngineSpec = {
 	name: string,
 	aspiration: "na" | "turbo" | "supercharged" | "electric",
+	displacement: number?, -- litres, combustion engines only
 	torqueCurve: { { number } }, -- { {rpm, N*m}, ... } full load WITHOUT boost, ascending rpm
 	idleRpm: number,
 	redlineRpm: number,

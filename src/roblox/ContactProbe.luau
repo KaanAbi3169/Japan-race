@@ -23,6 +23,9 @@ export type Obstacle = {
 	normal: vector, -- world, real surface normal, pointing to the car
 	velocity: vector, -- world, at the contact
 	id: number, -- stable while the contact lasts
+	-- false: nothing is there or its surface does not face the push; `normal` is then only the
+	-- given push and the server must not rely on it.
+	measured: boolean,
 }
 
 local ids: { [Instance]: number } = setmetatable({}, { __mode = "k" }) :: any
@@ -69,7 +72,8 @@ local function surfaceNormal(part: BasePart, center: Vector3, push: Vector3, rea
 	return nil
 end
 
-local function effectiveMass(root: BasePart, center: Vector3, normal: vector): number
+-- contact: a point ON the body; metres beside it the lever arm would be far too long.
+local function effectiveMass(root: BasePart, contact: Vector3, normal: vector): number
 	local mass = math.max(root.AssemblyMass * Units.KG_PER_RMU, 0.1)
 	local frame = root.CFrame
 	local inertia: vector
@@ -83,7 +87,7 @@ local function effectiveMass(root: BasePart, center: Vector3, normal: vector): n
 		local s = Convert.meters(root.Size)
 		inertia = vector.create(s.y ^ 2 + s.z ^ 2, s.x ^ 2 + s.z ^ 2, s.x ^ 2 + s.y ^ 2) * (mass / 12)
 	end
-	local arm = Convert.meters(frame:VectorToObjectSpace(center - root.AssemblyCenterOfMass))
+	local arm = Convert.meters(frame:VectorToObjectSpace(contact - root.AssemblyCenterOfMass))
 	local direction = Convert.toVector(frame:VectorToObjectSpace(Convert.toVector3(normal)))
 	return ImpactAnalysis.contactMass(mass, inertia, arm, direction)
 end
@@ -123,9 +127,11 @@ function ContactProbe.find(car: Model, point: vector, push: vector, radius: numb
 			normal = push,
 			velocity = vector.zero,
 			id = idOfMaterial(material),
+			measured = false,
 		}
 	end
-	local normal = surfaceNormal(best, center, Convert.toVector3(push), reach) or push
+	local surface = surfaceNormal(best, center, Convert.toVector3(push), reach)
+	local normal = surface or push
 	local material = SurfaceTags.damageMaterial(best)
 	if best.Anchored then
 		local shared = material == "ground" or material == "kerb" or material == "guardrail"
@@ -135,19 +141,22 @@ function ContactProbe.find(car: Model, point: vector, push: vector, radius: numb
 			normal = normal,
 			velocity = vector.zero,
 			id = if shared then idOfMaterial(material) else idOf(best),
+			measured = surface ~= nil,
 		}
 	end
 	local root = best.AssemblyRootPart or best
 	local isCar = root.Parent ~= nil and root.Parent:GetAttribute(Protocol.ATTRIBUTE_VEHICLE) ~= nil
 	local motion = before and before[root]
+	local contact = best:GetClosestPointOnSurface(center)
 	return {
 		material = if isCar then "vehicle" else material,
-		mass = effectiveMass(root, center, normal),
+		mass = effectiveMass(root, contact, normal),
 		normal = normal,
 		velocity = if motion
-			then motion.velocity + vector.cross(motion.spin, point - motion.position)
-			else Convert.meters(best:GetVelocityAtPosition(center)),
+			then motion.velocity + vector.cross(motion.spin, Convert.meters(contact) - motion.position)
+			else Convert.meters(best:GetVelocityAtPosition(contact)),
 		id = idOf(root),
+		measured = surface ~= nil,
 	}
 end
 

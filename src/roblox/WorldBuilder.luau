@@ -13,6 +13,8 @@ local SurfaceTags = require("./SurfaceTags")
 
 local WorldBuilder = {}
 
+local AREA = 500 -- m
+
 type Style = { color: Color3, material: Enum.Material, transparency: number?, reflectance: number?, damage: string? }
 
 local function rgb(r: number, g: number, b: number): Color3
@@ -141,10 +143,24 @@ end
 function WorldBuilder.build(layout: Layout.Layout, parent: Instance): Instance
 	local folder = Instance.new("Folder")
 	folder.Name = Protocol.WORLD_FOLDER
-	local solid = Instance.new("Model")
+	local solid = Instance.new("Folder")
 	solid.Name = "Solid"
-	solid.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 	solid.Parent = folder
+	-- One model per area. All are persistent; if a phone runs out of memory, distant areas can be
+	-- switched to another streaming mode one by one.
+	local areas: { [string]: Model } = {}
+	local function areaOf(position: vector): Model
+		local name = `Area_{math.floor(position.x / AREA)}_{math.floor(position.z / AREA)}`
+		local area = areas[name]
+		if not area then
+			area = Instance.new("Model")
+			area.Name = name
+			area.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+			area.Parent = solid
+			areas[name] = area
+		end
+		return area
+	end
 	local detail = Instance.new("Folder")
 	detail.Name = "Detail"
 	detail.Parent = folder
@@ -152,7 +168,7 @@ function WorldBuilder.build(layout: Layout.Layout, parent: Instance): Instance
 	for i, p in layout.primitives do
 		local isSolid = p.group == "surface" or p.group == "barrier"
 		solidCount += if isSolid then 1 else 0
-		WorldBuilder.createPart(p).Parent = if isSolid then solid else detail
+		WorldBuilder.createPart(p).Parent = if isSolid then areaOf(p.position) else detail
 		if i % 500 == 0 then
 			task.wait()
 		end

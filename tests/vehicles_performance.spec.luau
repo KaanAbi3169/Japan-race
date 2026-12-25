@@ -27,7 +27,7 @@ local expected: { [string]: Expectation } = {
 		rating = "A",
 	},
 	exotic = { to100 = { 3.0, 4.0 }, braking = { 30, 35 }, lateral = { 1.0, 1.2 }, top = { 315, 350 }, rating = "S" },
-	track = { to100 = { 3.2, 4.4 }, braking = { 27, 33 }, lateral = { 1.05, 1.35 }, top = { 215, 250 }, rating = "A" },
+	track = { to100 = { 3.2, 4.4 }, braking = { 27, 33 }, lateral = { 1.05, 1.35 }, top = { 215, 250 }, rating = "S" },
 }
 
 local results: { [string]: Performance.Result } = {}

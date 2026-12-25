@@ -389,7 +389,9 @@ local function updateAssists(
 	local ratio = math.abs(Drivetrain.totalRatio(spec, sim.drivetrain.gear))
 	if tc > 0 and controls.throttle > 0 and ratio > 0 then
 		-- Same principle as ABS: cap engine torque at what the driven tires can transmit.
-		local worst, available = 0, 0
+		-- When driving off, the slip counts as average by torque share: with full steering lock the light inner
+		-- wheel always slips, and reacting to it alone would leave no drive. At speed the worst wheel counts.
+		local average, worst, available = 0, 0, 0
 		for i = 1, 4 do
 			-- A lost wheel spins freely and must not strangle the engine for the others.
 			if sim.drivetrain.weights[i] > 0 and sim.condition.wheels[i].attached then
@@ -399,12 +401,14 @@ local function updateAssists(
 				local rolling = math.abs(sim.omega[i] * tireSpec.radius)
 				local slip = (rolling - math.abs(w.vLong)) / math.max(rolling, 2)
 				worst = math.max(worst, slip / peak)
+				average += math.max(slip / peak, 0) * sim.drivetrain.weights[i]
 				available += w.grip * w.load * tireSpec.peakMuLong * tireSpec.radius
 			end
 		end
 		local engineTorque = Engine.fullLoadTorque(spec.engine, sim.engine.omega * Units.RPM_PER_RADS, sim.engine.boost)
 		local demand = engineTorque * sim.engine.throttle * ratio * spec.gearbox.efficiency
-		local limit = available * math.clamp(1 + 1.6 * (1 - worst), 0.05, 2)
+		local slipping = math.lerp(average, worst, Mathx.smoothstep(4, 10, math.abs(speed)))
+		local limit = available * math.clamp(1 + 1.6 * (1 - slipping), 0.05, 2)
 		cut = tc * (1 - math.clamp(limit / math.max(demand, 1), 0.03, 1))
 	end
 	sim.telemetry.tractionControlActive = cut > 0.02

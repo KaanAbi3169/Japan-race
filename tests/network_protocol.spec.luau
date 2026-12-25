@@ -102,59 +102,168 @@ T.test("impact claims survive the wire, junk and foreign positions are rejected"
 	assert(c)
 	T.near(c.position.z, -2.2, 1e-3)
 	T.near(c.relativeVelocity.z, -14, 0.01)
-	T.truthy(ImpactReport.bound(c, half, center, 20))
+	T.truthy(ImpactReport.onBody(c, half, center))
 	T.equal(ImpactReport.decode(buffer.create(18)), nil, "zero normal")
 	T.equal(ImpactReport.decode("x" :: any), nil)
 	c.position = vector.create(0, 0, -9)
-	T.equal(ImpactReport.bound(c, half, center, 20), nil)
+	T.truthy(not ImpactReport.onBody(c, half, center))
 end)
 
-T.test("claimed speed is limited to what the server saw", function()
-	local c = ImpactReport.bound(
-		{ position = vector.zero, normal = vector.create(0, 0, 1), relativeVelocity = vector.create(0, 0, -200) },
-		half,
-		center,
-		20
-	)
-	assert(c)
-	T.near(vector.magnitude(c.relativeVelocity), 23, 1e-3)
+T.test("claimed speed is limited to what the server saw of both cars", function()
+	local claim =
+		{ position = vector.zero, normal = vector.create(0, 0, 1), relativeVelocity = vector.create(0, 0, -200) }
+	-- a parked car (0 m/s) rammed at 20 m/s
+	T.near(vector.magnitude(ImpactReport.limitSpeed(claim, 0 + 20).relativeVelocity), 23, 1e-3)
 end)
 
-local function observe(watch: ImpactReport.SpeedWatch, speeds: (number) -> number, seconds: number): number
-	local total = 0
-	for i = 0, seconds * 20 do
-		total += ImpactReport.watch(watch, speeds(i / 20), 1 / 20) or 0
+local DT = 1 / 20
+local FORWARD, BACK = vector.create(0, 0, -1), vector.create(0, 0, 1)
+
+-- Speeds are along FORWARD. Returns the sum of inferred collisions and the last push direction.
+local function observe(
+	speed: (number) -> number,
+	seconds: number,
+	each: ((ImpactReport.SpeedWatch, number) -> ())?,
+	frozen: ((number) -> boolean)?
+): (number, vector?)
+	local watch = ImpactReport.newWatch()
+	local total, direction = 0, nil :: vector?
+	for i = 0, seconds / DT do
+		local t = i * DT
+		if each then
+			each(watch, t)
+		end
+		local loss, push = ImpactReport.watch(watch, FORWARD * speed(t), DT, frozen ~= nil and frozen(t))
+		total += loss or 0
+		direction = push or direction
 	end
-	return total
+	return total, direction
+end
+
+local function crash(t: number): number
+	return if t < 1 then 20 else 0
 end
 
 T.test("speed watch: braking is explained, a hidden crash is not", function()
-	local function braking(t: number): number
-		return math.max(0, 50 - 11 * t)
-	end
-	T.equal(observe(ImpactReport.newWatch(), braking, 6), 0)
-	local function crash(t: number): number
-		return if t < 1 then 20 else 0
-	end
-	T.near(observe(ImpactReport.newWatch(), crash, 3), 20, 1.5)
+	T.equal(
+		observe(function(t)
+			return math.max(0, 50 - 11 * t)
+		end, 6),
+		0
+	)
+	T.near(observe(crash, 3), 20, 1.5)
 end)
 
-T.test("speed watch: a reported crash is not counted twice, whichever arrives first", function()
-	local claim =
-		{ position = vector.zero, normal = vector.create(0, 0, 1), relativeVelocity = vector.create(0, 0, -19) }
-	for _, reportAt in { 0.8, 1.2 } do
-		local watch = ImpactReport.newWatch()
-		local hidden, reported = 0, false
-		for i = 0, 80 do
-			local t = i / 20
+T.test("speed watch: an applied crash is not counted twice, whichever arrives first", function()
+	for _, reportAt in { 0.8, 1, 1.3 } do
+		local reported = false
+		local hidden = observe(crash, 4, function(watch, t)
 			if t >= reportAt and not reported then
 				reported = true
-				ImpactReport.explain(watch, claim)
+				ImpactReport.explain(watch, 19, BACK)
 			end
-			hidden += ImpactReport.watch(watch, if t < 1 then 20 else 0, 1 / 20) or 0
-		end
+		end)
 		T.equal(hidden, 0, `report at {reportAt} s`)
 	end
+end)
+
+T.test("attack: many small impacts explain no more than one", function()
+	local hidden = observe(
+		function(t)
+			return if t < 1 then 50 else 0
+		end,
+		3,
+		function(watch, t)
+			if t < 1 then
+				ImpactReport.explain(watch, 7, BACK)
+			end
+		end
+	)
+	T.truthy(hidden > 35, tostring(hidden))
+	-- The stream goes on while the server waits for an explanation.
+	hidden = observe(
+		function(t)
+			return if t < 1 then 25 else 0
+		end,
+		3,
+		function(watch)
+			ImpactReport.explain(watch, 5, BACK)
+		end
+	)
+	T.near(hidden, math.sqrt(25 ^ 2 - 5 ^ 2), 1.5)
+end)
+
+T.test("honest: two crashes in a row, both reported", function()
+	local hidden = observe(
+		function(t)
+			return if t < 1 then 40 elseif t < 1.6 then 20 else 0
+		end,
+		4,
+		function(watch, t)
+			if math.abs(t - 1.1) < 0.01 or math.abs(t - 1.7) < 0.01 then
+				ImpactReport.explain(watch, 20, BACK)
+			end
+		end
+	)
+	T.equal(hidden, 0)
+end)
+
+T.test("attack: an impact from another direction does not explain a crash", function()
+	for _, normal in { FORWARD, vector.create(0, 1, 0), vector.create(1, 0, 0) } do
+		local hidden = observe(crash, 3, function(watch, t)
+			if t < 1 then
+				ImpactReport.explain(watch, 43, normal)
+			end
+		end)
+		T.near(hidden, 20, 1.5)
+	end
+end)
+
+T.test("a car that bounced back still counts as hit from the front", function()
+	local hidden, push = observe(function(t)
+		return if t < 1 then 20 else math.min(0, -6 + 4 * (t - 1))
+	end, 3)
+	T.truthy(hidden > 12)
+	assert(push)
+	T.truthy(vector.dot(push, BACK) > 0.9)
+end)
+
+T.test("honest: a connection that stalls while braking creates no crash", function()
+	for _, freeze in { 0.3, 0.6, 1, 1.4 } do
+		local function stalled(t: number): boolean
+			return t > 1 and t < 1 + freeze
+		end
+		local hidden = observe(function(t)
+			local seen = if stalled(t) then 1 else t
+			return math.max(0, 60 - 11 * seen)
+		end, 6, nil, stalled)
+		T.equal(hidden, 0, `freeze {freeze} s`)
+	end
+end)
+
+T.test("honest: a report that arrives after the crash was inferred is recognised", function()
+	local checked = false
+	observe(crash, 3, function(watch, t)
+		if t > 1.6 and t < 2 then
+			checked = true
+			T.truthy(ImpactReport.isLate(watch, 20))
+			T.truthy(not ImpactReport.isLate(watch, 35), "a stronger one is new")
+		elseif t > 2.95 or t < 1 then
+			T.truthy(not ImpactReport.isLate(watch, 20))
+		end
+	end)
+	T.truthy(checked)
+end)
+
+T.test("a reset cannot delete a crash that is still being examined", function()
+	local watch = ImpactReport.newWatch()
+	for _ = 1, 10 do
+		ImpactReport.watch(watch, FORWARD * 30, DT)
+	end
+	ImpactReport.watch(watch, vector.zero, DT)
+	local loss, push = ImpactReport.settle(watch, vector.zero)
+	T.near(loss, 29, 1.5)
+	T.near(vector.dot(push, BACK), 1, 1e-6)
 end)
 
 T.finish()

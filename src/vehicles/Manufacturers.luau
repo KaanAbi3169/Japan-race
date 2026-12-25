@@ -78,7 +78,7 @@ local list: { Manufacturer } = {
 		tuningCharacter = "The richest tuning tree: turbo, cooling, clutch and differential upgrades build on each other.",
 		signature = {
 			"Bell-curve shoulder line rising over the rear wheel",
-			"Four separate round tail-lamp rings",
+			"One slim tail lamp per side that repeats the shoulder curve",
 			"Offset intake in the front bumper",
 		},
 	},
@@ -96,7 +96,7 @@ local list: { Manufacturer } = {
 		families = {
 			{ name = "Markgraf", role = "all-wheel-drive performance saloon", status = "available" },
 			{ name = "Landvogt", role = "fast estate", status = "planned" },
-			{ name = "Kurier", role = "compact sports saloon", status = "planned" },
+			{ name = "Eilbote", role = "compact sports saloon", status = "planned" },
 		},
 		classes = { "performance_sedan" },
 		enginePhilosophy = "Twin-turbo sixes and eights with a flat torque plateau, tuned for sustained load.",
@@ -104,7 +104,7 @@ local list: { Manufacturer } = {
 		priceRange = { 8900000, 24000000 },
 		tuningCharacter = "Electronics and boost unlock torque quickly; mass, clutch and heat become the limit.",
 		signature = {
-			"Vertical twin-slat grille with a wide central gap",
+			"Closed nose above one low, full-width intake",
 			"Straight rail-like waist line from lamp to lamp",
 			"L-shaped daytime running light signature",
 		},
@@ -174,8 +174,8 @@ local list: { Manufacturer } = {
 		history = "Outfitters of ocean liners who moved ashore with their upholsterers. Best known for grand "
 			.. "saloons that hide very serious engineering.",
 		families = {
-			{ name = "Meridian", role = "luxury saloon", status = "planned" },
-			{ name = "Solstice Tourer", role = "electric grand tourer", status = "planned" },
+			{ name = "Aldermoor", role = "luxury saloon", status = "planned" },
+			{ name = "Halcyon Tourer", role = "electric grand tourer", status = "planned" },
 			{ name = "Highmoor", role = "luxury sport utility", status = "planned" },
 		},
 		classes = { "premium" },
@@ -201,7 +201,7 @@ local list: { Manufacturer } = {
 		history = "A watchmaker's prototype shop that accepted a bet about a land-speed record. Each chassis is "
 			.. "numbered and re-certified by the atelier after every record run.",
 		families = {
-			{ name = "Heure Bleue", role = "hybrid hypercar", status = "planned" },
+			{ name = "Point du Jour", role = "hybrid hypercar", status = "planned" },
 			{ name = "Zenith", role = "track-only record car", status = "planned" },
 		},
 		classes = { "hyper" },

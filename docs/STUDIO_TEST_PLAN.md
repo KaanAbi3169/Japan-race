@@ -14,9 +14,9 @@ Phone: needs a published private place; publishing requires the owner's approval
 
 | # | Do | Expected | Measured | OK? |
 |---|---|---|---|---|
-| 1 | Open the place, look at Workspace | Gravity 35.02, PhysicsSteppingMethod Fixed, StreamingEnabled on |  |  |
+| 1 | Open the place, look at Workspace | Gravity 35.02, PhysicsSteppingMethod Fixed, StreamingEnabled on, StreamingIntegrityMode PauseOutsideLoadedArea, radii 128 / 1024, PlayerScriptsUseInputActionSystem Enabled |  |  |
 | 2 | Press Play, read Output (server) | `[world] 6053 parts in ... ms`, then `[chassis] ... match the spec`; no red errors |  |  |
-| 3 | Watch the screen | Loading text, then the car on the paddock; no walking character |  |  |
+| 3 | Watch the screen | Loading text names its step (server, track with a part count, car, release), then the car on the paddock; no walking character. If it stays, note the step; if it shows an error, copy the text |  |  |
 | 4 | Stand still for 10 s | Car rests on its wheels without drifting, sinking or shaking; speed 0 |  |  |
 | 5 | Read Output (client) | No `[client]` warning if the car has meshes, otherwise `DEV PLACEHOLDER body: <reason>` and a yellow label |  |  |
 
@@ -35,8 +35,12 @@ Phone: needs a published private place; publishing requires the owner's approval
 | 9 | DATA three times | Results, tires and condition, no panel |  |  |
 | 10 | TEST | Next test station, car upright and repaired, toast with its name |  |  |
 | 11 | Lock the phone while on GAS, return | No stuck pedal |  |  |
-| 12 | Frame rate, 5 min on the oval (Shift+F5 in Studio device emulation or the performance overlay) | 60 fps wanted, 30 fps minimum; memory stable |  |  |
-| 13 | Set language to German and Japanese | All HUD and sign texts follow, nothing cut off |  |  |
+| 12 | DATA until the condition panel shows | Last lines like `own=true anch=false age=0.00 pause=false dt=16.7ms F=... gnd=4 faults=0`; take a screenshot if the car does not move |  |  |
+| 13 | Pair a gamepad or keyboard, use it, then touch the screen | Touch controls disappear, then come back on the first touch |  |  |
+| 14 | Slide one finger off GAS and press GAS with another | The new finger drives the pedal, nothing stays stuck; no Roblox joystick or jump button |  |  |
+| 15 | Memory in the performance overlay after joining; note the persistent part count of the `[world]` line | Baseline for deciding whether the 4,653 persistent parts must be reduced |  |  |
+| 16 | Frame rate, 5 min on the oval (Shift+F5 in Studio device emulation or the performance overlay) | 60 fps wanted, 30 fps minimum; memory stable |  |  |
+| 17 | Set language to German and Japanese | All HUD and sign texts follow, nothing cut off |  |  |
 
 ## C. Driving physics
 
@@ -65,12 +69,14 @@ T assists. Gamepad: RT/LT, left stick, A handbrake, RB/LB shift, Y camera, D-pad
 |---|---|---|---|---|
 | 1 | Crash lane: wall at about 50 km/h | Stops with a small rebound, no penetration; condition bars drop once; R keeps the damage |  |  |
 | 2 | Scrape along a guard rail at 80 km/h | Slides along, not caught at posts or joints; damage builds up slowly |  |  |
-| 3 | Drive over a kerb at 40 km/h | Wheels ride over it; at most light damage |  |  |
+| 3 | Drive over a kerb at 40 km/h, once squarely, once with the left wheels only | Wheels ride over it (kerbs of this track are flush); no or light damage, only on the wheels that touched it |  |  |
 | 4 | Rollover pad | Car rolls, comes to rest; R puts it upright in the same place |  |  |
 | 5 | After a front crash keep driving | Weaker cooling or steering according to the bars |  |  |
 | 6 | TEST button / N | All bars back to full |  |  |
-| 7 | Hit a wall with a script that blocks the Impact remote | Server applies a frontal impact by itself about 0.3 s later |  |  |
-| 8 | Two clients (Test > Clients and Servers): off-centre car-to-car hit | Both cars are pushed and spun plausibly, both damaged, nobody gains speed |  |  |
+| 7 | Hit a wall with a script that blocks the Impact remote | Server applies a frontal impact by itself about 0.4 s later, on the side that was hit |  |  |
+| 8 | Two clients (Test > Clients and Servers): off-centre car-to-car hit | Both cars are pushed and spun plausibly, both damaged, nobody gains speed; no `[movement]` correction for the car that was hit |  |  |
+| 9 | Crash and press R within half a second | The damage of the crash is kept |  |  |
+| 10 | Two clients: damage one car, look at it from the other | The other client does not show it yet (sent to the driver only) |  |  |
 
 ## E. Camera, visuals, server
 
@@ -81,17 +87,23 @@ T assists. Gamepad: RT/LT, left stick, A handbrake, RB/LB shift, Y camera, D-pad
 | 3 | Turn on Reduce Motion in the Roblox settings | Constant field of view, level horizon in on-board views |  |  |
 | 4 | Watch wheels, brake lights, headlights | Wheels roll at road speed, steer, travel; lights react at once |  |  |
 | 5 | Two clients: watch the other car | Moves smoothly, wheels turn and steer, lights match |  |  |
-| 6 | Client console: set the root CFrame 300 m away | Output `[movement] ... correct`, car returns, toast; repeated: held for 3 s |  |  |
+| 6 | Client console: set the root CFrame 300 m away | Output `[movement] ... correct`, the client moves its car back to the frame the server sent and keeps driving from there, toast; a third time within about a minute: held for 3 s |  |  |
 | 7 | Drive normally for 10 min incl. crashes and jumps | No `[movement] ... correct` or `hold` line |  |  |
 | 8 | Press R quickly ten times | At most three resets, then one every 2 s |  |  |
-| 9 | Leave and rejoin | Old car disappears, new one on the paddock |  |  |
+| 9 | Server console: destroy the part `Belly` of a car | The car disappears; a new one appears at the latest 5 s later and the driver can drive it with the same assists |  |  |
+| 10 | Drive fast to the far end of the oval on a poor connection | If the game pauses for streaming, the car waits and continues; no `[movement]` correction |  |  |
+| 11 | Leave and rejoin | Old car disappears, new one on the paddock |  |  |
 
 ## F. Engine assumptions to confirm first
 
 These come from documentation or type definitions and decide whether everything above can work:
 
-1. `BasePart.ReceiveAge` is 0 on the client that simulates the car (documented as hidden property).
+1. The driver's client simulates the car once it is not anchored. The code no longer depends on `BasePart.ReceiveAge`;
+   the value is only shown in the DATA line and should be 0 there.
 2. `VectorForce` and `Torque` values set locally by the network owner act on the car.
 3. `AssemblyMass`, centre of mass and inertia follow the invisible root box; massless shell parts add nothing.
 4. The rendered `root.CFrame` is interpolated with fixed stepping; otherwise fast driving looks jerky.
 5. `EditableMesh` loads on the owner's phone within its memory budget.
+6. `Player.GameplayPaused` is true on the client while streaming pauses the game, and forces stop meanwhile.
+7. After the server moved the car, the client's own pivot to the sent frame wins; the car does not jump back.
+8. `PlayerScriptsUseInputActionSystem` and `GuiService.TouchControlsEnabled = false` do not disable the game's own touch input.

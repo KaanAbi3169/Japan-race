@@ -57,6 +57,7 @@ local spec: Types.VehicleSpec = {
 	},
 	engine = {
 		name = "RV8-70",
+		displacement = 7.0,
 		aspiration = "na",
 		torqueCurve = {
 			{ 0, 320 },
@@ -89,7 +90,7 @@ local spec: Types.VehicleSpec = {
 	},
 	gearbox = {
 		kind = "manual",
-		ratios = { 2.97, 2.05, 1.43, 1.0, 0.79, 0.6 },
+		ratios = { 2.86, 1.98, 1.41, 1.0, 0.78, 0.6 },
 		reverseRatio = 3.1,
 		finalDrive = 3.55,
 		shiftTime = 0.3,

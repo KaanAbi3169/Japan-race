@@ -19,6 +19,7 @@ stage lint selene src &
 if [ -f default.project.json ]; then
 	stage build bash -c 'rojo sourcemap default.project.json -o sourcemap.json && rojo build default.project.json -o build/redline.rbxl && luau-lsp analyze --definitions=.tools/globalTypes.d.luau --sourcemap=sourcemap.json --no-strict-dm-types --ignore="src/roblox/meshes/**" src/client src/server src/roblox' &
 fi
+[ -x tests/headless/run.sh ] && stage headless tests/headless/run.sh &
 wait
 export out
 printf '%s\n' tests/*.spec.luau | xargs -P "$jobs_max" -I{} bash -c \

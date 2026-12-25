@@ -57,6 +57,7 @@ local spec: Types.VehicleSpec = {
 	},
 	engine = {
 		name = "KP12",
+		displacement = 1.2,
 		aspiration = "na",
 		torqueCurve = {
 			{ 0, 60 },

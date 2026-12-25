@@ -11,18 +11,19 @@
   "makerId": "kobune",
   "modelCode": "SN16R",
   "performance": {
-    "braking100": 48.1,
-    "lateralG": 0.722,
+    "braking100": 48.2,
+    "braking200": 177.9,
+    "lateralG": 0.721,
     "lateralLimitReached": true,
-    "performanceIndex": 274,
-    "quarterMile": 18.99,
-    "quarterMileSpeed": 33.22,
+    "performanceIndex": 283,
+    "quarterMile": 18.96,
+    "quarterMileSpeed": 33.18,
     "rating": "E",
-    "rollAngle": 0.0809,
+    "rollAngle": 0.081,
     "source": "simulated",
-    "to100": 12.92,
-    "topSpeed": 46.5,
-    "understeer": 0.83
+    "to100": 12.8,
+    "topSpeed": 46.3,
+    "understeer": 0.8
   },
   "soldUsed": true,
   "spec": {
@@ -72,6 +73,7 @@
       "boostThresholdRpm": 0,
       "bsfc": 300,
       "coolingCapacity": 815,
+      "displacement": 1.6,
       "frictionPerRads": 0.03,
       "frictionTorque": 14,
       "idleRpm": 850,
@@ -142,7 +144,7 @@
       "efficiency": 0.9,
       "finalDrive": 3.9,
       "kind": "manual",
-      "ratios": [3.59, 2.02, 1.38, 1, 0.85],
+      "ratios": [3.44, 2.08, 1.42, 1, 0.82],
       "reverseRatio": 3.6,
       "shiftTime": 0.45,
       "upshiftRpm": 5600
@@ -154,7 +156,7 @@
       "y": 1530,
       "z": 350
     },
-    "length": 4.18,
+    "length": 4.24,
     "mass": 1040,
     "maxSteerAngle": 0.6457718232379019,
     "rearSuspension": {
@@ -198,9 +200,9 @@
     "trackRear": 1.35,
     "wheelInertiaFront": 0.68,
     "wheelInertiaRear": 0.72,
-    "wheelbase": 2.4,
-    "width": 1.62
+    "wheelbase": 2.45,
+    "width": 1.65
   },
-  "specFingerprint": "888279e5",
+  "specFingerprint": "3c082682",
   "year": 1988
 }

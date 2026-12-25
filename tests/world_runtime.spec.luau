@@ -1,8 +1,13 @@
 --!strict
 -- Pure helpers of the Roblox runtime: mass properties, impact reconstruction, input, timers.
+local DamageModel = require("../src/damage/DamageModel")
+local DamageProfile = require("../src/damage/Profile")
+local DamageState = require("../src/damage/State")
+local ImpactAnalysis = require("../src/damage/ImpactAnalysis")
 local ImpactEstimator = require("../src/roblox/ImpactEstimator")
 local InertiaBox = require("../src/roblox/InertiaBox")
 local InputLogic = require("../src/roblox/InputLogic")
+local KerbContact = require("../src/roblox/KerbContact")
 local MeshCodec = require("../src/roblox/MeshCodec")
 local T = require("./support/T")
 local TestTimers = require("../src/world/TestTimers")
@@ -21,6 +26,49 @@ T.test("inertia box reproduces mass and tensor of the hero car", function()
 	local cube, d = InertiaBox.solve(1000, vector.create(1000 / 6, 1000 / 6, 1000 / 6))
 	T.near(cube.x, 1, 1e-5)
 	T.near(d, 1000, 0.1)
+end)
+
+-- Leaks of the four tires after a kerb strike whose lanes are given.
+local function strikeKerb(position: vector, normal: vector, lanes: { boolean }): { number }
+	local profile, state = DamageProfile.fromSpec(spec), DamageState.new()
+	local merger = ImpactAnalysis.newMerger()
+	local contacts = KerbContact.perWheel(profile, position, normal, function(wheel)
+		return lanes[wheel]
+	end)
+	for wheel, point in contacts do
+		ImpactAnalysis.add(merger, {
+			position = point,
+			normal = normal,
+			relativeVelocity = normal * -25,
+			otherMass = math.huge,
+			otherMaterial = "kerb",
+			time = 0,
+			otherId = 3 + wheel / 8,
+		})
+	end
+	for _, impact in ImpactAnalysis.flush(merger, 1) do
+		DamageModel.apply(state, profile, impact)
+	end
+	local leaks = {}
+	for i, wheel in state.wheels do
+		leaks[i] = wheel.leak
+	end
+	return leaks
+end
+
+T.test("a kerb hits every wheel in its way, squarely or not", function()
+	local low = DamageProfile.fromSpec(spec).groundY + 0.15
+	local back = vector.create(0, 0, 1)
+	local both = strikeKerb(vector.create(0, low, -2.1), back, { true, true, true, true })
+	T.truthy(both[1] > 0 and both[2] > 0, "both front wheels")
+	T.equal(both[3] + both[4], 0, "the rear wheels come later")
+	local left = strikeKerb(vector.create(0, low, -2.1), back, { true, false, true, false })
+	T.truthy(left[1] > 0)
+	T.equal(left[2] + left[3] + left[4], 0)
+	local side = strikeKerb(vector.create(-0.9, low, 0), vector.create(1, 0, 0), { true, true, true, true })
+	T.truthy(side[1] > 0 and side[3] > 0, "sliding sideways")
+	T.equal(side[2] + side[4], 0)
+	T.equal(#strikeKerb(vector.create(0, low, 0), vector.create(0, 1, 0), { true, true, true, true }), 4)
 end)
 
 T.test("impossible inertia is rejected", function()

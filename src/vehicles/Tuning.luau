@@ -155,7 +155,7 @@ local function shape(points: { { number } }, x: number): number
 	return points[#points][2]
 end
 
-local function applyEffect(spec: VehicleSpec, effect: any)
+local function applyEffect(spec: VehicleSpec, effect: any, curveGain: number)
 	local op = effect.op
 	if op == "mul" or op == "add" or op == "set" or op == "ratio" then
 		local node, key = resolve(spec, effect.path)
@@ -171,7 +171,8 @@ local function applyEffect(spec: VehicleSpec, effect: any)
 		end
 	elseif op == "curve" then
 		for _, point in spec.engine.torqueCurve do
-			point[2] *= shape(effect.points, point[1] / spec.engine.redlineRpm)
+			local factor = shape(effect.points, point[1] / spec.engine.redlineRpm)
+			point[2] *= if factor > 1 then 1 + (factor - 1) * curveGain else factor
 		end
 	elseif op == "gears" then
 		local ratios = spec.gearbox.ratios
@@ -226,6 +227,27 @@ local function applySetting(spec: VehicleSpec, key: string, value: number)
 	end
 end
 
+--[[
+	Good road engines without boost reach 12 to 14 bar mean effective pressure at peak torque, racing engines about
+	15. The closer the stock engine is to that, the less camshaft, intake, exhaust and mapping can add.
+	Returns the usable share of their gain. Boosted engines keep all of it, their base curve is far below the limit.
+]]
+local MAX_PRESSURE = 15 -- bar
+local FULL_GAIN = 0.24 -- all bolt-on parts together at peak torque
+
+local function headroom(spec: VehicleSpec): number
+	local displacement = spec.engine.displacement
+	if not displacement then
+		return 1
+	end
+	local peak = 0
+	for _, point in spec.engine.torqueCurve do
+		peak = math.max(peak, point[2])
+	end
+	local pressure = 4 * math.pi * peak / (displacement * 1e-3) / 1e5
+	return math.clamp((MAX_PRESSURE / pressure - 1) / FULL_GAIN, 0.1, 1)
+end
+
 function Tuning.parts(): { Part }
 	return table.clone(TuningParts.list) :: { Part }
 end
@@ -259,6 +281,13 @@ function Tuning.apply(base: VehicleSpec, setup: Setup): Result
 	if type(setup) ~= "table" or type(setup.parts) ~= "table" or #setup.parts > MAX_PARTS then
 		fail("malformed", "setup needs a short list of parts")
 		return result
+	end
+
+	for key in setup.parts :: { [any]: any } do
+		if type(key) ~= "number" then
+			fail("malformed", "parts must be a list")
+			return result
+		end
 	end
 
 	local installed: { [string]: boolean } = {}
@@ -330,9 +359,10 @@ function Tuning.apply(base: VehicleSpec, setup: Setup): Result
 		return orderOf[a.id] < orderOf[b.id]
 	end)
 	local spec: VehicleSpec = deepClone(base)
+	local curveGain = headroom(base)
 	for _, part in chosen do
 		for _, effect in part.effects do
-			applyEffect(spec, effect)
+			applyEffect(spec, effect, curveGain)
 		end
 	end
 	-- Fixed order again: a map has none.

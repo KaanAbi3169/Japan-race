@@ -205,7 +205,10 @@ function Drivetrain.updateControl(
 			-- While it slips, transmit only a little more than the engine makes. Closing it hard
 			-- would dump the flywheel energy into the tires (and override traction control).
 			if math.abs(state.clutchSlip) > 8 then
-				local margin = if state.gear <= 1 then 1.15 else 1.7
+				-- Pulling away, the share follows the revs, which holds a turbo engine in its boost range.
+				local margin = if state.gear <= 1
+					then math.clamp(1 + 1.5 * (engineRpm - biteRpm) / biteRpm, 0.75, 1.15)
+					else 1.7
 				target = math.min(target, margin * math.max(engineTorque, 30) / box.clutchCapacity)
 			end
 			if controls.throttle < 0.02 and inputRpm < idle * 1.1 then

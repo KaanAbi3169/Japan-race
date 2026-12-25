@@ -8,7 +8,6 @@ local ChassisBuilder = require("./ChassisBuilder")
 local Convert = require("./Convert")
 local Localization = require("./Localization")
 local Materials = require("./Materials")
-local MeshCodec = require("./MeshCodec")
 local MeshLoader = require("./MeshLoader")
 local PhysicsTypes = require("../physics/Types")
 local Units = require("../shared/Units")
@@ -40,7 +39,6 @@ type Fields = {
 	_headlights: { SpotLight },
 	_lights: boolean?,
 	_braking: boolean?,
-	_visible: boolean,
 	_destroyed: boolean,
 }
 export type CarModel = typeof(setmetatable({} :: Fields, CarModel))
@@ -197,7 +195,6 @@ function CarModel.new(
 			_headlights = {},
 			_lights = nil,
 			_braking = nil,
-			_visible = true,
 			_destroyed = false,
 		} :: Fields,
 		CarModel
@@ -238,13 +235,6 @@ function CarModel.new(
 		end
 	end)
 	return self
-end
-
-function CarModel.setVisible(self: CarModel, visible: boolean)
-	self._visible = visible
-	for _, piece in self._pieces do
-		(piece.part :: any).LocalTransparencyModifier = if visible then 0 else 1
-	end
 end
 
 function CarModel.setLights(self: CarModel, headlights: boolean, braking: boolean)
@@ -295,7 +285,5 @@ function CarModel.destroy(self: CarModel)
 	end
 	self._folder:Destroy()
 end
-
-CarModel.wheelRole = MeshCodec.wheelRole
 
 return CarModel

@@ -16,6 +16,7 @@ export type Result = {
 	quarterMileSpeed: number?, -- m/s
 	topSpeed: number, -- m/s
 	braking100: number, -- m, 100-0 km/h
+	braking200: number, -- m, 200-0 km/h, also for slower cars: shows downforce
 	lateralG: number, -- g, sustained on a 50 m radius circle
 	lateralLimitReached: boolean, -- false: power ran out first, lateralG is only a lower bound
 	rollAngle: number, -- rad at the lateral limit
@@ -31,6 +32,7 @@ Performance.SKIDPAD_RADIUS = 50 -- m, same circle as on the proving ground map
 function Performance.measure(spec: Types.VehicleSpec, options: ProvingGround.Options?): Result
 	local run = ProvingGround.acceleration(spec, options, 90)
 	local stop = ProvingGround.braking(spec, 100 / 3.6, options)
+	local fastStop = ProvingGround.braking(spec, 200 / 3.6, options)
 	local pad = ProvingGround.skidpad(spec, Performance.SKIDPAD_RADIUS, options)
 	return {
 		source = "simulated",
@@ -40,6 +42,7 @@ function Performance.measure(spec: Types.VehicleSpec, options: ProvingGround.Opt
 		quarterMileSpeed = run.quarterMileSpeed,
 		topSpeed = run.topSpeed,
 		braking100 = stop.distance,
+		braking200 = fastStop.distance,
 		lateralG = pad.lateralAccel / 9.80665,
 		lateralLimitReached = pad.limitReached,
 		rollAngle = pad.rollAngle,
@@ -50,14 +53,21 @@ end
 --[[
 	Weighted geometric mean against a fixed reference car (score 1 -> PI 500), squashed to
 	0..1000 so that no car can leave the scale. Exponents are the relative importance of a
-	1 % improvement in each discipline.
+	1 % improvement in each discipline. When the skidpad run ended before the grip limit, the grip shown in braking
+	counts instead, so that a weak engine cannot hide good tires.
+	The server must compute it again after every change of parts or settings.
 ]]
 function Performance.index(r: Result): number
+	local lateral = r.lateralG
+	if not r.lateralLimitReached then
+		lateral = math.max(lateral, (100 / 3.6) ^ 2 / (2 * r.braking100) / 9.80665)
+	end
 	local score = (8 / math.min(r.to100 or 60, 60)) ^ 0.5
 		* ((r.quarterMileSpeed or 10) / 48) ^ 0.8
-		* (r.topSpeed / 76) ^ 0.4
-		* (40 / r.braking100) ^ 0.6
-		* (r.lateralG / 0.9) ^ 0.6
+		* (r.topSpeed / 76) ^ 0.25
+		* (40 / r.braking100) ^ 0.25
+		* (155 / r.braking200) ^ 0.7
+		* (lateral / 0.9) ^ 0.6
 	return math.round(1000 * score / (1 + score))
 end
 

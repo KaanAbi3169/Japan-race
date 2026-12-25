@@ -46,8 +46,10 @@
         "PhysicsSteppingMethod": "Fixed",
         "SignalBehavior": "Deferred",
         "StreamingEnabled": true,
-        "StreamingMinRadius": 512,
-        "StreamingTargetRadius": 2048,
+        "StreamingIntegrityMode": "PauseOutsideLoadedArea",
+        "StreamingMinRadius": 128,
+        "StreamingTargetRadius": 1024,
+        "PlayerScriptsUseInputActionSystem": "Enabled",
         "FallenPartsDestroyHeight": -500
       }
     },

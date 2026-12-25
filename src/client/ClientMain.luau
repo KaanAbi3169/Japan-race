@@ -24,6 +24,7 @@ local Input = require("./Input")
 local InputLogic = require("@game/ReplicatedStorage/Redline/roblox/InputLogic")
 local Layout = require("@game/ReplicatedStorage/Redline/world/ProvingGroundLayout")
 local Localization = require("@game/ReplicatedStorage/Redline/roblox/Localization")
+local LogService = game:GetService("LogService")
 local PhysicsTypes = require("@game/ReplicatedStorage/Redline/physics/Types")
 local Players = game:GetService("Players")
 local Protocol = require("@game/ReplicatedStorage/Redline/network/Protocol")
@@ -65,7 +66,7 @@ local function localizeTag()
 	end
 end
 
-local function loadingScreen(parent: Instance): ScreenGui
+local function loadingScreen(parent: Instance): (ScreenGui, TextLabel)
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "RedlineLoading"
 	gui.IgnoreGuiInset = true
@@ -76,24 +77,31 @@ local function loadingScreen(parent: Instance): ScreenGui
 	text.TextColor3 = Color3.fromRGB(238, 240, 236)
 	text.Font = Enum.Font.Michroma
 	text.TextSize = 18
+	text.TextWrapped = true
 	text.Text = t("state.loading")
 	text.Parent = gui
 	gui.Parent = parent
-	return gui
+	return gui, text
 end
 
--- The car must not be released before the ground it stands on has arrived.
-local function waitForTrack()
+type Progress = (step: string, detail: string?) -> ()
+
+-- The car must not be released before all the ground it may drive on has arrived.
+local function waitForTrack(progress: Progress)
+	progress("state.wait_track")
 	local world = workspace:WaitForChild(Protocol.WORLD_FOLDER)
 	local solid = world:WaitForChild("Solid")
-	local expected = world:GetAttribute("SolidCount")
-	local deadline = os.clock() + 60
-	while type(expected) == "number" and #solid:GetChildren() < expected do
-		if os.clock() > deadline then
-			warn(`[client] only {#solid:GetChildren()} of {expected} track parts arrived`)
-			break
+	while true do
+		local expected = world:GetAttribute("SolidCount")
+		local arrived = 0
+		for _, area in solid:GetChildren() do
+			arrived += #area:GetChildren()
 		end
-		task.wait(0.1)
+		if type(expected) == "number" and arrived >= expected then
+			return
+		end
+		progress("state.wait_track", `{arrived} / {expected or "?"}`)
+		task.wait(0.2)
 	end
 end
 
@@ -175,11 +183,19 @@ local function trackRemoteCars(): (dt: number) -> ()
 	end
 end
 
-function ClientMain.start()
-	local playerGui = player:WaitForChild("PlayerGui")
-	local loading = loadingScreen(playerGui)
+local function run(playerGui: Instance, loading: ScreenGui, progress: Progress)
+	GuiService.TouchControlsEnabled = false -- our own controls replace the default ones
 	localizeTag()
 
+	-- Errors in event handlers do not reach the loading screen; the DATA panel shows the last one.
+	local lastError = ""
+	LogService.MessageOut:Connect(function(message, kind)
+		if kind == Enum.MessageType.MessageError then
+			lastError = message
+		end
+	end)
+
+	progress("state.wait_server")
 	local remotes = ReplicatedStorage:WaitForChild(Protocol.FOLDER)
 	local ready = remotes:WaitForChild(Protocol.READY) :: RemoteEvent
 	local reset = remotes:WaitForChild(Protocol.RESET) :: RemoteEvent
@@ -189,12 +205,13 @@ function ClientMain.start()
 	local damageRemote = remotes:WaitForChild(Protocol.DAMAGE) :: RemoteEvent
 
 	local layout = Layout.generate()
-	waitForTrack()
+	waitForTrack(progress)
 	local input = Input.new()
 	local inputState = InputLogic.newState()
 	local updateRemoteCars = trackRemoteCars()
 
 	-- Everything that belongs to one car; rebuilt when the server hands out a new one.
+	progress("state.wait_car")
 	local model = waitForOwnCar()
 	local vehicleId, foundSpec = vehicleOf(model)
 	assert(foundSpec, `unknown vehicle "{vehicleId}"`)
@@ -218,10 +235,22 @@ function ClientMain.start()
 		return -vector.dot(impact.relativeVelocity, impact.normal)
 	end
 
+	local function applyPreset()
+		local chosen, assists = ASSIST_PRESETS[preset], adapter.sim.assists
+		assists.abs = chosen.abs
+		assists.tractionControl = chosen.tractionControl
+		assists.stabilityControl = chosen.stabilityControl
+	end
+
 	local function attach(newModel: Model)
 		model = newModel
 		local root = newModel.PrimaryPart :: BasePart
+		local autoShift = if adapter then adapter.sim.assists.autoShift else nil
 		adapter = ChassisAdapter.new(newModel, spec, layout, warn)
+		applyPreset()
+		if autoShift ~= nil then
+			adapter.sim.assists.autoShift = autoShift
+		end
 		visual = CarModel.new(root, spec, vehicleId, function(placeholder, reason)
 			if placeholder then
 				warn(`[client] DEV PLACEHOLDER body: {reason}`)
@@ -240,7 +269,14 @@ function ClientMain.start()
 		ready:FireServer()
 	end
 
-	placed.OnClientEvent:Connect(function(reason: unknown)
+	-- This client owns the car, so its own copy would win over the pose set by the server.
+	placed.OnClientEvent:Connect(function(reason: unknown, frame: unknown)
+		local root = adapter.root
+		if typeof(frame) == "CFrame" and root.Parent and not root.Anchored then
+			adapter.model:PivotTo(frame)
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.AssemblyAngularVelocity = Vector3.zero
+		end
 		adapter:reset()
 		camera:snap()
 		pendingImpact = nil
@@ -287,11 +323,8 @@ function ClientMain.start()
 	end)
 	input:onPressed("Assists", function()
 		preset = preset % #ASSIST_PRESETS + 1
-		local chosen, assists = ASSIST_PRESETS[preset], adapter.sim.assists
-		assists.abs = chosen.abs
-		assists.tractionControl = chosen.tractionControl
-		assists.stabilityControl = chosen.stabilityControl
-		hud:toast(`{t("toast.assists")}: {t(chosen.key)}`)
+		applyPreset()
+		hud:toast(`{t("toast.assists")}: {t(ASSIST_PRESETS[preset].key)}`)
 	end)
 	input:onPressed("Reset", function()
 		reset:FireServer("upright")
@@ -367,8 +400,34 @@ function ClientMain.start()
 		end
 	end)
 
+	local frameTime = 0
+	local function diagnostics(): string
+		local root, sim = adapter.root, adapter.sim
+		local grounded = 0
+		for _, wheel in sim.telemetry.wheels do
+			grounded += if wheel.grounded then 1 else 0
+		end
+		local force = root:FindFirstChild(ChassisBuilder.FORCE)
+		local newtons = if force and force:IsA("VectorForce")
+			then force.Force.Magnitude / Convert.force(vector.create(1, 0, 0)).Magnitude
+			else 0
+		return string.format(
+			"own=%s anch=%s age=%.2f pause=%s dt=%.1fms F=%dN gnd=%d faults=%d %s",
+			tostring(adapter.model:GetAttribute(Protocol.ATTRIBUTE_OWNER) == player.UserId),
+			tostring(root.Anchored),
+			root.ReceiveAge,
+			tostring(player.GameplayPaused),
+			frameTime * 1000,
+			newtons,
+			grounded,
+			sim.faults,
+			string.sub(lastError, 1, 120)
+		)
+	end
+
 	local notSimulating = 0
 	RunService:BindToRenderStep("RedlineFrame", Enum.RenderPriority.Camera.Value, function(dt)
+		frameTime = dt
 		if not adapter.root.Parent then
 			-- The server replaced the car (fell out of the world).
 			local replacement = findOwnCar(model)
@@ -408,9 +467,28 @@ function ClientMain.start()
 			results = timers.results,
 			damage = damage,
 			touch = input:isTouch(),
+			diagnostics = diagnostics,
 		}, dt)
 	end)
+
+	progress("state.wait_ready")
+	while adapter.root.Anchored do
+		task.wait(0.1)
+	end
 	loading:Destroy()
+end
+
+function ClientMain.start()
+	local playerGui = player:WaitForChild("PlayerGui")
+	local loading, text = loadingScreen(playerGui)
+	local function progress(step: string, detail: string?)
+		text.Text = `{t("state.loading")}\n{t(step)} {detail or ""}`
+	end
+	-- A phone has no console: show what went wrong.
+	xpcall(run, function(problem)
+		warn(`[client] start failed: {debug.traceback(tostring(problem))}`)
+		text.Text = `{t("state.error")}\n\n{problem}`
+	end, playerGui, loading, progress)
 end
 
 return table.freeze(ClientMain)

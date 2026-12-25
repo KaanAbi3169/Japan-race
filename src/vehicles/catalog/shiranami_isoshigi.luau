@@ -56,7 +56,8 @@ local spec: Types.VehicleSpec = {
 		toe = math.rad(0.1),
 	},
 	engine = {
-		name = "SR20-H",
+		name = "WH-20",
+		displacement = 2.0,
 		aspiration = "na",
 		torqueCurve = {
 			{ 0, 90 },

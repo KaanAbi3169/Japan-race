@@ -223,7 +223,7 @@ end)
 
 -- Simulated consequences ---------------------------------------------------------------------------
 
-local BLOWER = { "intake_sport", "exhaust_sport", "ecu_stage2", "supercharger_kit" }
+local BLOWER = { "intake_sport", "exhaust_sport", "ecu_stage2", "engine_forged", "supercharger_kit" }
 local function plus(parts: { string }, id: string): { string }
 	local result = table.clone(parts)
 	table.insert(result, id)
@@ -304,6 +304,54 @@ T.test("a sensible road build beats the stock car by a clear margin", function()
 	local tuned = Performance.index(Performance.measure(tunedSpec))
 	print(`        PI {stock} -> {tuned}`)
 	T.truthy(tuned >= stock + 40, `{stock} -> {tuned}`)
+end)
+
+T.test("downforce raises the index", function()
+	local stock = Performance.index(Performance.measure(hero))
+	for _, wing in { 1, 1.5 } do
+		local result = Tuning.apply(hero, {
+			parts = { "aero_rear_wing", "aero_front_splitter" },
+			settings = { wingAngle = wing },
+		})
+		local index = Performance.index(Performance.measure((assert(result.spec))))
+		print(`        stock {stock}, wing angle {wing}: {index}`)
+		T.truthy(index > stock)
+	end
+end)
+
+T.test("no road engine without boost beats a racing engine", function()
+	for _, entry in Catalog.list() do
+		local base = entry.spec
+		local displacement = assert(base.engine.displacement, entry.id)
+		if base.engine.aspiration ~= "na" then
+			continue
+		end
+		local result = Tuning.apply(base, {
+			parts = { "engine_forged", "camshaft_sport", "intake_race", "exhaust_race", "ecu_stage3" },
+		})
+		local spec = assert(result.spec, `{entry.id}: no spec`)
+		local peak = SpecAnalysis.figures(spec).peakTorque
+		local pressure = 4 * math.pi * peak / (displacement * 1e-3) / 1e5
+		T.between(pressure, 9, 15.5, `{entry.id}: mean effective pressure in bar`)
+		T.truthy(peak > SpecAnalysis.figures(base).peakTorque * 1.005, "tuning must still help")
+	end
+end)
+
+T.test("a tall car on slicks warns that it can roll over", function()
+	local sanpo = assert(Catalog.get("kobune_sanpo_1600")).spec
+	T.truthy(has(Tuning.apply(sanpo, { parts = { "tires_slick" } }).warnings, "rollover_risk"))
+	for _, entry in Catalog.list() do
+		T.truthy(not has(Tuning.apply(entry.spec, { parts = {} }).warnings, "rollover_risk"), entry.id)
+	end
+end)
+
+T.test("a stronger clutch does not make the launch slower", function()
+	local function to100(parts: { string }): number
+		return ProvingGround.acceleration(assert(Tuning.apply(hero, { parts = parts }).spec), nil, 15).to100 :: number
+	end
+	local stock = to100({})
+	T.truthy(to100({ "clutch_sport" }) < stock + 0.03)
+	T.truthy(to100({ "clutch_race" }) < stock + 0.03)
 end)
 
 T.finish()

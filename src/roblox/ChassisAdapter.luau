@@ -17,6 +17,7 @@ local GroundQuery = require("./GroundQuery")
 local ImpactEstimator = require("./ImpactEstimator")
 local Layout = require("../world/ProvingGroundLayout")
 local PhysicsTypes = require("../physics/Types")
+local Players = game:GetService("Players")
 local Protocol = require("../network/Protocol")
 local Signal = require("../core/Signal")
 local Vehicle = require("../physics/Vehicle")
@@ -33,7 +34,7 @@ type Fields = {
 	env: PhysicsTypes.Environment,
 	impacts: Signal.Signal<DamageTypes.Impact>, -- body frame, SI; pre-collision velocity
 	body: PhysicsTypes.BodyState, -- state before the current physics step
-	simulating: boolean, -- false while another peer owns the car
+	simulating: boolean, -- false while the car is anchored or gone, or physics is paused
 	_force: VectorForce,
 	_torque: Torque,
 	_query: GroundQuery.Query,
@@ -131,8 +132,10 @@ end
 function ChassisAdapter.before(self: ChassisAdapter, dt: number)
 	local root = self.root
 	self._predicted = nil
-	-- ReceiveAge is 0 only on the peer that simulates the assembly.
-	self.simulating = root.Parent ~= nil and not root.Anchored and root.ReceiveAge == 0
+	-- The engine offers no documented way to ask "do I simulate this part?". Without ownership the
+	-- forces set here have no effect. A streaming pause stops the body, so the engine stops too.
+	local player = Players.LocalPlayer
+	self.simulating = root.Parent ~= nil and not root.Anchored and not (player and player.GameplayPaused)
 	if not self.simulating or dt <= 0 then
 		self._force.Force = Vector3.zero
 		self._torque.Torque = Vector3.zero

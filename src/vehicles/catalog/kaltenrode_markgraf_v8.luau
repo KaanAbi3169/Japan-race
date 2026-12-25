@@ -57,6 +57,7 @@ local spec: Types.VehicleSpec = {
 	},
 	engine = {
 		name = "KV8-44TT",
+		displacement = 4.4,
 		aspiration = "turbo",
 		torqueCurve = {
 			{ 0, 190 },
