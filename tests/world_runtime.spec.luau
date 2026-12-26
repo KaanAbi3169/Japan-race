@@ -191,13 +191,32 @@ local function rig(automatic: boolean)
 		handbrake = false,
 		clutch = false,
 	}
+	local pace: number? = nil -- nil: straight ahead
+	local function sideways(value: number?)
+		pace = value
+	end
 	local function run(seconds: number, speed: number, gear: number, rpm: number?): Types.Controls
 		for _ = 1, math.max(1, math.floor(seconds * 60 + 0.5)) do
-			InputLogic.update(state, raw, false, false, automatic, speed, gear, rpm or 850, 850, 7200, 1 / 60, out)
+			local total = pace or math.abs(speed)
+			InputLogic.update(
+				state,
+				raw,
+				false,
+				false,
+				automatic,
+				speed,
+				total,
+				gear,
+				rpm or 850,
+				850,
+				7200,
+				1 / 60,
+				out
+			)
 		end
 		return out
 	end
-	return raw, run, state, out
+	return raw, run, state, out, sideways
 end
 
 T.test("automatic: brake stops, then reverses after a delay, then pedals swap back", function()
@@ -222,13 +241,19 @@ T.test("automatic: brake stops, then reverses after a delay, then pedals swap ba
 end)
 
 T.test("automatic: a standing car without pedals is held, a rolling one is not", function()
-	local raw, run = rig(true)
+	local raw, run, _, _, sideways = rig(true)
 	T.equal(run(0.1, 5, 1).handbrake, 0, "coasting")
-	T.equal(run(0.1, 0, 1).handbrake, 1)
+	T.equal(run(0.05, 0, 1).handbrake, 0, "not at once")
+	T.equal(run(0.3, 0, 1).handbrake, 1)
 	T.equal(run(0.1, 0.5, 1).handbrake, 1, "a push does not release it")
 	raw.throttle = 0.5
 	T.equal(run(0.1, 0, 1).handbrake, 0, "GAS releases it")
 	raw.throttle = 0
+	T.equal(run(0.3, 0, 1).handbrake, 1)
+	T.equal(run(0.1, -8, 1).handbrake, 0, "a car that was rammed rolls")
+	sideways(15)
+	T.equal(run(1, 0, 1).handbrake, 0, "sliding sideways is not standing")
+	sideways(nil)
 	raw.brake = 1
 	T.equal(run(1, 0, 1).handbrake, 0, "reversing")
 	local _, manual = rig(false)
@@ -237,9 +262,9 @@ end)
 
 T.test("manual: reverse only from neutral at standstill, clutch aid prevents stalling", function()
 	local raw, run, state, out = rig(false)
-	InputLogic.update(state, raw, false, true, false, 10, 0, 3000, 850, 7200, 1 / 60, out)
+	InputLogic.update(state, raw, false, true, false, 10, 10, 0, 3000, 850, 7200, 1 / 60, out)
 	T.equal(out.reverseRequested, false)
-	InputLogic.update(state, raw, false, true, false, 0, 0, 850, 850, 7200, 1 / 60, out)
+	InputLogic.update(state, raw, false, true, false, 0, 0, 0, 850, 850, 7200, 1 / 60, out)
 	T.equal(out.reverseRequested, true)
 	T.near(run(0.5, 0, 1, 850).clutch, 1, 1e-9)
 	T.near(run(0.5, 20, 3, 5000).clutch, 0, 1e-9)
@@ -258,7 +283,7 @@ T.test("keyboard steering ramps independent of frame rate", function()
 			clutch = false,
 		}
 		for _ = 1, rate // 10 do
-			InputLogic.update(state, raw, false, false, true, 0, 1, 850, 850, 7200, 1 / rate, out)
+			InputLogic.update(state, raw, false, false, true, 0, 0, 1, 850, 850, 7200, 1 / rate, out)
 		end
 		T.near(out.steer, -0.3, 1e-6)
 		T.near(out.throttle, 0.6, 1e-6)

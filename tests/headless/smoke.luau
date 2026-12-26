@@ -1837,6 +1837,121 @@ scenario("district kerb", function(place)
 	noErrors(rig)
 end)
 
+scenario("district traffic", function(place)
+	local rig = start(place, "district")
+	local client = phone(rig, "phone", 101)
+	local other = phone(rig, "tablet", 102)
+	ready(rig, client)
+	ready(rig, other)
+	local peer = client.peer
+	local surface = peer:require(peer.game, "@game/ReplicatedStorage/Redline/world/roads/RoadSurface")
+	local net = worldOf(client).network
+	local function copies(of: any): { any }
+		return of.peer.workspace.TrafficCopies:GetChildren()
+	end
+	rig:run(20, function()
+		return #copies(client) >= 6
+	end)
+	check("others are on the road", #copies(client) >= 6, #copies(client))
+	check("the second player sees them too", #copies(other) >= 4, #copies(other))
+	local before: { [any]: vector } = {}
+	local hint = surface.newHint()
+	local offRoad = 0
+	for _, copy in copies(client) do
+		local p = copy.PrimaryPart.Position * 0.28
+		before[copy] = p
+		if not surface.sample(net.field, p.x, p.y + 1, p.z, hint) then
+			offRoad += 1
+		end
+	end
+	check("they drive on roads", offRoad == 0, offRoad)
+	rig:run(4)
+	local moved = 0
+	for copy, p in before do
+		if copy.Parent and vector.magnitude(copy.PrimaryPart.Position * 0.28 - p) > 5 then
+			moved += 1
+		end
+	end
+	check("they move", moved >= 2, moved)
+	noCorrection(rig)
+
+	local damaged = false
+	remotesOf(client).Damage.OnClientEvent:Connect(function()
+		damaged = true
+	end)
+	-- Into the next one on the street
+	local wrecks = rig.server.workspace.TrafficWrecks
+	local flat = vector.create(1, 0, 1)
+	goTo(rig, client, "station_square")
+	local strip = press(client, nil, 0.5, 0.5)
+	local gas = press(client, "touch.gas", 0.5, 0.2)
+	local hold = false
+	local target, fastest = nil, 0
+	local took = rig:run(90, function()
+		local car = rig:car(client)
+		local best = 70
+		target = nil
+		for _, copy in copies(client) do
+			local gap = (copy.PrimaryPart.Position * 0.28 - car.p) * flat
+			local d = vector.magnitude(gap)
+			if d < best and vector.dot(gap, car.ahead) > 0.9 * d then
+				target, best = copy, d
+			end
+		end
+		-- Straight on along the street until somebody comes into reach, then at him
+		local aim = if target then (target.PrimaryPart.Position * 0.28 - car.p) * flat else car.ahead
+		local side = vector.dot(aim, car.right) / math.max(vector.magnitude(aim), 1)
+		local x, y = point(client, nil, 0.5 + 0.42 * math.clamp(side * 2, -1, 1), 0.5)
+		Services.touch(client.peer, "Change", x, y, strip)
+		local want = car.speed < (if target then 16 else 7)
+		if want == hold then
+			hold = not want
+			if want then
+				gas = press(client, "touch.gas", 0.5, 0.2)
+			else
+				release(client, gas)
+			end
+		end
+		fastest = math.max(fastest, car.speed)
+		return #wrecks:GetChildren() > 0
+	end)
+	check("a crash in traffic", took < 90 and fastest > 8, `after {f(took)} s, up to {f(fastest)} m/s`)
+	check("a hit vehicle becomes a wreck on the server", #wrecks:GetChildren() == 1, #wrecks:GetChildren())
+	rig:run(1)
+	local wreck = wrecks:GetChildren()[1]
+	if wreck then
+		local id = wreck:GetAttribute("TrafficId")
+		check("the wreck is loose", not wreck.PrimaryPart.Anchored)
+		check("its mass is that of a car", near(wreck.PrimaryPart.AssemblyMass * 21.952, 1400, 900))
+		for _, viewer in { client, other } do
+			local seen = viewer.peer.workspace.TrafficWrecks:GetChildren()
+			check(`{viewer.name}: sees one wreck`, #seen == 1 and seen[1]:GetAttribute("TrafficId") == id)
+		end
+		for _, viewer in { client, other } do
+			local seen, closest = viewer.peer.workspace.TrafficWrecks:GetChildren()[1], math.huge
+			for _, copy in copies(viewer) do
+				local gap = (copy.PrimaryPart.Position - seen.PrimaryPart.Position) * 0.28
+				closest = math.min(closest, vector.magnitude(gap))
+			end
+			check(`{viewer.name}: no copy is left in the wreck`, closest > 1, `{f(closest)} m`)
+		end
+	end
+	rig:run(2)
+	check("the crash damages the car", damaged)
+	noErrors(rig)
+
+	-- Nobody can wreck what is far away from him.
+	local count = #wrecks:GetChildren()
+	local report = peer:require(peer.game, "@game/ReplicatedStorage/Redline/network/TrafficReport")
+	for id = 1, 40 do
+		remotesOf(client).TrafficHit:FireServer(
+			report.encode({ id = id, position = vector.create(0, 0, 0), heading = 0 })
+		)
+		rig:run(0.3)
+	end
+	check("invented hits are ignored", #wrecks:GetChildren() <= count, #wrecks:GetChildren())
+end)
+
 scenario("district ground", function(place)
 	-- Off the road the car lands on the terrain, and beyond the map it is brought back.
 	local rig = start(place, "district")

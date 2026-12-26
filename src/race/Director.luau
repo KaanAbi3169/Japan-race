@@ -116,6 +116,17 @@ function Director.isBusy(self: Director, id: string): boolean
 	return sessionOf(self, id) ~= nil
 end
 
+-- Events with players on the waiting list, on the grid or driving
+function Director.running(self: Director): { string }
+	local out: { string } = {}
+	for _, session in self._sessions do
+		if session.heat or #session.waiting > 0 then
+			table.insert(out, session.event.id)
+		end
+	end
+	return out
+end
+
 local function announce(self: Director, session: Session, now: number)
 	for _, id in session.waiting do
 		send(self, id, {

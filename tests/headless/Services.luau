@@ -142,7 +142,12 @@ local function assemblyOf(i: any): any
 	return i.peer.physics:assembly(i)
 end
 local function mine(peer: any, root: any): boolean
-	return if peer.isServer then root.owner == nil else root.owner ~= nil and root.owner == peer.client.userId
+	if peer.isServer then
+		return root.owner == nil
+	elseif not root.id then
+		return true -- made on this client, nobody else knows it
+	end
+	return root.owner ~= nil and root.owner == peer.client.userId
 end
 Services.mine = mine
 
@@ -262,10 +267,12 @@ method["PVInstance.GetPivot"] = pivotOf
 method["PVInstance.PivotTo"] = function(self, target)
 	local peer = self._i.peer
 	local delta = target * pivotOf(self):Inverse()
+	local primary = self._i.props.PrimaryPart
 	Peer.walk(self, function(item)
 		local i = item._i
 		if i.desc.is.BasePart then
-			peer.physics:move(i, delta * value(i, "CFrame"))
+			-- The engine keeps the pivot exact, so that rounding errors do not add up call by call.
+			peer.physics:move(i, if item == primary or item == self then target else delta * value(i, "CFrame"))
 			peer:changed(i, "property", "CFrame", i.props.CFrame)
 		end
 	end)
@@ -323,6 +330,10 @@ method["WorldRoot.GetPartBoundsInRadius"] = function(self, center, radius, param
 		end
 	end
 	return out
+end
+-- Shared by all machines, unlike os.clock
+method["Workspace.GetServerTimeNow"] = function(self)
+	return 1_700_000_000 + self._i.peer.clock.t
 end
 method["WorldRoot.GetPartBoundsInBox"] = function(self, frame, size, params)
 	local box: any = {}

@@ -259,6 +259,28 @@ T.test("the oval can be driven from every grid place", function()
 	end
 end)
 
+T.test("an event is running from the first entry until nobody waits or drives", function()
+	local director = stage()
+	T.equal(#director:running(), 0)
+	T.equal(director:enter("a", "oval_lap", 0), nil)
+	T.equal(table.concat(director:running(), ","), "oval_lap")
+	director:step(Director.LOBBY_TIME + 0.1)
+	T.equal(table.concat(director:running(), ","), "oval_lap", "on the grid")
+	director:leave("a", Director.LOBBY_TIME + 1)
+	director:step(Director.LOBBY_TIME + 2)
+	T.equal(#director:running(), 0)
+end)
+
+T.test("races on public roads name the streets they need", function()
+	for _, event in Events.list(World.load("district")) do
+		local edges = assert(event.edges, event.id)
+		T.truthy(#edges > 0, event.id)
+		for i, edge in edges do
+			T.equal(table.find(edges, edge), i, "each once")
+		end
+	end
+end)
+
 T.test("grid places do not overlap and stand behind the line", function()
 	for _, event in EVENTS do
 		local first = event.course.gates[1]

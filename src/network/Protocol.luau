@@ -16,6 +16,8 @@ Protocol.DAMAGE = "Damage" -- server -> driver: (car model, damage Codec buffer)
 Protocol.GARAGE = "Garage"
 -- client -> server: ("enter", event id) | ("leave"); server -> client: Director.Message or { phase = "refused", code }
 Protocol.RACE = "Race"
+Protocol.TRAFFIC = "Traffic" -- unreliable, server -> client: TrafficCodec buffer
+Protocol.TRAFFIC_HIT = "TrafficHit" -- client -> server: TrafficReport buffer (a claim)
 
 -- Attributes on a car model
 Protocol.ATTRIBUTE_VEHICLE = "VehicleId"
@@ -25,9 +27,11 @@ Protocol.ATTRIBUTE_WORLD = "World"
 Protocol.ATTRIBUTE_STEER = "Steer"
 Protocol.ATTRIBUTE_BRAKE = "Brake"
 Protocol.ATTRIBUTE_LIGHTS = "Lights"
+Protocol.ATTRIBUTE_TRAFFIC = "TrafficId" -- on a wreck: the vehicle it was
 Protocol.CAR_TAG = "RedlineCar"
 Protocol.WORLD_FOLDER = "ProvingGround"
 Protocol.VEHICLE_FOLDER = "Vehicles"
+Protocol.TRAFFIC_FOLDER = "TrafficWrecks"
 
 -- answer: to the action of the player; code nil = done
 export type GarageUpdate = {

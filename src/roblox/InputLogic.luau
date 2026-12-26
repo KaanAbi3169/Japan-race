@@ -23,18 +23,30 @@ export type State = {
 	steer: number,
 	reversing: boolean,
 	parked: boolean, -- hill hold
+	stillTime: number, -- s without pedals and without motion in any direction
 	holdTime: number,
 	clutch: number,
 }
 
 local PARK_SPEED = 0.3 -- m/s below which a car without pedals is held
+local PARK_DELAY = 0.2 -- s; a spinning car passes through zero much faster
+local PARK_LIMIT = 1 -- m/s at which the hold lets go: the car was hit or slides
 local REVERSE_DELAY = 0.25 -- s standing on the brake before reverse engages
 local PEDAL_RATE = 6 -- 1/s
 local STEER_RATE = 3
 local STEER_RETURN_RATE = 5
 
 function InputLogic.newState(): State
-	return { throttle = 0, brake = 0, steer = 0, reversing = false, parked = false, holdTime = 0, clutch = 0 }
+	return {
+		throttle = 0,
+		brake = 0,
+		steer = 0,
+		reversing = false,
+		parked = false,
+		stillTime = 0,
+		holdTime = 0,
+		clutch = 0,
+	}
 end
 
 -- Rescaled deadzone (no jump at the edge) with a progressive curve; keeps the sign.
@@ -51,7 +63,7 @@ local function approach(current: number, target: number, step: number): number
 end
 
 --[[
-	Writes `out`. speed: signed forward m/s. gear: current gear (-1 = R).
+	Writes `out`. speed: signed forward m/s. pace: speed in any direction. gear: current gear (-1 = R).
 	Automatic: holding the brake at standstill engages reverse, then the pedals swap roles, so
 	the "back" pedal always moves or slows the car towards the rear. Without pedals a standing car stays where it is,
 	also on a slope, until one is touched.
@@ -64,6 +76,7 @@ function InputLogic.update(
 	shiftDown: boolean,
 	automatic: boolean,
 	speed: number,
+	pace: number,
 	gear: number,
 	rpm: number,
 	idleRpm: number,
@@ -99,7 +112,9 @@ function InputLogic.update(
 		end
 		out.reverseRequested = state.reversing
 		out.clutch = 0
-		state.parked = state.throttle < 0.05 and state.brake < 0.05 and (state.parked or math.abs(speed) < PARK_SPEED)
+		local free = state.throttle < 0.05 and state.brake < 0.05
+		state.stillTime = if free and pace < PARK_SPEED then state.stillTime + dt else 0
+		state.parked = free and (state.stillTime >= PARK_DELAY or (state.parked and pace < PARK_LIMIT))
 		if state.parked then
 			out.handbrake = 1
 		end
@@ -117,6 +132,7 @@ function InputLogic.update(
 
 	state.reversing = false
 	state.parked = false
+	state.stillTime = 0
 	state.holdTime = 0
 	out.reverseRequested = shiftDown and gear == 0 and math.abs(speed) < 1
 	out.throttle = state.throttle

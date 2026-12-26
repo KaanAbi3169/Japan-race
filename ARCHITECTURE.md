@@ -62,6 +62,18 @@ build the same world from the id, so no map data is sent.
 
 Economy, checkpoints, results, ownership and persistent damage are always decided by the server.
 
+### Traffic
+
+* `src/world/traffic` is pure: the server steps it at 10 Hz (`src/server/TrafficHost.luau`) and sends every player a
+  snapshot of the vehicles around him over an unreliable remote. Signals and barriers follow from the shared clock alone.
+* Untouched vehicles are not in the server's workspace. `src/client/TrafficLoop.luau` moves solid, anchored copies 0.2 s
+  behind the server.
+* **What the driver sees decides.** Just before the own car touches a copy, the copy becomes a loose body with mass, and
+  the client reports id and pose. The server checks distance and speed (`src/network/TrafficReport.luau`), takes the
+  vehicle out of the simulation and spawns a wreck owned by that driver, which replaces the copy. A vehicle the server
+  itself sees touching something becomes a wreck in the same way.
+* Streets of an event are closed from the first entry on its waiting list until the race is over.
+
 ## 5. Condition / damage contract
 
 `Types.Condition` is the ONLY channel from damage and wear into physics. `src/damage` writes it, `src/physics` reads it.

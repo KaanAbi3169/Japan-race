@@ -154,4 +154,14 @@ function ChassisBuilder.restFrame(
 	return Convert.frame(position + up * (spec.cgHeight + 0.02), right, up, vector.cross(right, up))
 end
 
+-- Corners of the shell in the frame of the body (centre of mass), m
+function ChassisBuilder.extents(spec: PhysicsTypes.VehicleSpec): (vector, vector)
+	local low, high = vector.one * math.huge, vector.one * -math.huge
+	for _, box in ChassisBuilder.shell(spec) do
+		low = vector.min(low, box.center - box.size / 2)
+		high = vector.max(high, box.center + box.size / 2)
+	end
+	return low, high
+end
+
 return table.freeze(ChassisBuilder)

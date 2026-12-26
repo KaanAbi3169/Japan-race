@@ -37,6 +37,7 @@ local RunService = game:GetService("RunService")
 local SetupCodec = require("@game/ReplicatedStorage/Redline/vehicles/SetupCodec")
 local SurfaceTags = require("@game/ReplicatedStorage/Redline/roblox/SurfaceTags")
 local TerrainBuilder = require("@game/ReplicatedStorage/Redline/roblox/TerrainBuilder")
+local TrafficHost = require("./TrafficHost")
 local VehicleRecord = require("@game/ReplicatedStorage/Redline/vehicles/VehicleRecord")
 local VehicleSpecs = require("@game/ReplicatedStorage/Redline/roblox/VehicleSpecs")
 local World = require("@game/ReplicatedStorage/Redline/world/World")
@@ -64,6 +65,7 @@ type Car = {
 	runTime: number,
 	model: Model,
 	root: BasePart,
+	size: vector, -- m, width, height, length
 	spec: PhysicsTypes.VehicleSpec,
 	shell: { BasePart },
 	damage: CarDamage.CarDamage,
@@ -86,6 +88,7 @@ type Visit = {
 	stateLimiter: RateLimiter.Limiter,
 	resetLimiter: RateLimiter.Limiter,
 	impactLimiter: RateLimiter.Limiter,
+	trafficLimiter: RateLimiter.Limiter,
 	menuLimiter: RateLimiter.Limiter,
 	raceCars: { [string]: string }, -- event -> car that started in it
 }
@@ -123,6 +126,7 @@ local function createRemotes(world: World.Id): { [string]: RemoteEvent | Unrelia
 			Protocol.DAMAGE,
 			Protocol.GARAGE,
 			Protocol.RACE,
+			Protocol.TRAFFIC_HIT,
 		}
 	do
 		local remote = Instance.new("RemoteEvent")
@@ -130,10 +134,12 @@ local function createRemotes(world: World.Id): { [string]: RemoteEvent | Unrelia
 		remote.Parent = folder
 		remotes[name] = remote
 	end
-	local state = Instance.new("UnreliableRemoteEvent")
-	state.Name = Protocol.STATE
-	state.Parent = folder
-	remotes[Protocol.STATE] = state
+	for _, name in { Protocol.STATE, Protocol.TRAFFIC } do
+		local remote = Instance.new("UnreliableRemoteEvent")
+		remote.Name = name
+		remote.Parent = folder
+		remotes[name] = remote
+	end
 	folder:SetAttribute(Protocol.ATTRIBUTE_WORLD, world)
 	folder.Parent = ReplicatedStorage
 	return remotes
@@ -148,6 +154,7 @@ function GameServer.start()
 	local reset = remotes[Protocol.RESET] :: RemoteEvent
 	local placed = remotes[Protocol.CAR_PLACED] :: RemoteEvent
 	local impact = remotes[Protocol.IMPACT] :: RemoteEvent
+	local trafficHit = remotes[Protocol.TRAFFIC_HIT] :: RemoteEvent
 	local damage = remotes[Protocol.DAMAGE] :: RemoteEvent
 	local garage = remotes[Protocol.GARAGE] :: RemoteEvent
 	local raceRemote = remotes[Protocol.RACE] :: RemoteEvent
@@ -170,6 +177,19 @@ function GameServer.start()
 
 	local data: PlayerData.PlayerData
 	local director: Director.Director
+	local events = Events.list(world)
+	-- Only the district has streets for others.
+	local traffic: TrafficHost.TrafficHost? = if world.network
+		then TrafficHost.new(
+			world.network,
+			math.random(1, 2 ^ 30),
+			remotes[Protocol.TRAFFIC] :: UnreliableRemoteEvent,
+			workspace
+		)
+		else nil
+	if traffic then
+		trackRay.FilterDescendantsInstances = { vehicles, traffic.folder }
+	end
 	local ratings: Ratings.Ratings
 
 	local function racerId(player: Player): string
@@ -182,6 +202,15 @@ function GameServer.start()
 			end
 		end
 		return nil
+	end
+
+	local function trafficDriver(visit: Visit, car: Car): TrafficHost.Driver
+		return {
+			player = visit.player,
+			root = car.root,
+			size = car.size,
+			id = visit.player.UserId,
+		}
 	end
 
 	local function driver(player: Player): (Visit?, Car?)
@@ -354,6 +383,7 @@ function GameServer.start()
 				table.insert(shell, part)
 			end
 		end
+		local low, high = ChassisBuilder.extents(spec)
 		local car: Car = {
 			id = profile.activeCar :: string,
 			vehicleId = id,
@@ -362,6 +392,7 @@ function GameServer.start()
 			runTime = 0,
 			model = model,
 			root = root,
+			size = high - low,
 			spec = spec,
 			shell = shell,
 			damage = CarDamage.new(model, root, spec, "full", owned.damage),
@@ -398,6 +429,7 @@ function GameServer.start()
 			stateLimiter = RateLimiter.new(DriverState.SEND_RATE * 1.5, 10, now),
 			resetLimiter = RateLimiter.new(0.5, 3, now),
 			impactLimiter = RateLimiter.new(30, 30, now),
+			trafficLimiter = RateLimiter.new(4, 8, now),
 			menuLimiter = RateLimiter.new(3, 8, now),
 			raceCars = {},
 		}
@@ -541,7 +573,26 @@ function GameServer.start()
 				end
 			end
 		end
+		if traffic then
+			nearby = math.max(nearby, traffic:near(Convert.meters(car.root.Position), CLAIM_RADIUS) or 0)
+		end
 		car.damage:claim(payload, now, nearby)
+	end)
+
+	-- An untouched vehicle is not in the workspace; the report turns it into a wreck, and that is what `claim` finds.
+	trafficHit.OnServerEvent:Connect(function(player, payload: unknown)
+		local visit, car = driver(player)
+		local now = os.clock()
+		if not traffic or not visit or not car or not RateLimiter.allow(visit.trafficLimiter, now) then
+			return
+		end
+		if
+			car.released
+			and not car.heldUntil
+			and traffic:report(payload, trafficDriver(visit, car), car.damage.recentSpeed, now)
+		then
+			car.nearCarUntil = now + NEAR_TIME
+		end
 	end)
 
 	driverState.OnServerEvent:Connect(function(player, payload: unknown)
@@ -690,7 +741,31 @@ function GameServer.start()
 					a.nearCarUntil, b.nearCarUntil = now + NEAR_TIME, now + NEAR_TIME
 				end
 			end
+			local others = traffic
+			if others and others:near(Convert.meters(a.root.Position), NEAR_CAR) then
+				a.nearCarUntil = now + NEAR_TIME
+			end
 		end
+	end
+
+	local function stepTraffic(host: TrafficHost.TrafficHost, now: number, dt: number)
+		local drivers: { TrafficHost.Driver } = {}
+		for _, visit in visits do
+			local car = visit.car
+			if car and car.released then
+				table.insert(drivers, trafficDriver(visit, car))
+			end
+		end
+		local closed: { number } = {}
+		for _, id in director:running() do
+			for _, event in events do
+				if event.id == id then
+					table.move(event.edges or {}, 1, #(event.edges or {}), #closed + 1, closed)
+				end
+			end
+		end
+		host:close(closed)
+		host:step(workspace:GetServerTimeNow(), now, dt, drivers)
 	end
 
 	-- An error with one car must never stop the others.
@@ -736,7 +811,7 @@ function GameServer.start()
 	end, function(message)
 		log:error("rating", message)
 	end)
-	director = Director.new(Events.list(world), {
+	director = Director.new(events, {
 		ticket = function(racer): (Director.Ticket?, string?)
 			local visit = visitOf(racer)
 			local car = if visit then visit.car else nil
@@ -822,7 +897,7 @@ function GameServer.start()
 		end,
 	})
 
-	local lastRaceError = -math.huge
+	local lastRaceError, lastTrafficError = -math.huge, -math.huge
 	local sinceValidation = 0
 	RunService.Heartbeat:Connect(function(dt)
 		if closing then
@@ -848,6 +923,13 @@ function GameServer.start()
 		if not ok and now - lastRaceError >= LOG_PAUSE then
 			lastRaceError = now
 			log:error("race", tostring(problem))
+		end
+		if traffic then
+			local fine, trouble = pcall(stepTraffic, traffic, now, dt)
+			if not fine and now - lastTrafficError >= LOG_PAUSE then
+				lastTrafficError = now
+				log:error("traffic", tostring(trouble))
+			end
 		end
 	end)
 

@@ -35,6 +35,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TestTimers = require("@game/ReplicatedStorage/Redline/world/TestTimers")
 local TouchControls = require("./TouchControls")
+local TrafficLoop = require("./TrafficLoop")
 local World = require("@game/ReplicatedStorage/Redline/world/World")
 local VehicleSpecs = require("@game/ReplicatedStorage/Redline/roblox/VehicleSpecs")
 
@@ -210,10 +211,13 @@ local function run(playerGui: Instance, loading: ScreenGui, progress: Progress)
 
 	local garageRemote = remotes:WaitForChild(Protocol.GARAGE) :: RemoteEvent
 	local raceRemote = remotes:WaitForChild(Protocol.RACE) :: RemoteEvent
+	local trafficRemote = remotes:WaitForChild(Protocol.TRAFFIC) :: UnreliableRemoteEvent
+	local trafficHit = remotes:WaitForChild(Protocol.TRAFFIC_HIT) :: RemoteEvent
 
 	local worldId = remotes:GetAttribute(Protocol.ATTRIBUTE_WORLD)
 	assert(World.isId(worldId), "the server names no world")
 	local world = World.load(worldId :: any)
+	local traffic = if world.network then TrafficLoop.new(trafficRemote, trafficHit) else nil
 	waitForTrack(progress)
 	local input = Input.new()
 	local inputState = InputLogic.newState()
@@ -246,6 +250,7 @@ local function run(playerGui: Instance, loading: ScreenGui, progress: Progress)
 	local damage: DamageTypes.DamageState? = nil
 	local pendingImpact: DamageTypes.Impact? = nil
 	local sinceImpact = 0
+	local bodySize = vector.zero
 	local shiftUp, shiftDown, lights = false, false, false
 	local station, preset, sequence, sinceState = 1, 1, 0, 0
 	local trackHint: number? = nil
@@ -265,6 +270,8 @@ local function run(playerGui: Instance, loading: ScreenGui, progress: Progress)
 		local vehicleId, newSpec = vehicleOf(newModel)
 		assert(newSpec, `unknown vehicle "{vehicleId}"`)
 		model, spec = newModel, newSpec
+		local low, high = ChassisBuilder.extents(spec)
+		bodySize = high - low
 		hud:setSpec(spec)
 		local root = newModel.PrimaryPart :: BasePart
 		local autoShift = if adapter then adapter.sim.assists.autoShift else nil
@@ -394,6 +401,9 @@ local function run(playerGui: Instance, loading: ScreenGui, progress: Progress)
 	end)
 
 	RunService.PreSimulation:Connect(function(dt)
+		if traffic then
+			traffic:update(workspace:GetServerTimeNow(), dt, false, adapter.root, bodySize)
+		end
 		local telemetry, engine = adapter.sim.telemetry, spec.engine
 		InputLogic.update(
 			inputState,
@@ -402,6 +412,7 @@ local function run(playerGui: Instance, loading: ScreenGui, progress: Progress)
 			shiftDown,
 			adapter.sim.assists.autoShift,
 			telemetry.speed,
+			vector.magnitude(adapter.body.velocity),
 			telemetry.gear,
 			telemetry.rpm,
 			engine.idleRpm,

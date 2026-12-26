@@ -12,6 +12,8 @@ export type Kind = {
 	width: number,
 	height: number,
 	wheelbase: number,
+	clearance: number, -- m below the body
+	mass: number, -- kg, matters only once physics takes over
 	accel: number, -- m/s2, comfortable maximum
 	comfort: number, -- m/s2, deceleration the driver plans with
 	brake: number, -- m/s2, physical limit; never exceeded, not even in an emergency
@@ -41,6 +43,8 @@ local KINDS: { Kind } = {
 		width = 1.48,
 		height = 1.7,
 		wheelbase = 2.45,
+		clearance = 0.17,
+		mass = 900,
 		accel = 1.4,
 		comfort = 1.8,
 		brake = 7.5,
@@ -55,6 +59,8 @@ local KINDS: { Kind } = {
 		width = 1.75,
 		height = 1.45,
 		wheelbase = 2.7,
+		clearance = 0.16,
+		mass = 1400,
 		accel = 1.7,
 		comfort = 1.8,
 		brake = 8,
@@ -69,6 +75,8 @@ local KINDS: { Kind } = {
 		width = 1.7,
 		height = 1.95,
 		wheelbase = 2.65,
+		clearance = 0.19,
+		mass = 1550,
 		accel = 1.4,
 		comfort = 1.7,
 		brake = 7,
@@ -83,6 +91,8 @@ local KINDS: { Kind } = {
 		width = 1.7,
 		height = 2.1,
 		wheelbase = 2.5,
+		clearance = 0.22,
+		mass = 1900,
 		accel = 1.1,
 		comfort = 1.6,
 		brake = 6.5,
@@ -97,6 +107,8 @@ local KINDS: { Kind } = {
 		width = 2.1,
 		height = 2.9,
 		wheelbase = 3.9,
+		clearance = 0.28,
+		mass = 5200,
 		accel = 0.9,
 		comfort = 1.4,
 		brake = 6,
@@ -111,6 +123,8 @@ local KINDS: { Kind } = {
 		width = 1.7,
 		height = 1.75,
 		wheelbase = 2.7,
+		clearance = 0.17,
+		mass = 1450,
 		accel = 1.8,
 		comfort = 2,
 		brake = 8,

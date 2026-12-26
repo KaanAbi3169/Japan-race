@@ -22,6 +22,7 @@ export type Event = {
 	timeLimit: number, -- s after green
 	grid: { Place },
 	classes: { [string]: Rewards.Event }, -- by rating
+	edges: { number }?, -- streets the race needs for itself
 }
 
 local Events = {}
@@ -104,6 +105,12 @@ local function district(net: RoadTypes.Network): { Event }
 		local times = ROUTE_TIME[plan.id]
 		assert(times, `no reference times for {plan.id}`)
 		local route = Routes.build(net, plan)
+		local edges: { number } = {}
+		for _, leg in route.legs do
+			if not table.find(edges, leg.edge) then
+				table.insert(edges, leg.edge)
+			end
+		end
 		table.insert(events, {
 			id = plan.id,
 			course = Course.new(plan.id, route.circuit, route.gates),
@@ -111,6 +118,7 @@ local function district(net: RoadTypes.Network): { Event }
 			timeLimit = math.ceil(times[1] * 2.5),
 			grid = route.grid,
 			classes = classes(times, times[3] / LAP_TIME[3]),
+			edges = edges,
 		})
 	end
 	return events

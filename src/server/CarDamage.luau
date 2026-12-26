@@ -55,11 +55,7 @@ function CarDamage.new(
 	mode: Settings.Mode,
 	state: DamageTypes.DamageState
 ): CarDamage
-	local low, high = vector.one * math.huge, vector.one * -math.huge
-	for _, box in ChassisBuilder.shell(spec) do
-		low = vector.min(low, box.center - box.size / 2)
-		high = vector.max(high, box.center + box.size / 2)
-	end
+	local low, high = ChassisBuilder.extents(spec)
 	return setmetatable(
 		{
 			model = model,

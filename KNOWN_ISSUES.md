@@ -67,3 +67,11 @@ stand-in models terrain only as a height per column. The river leaves the map th
 * `ProvingGround.acceleration` stops after 6 s without a gain; one tuned Sanpo was measured 3 % too slow.
 * Slipstream is not simulated. When it is added, check the speed bounds in `Race.luau` again.
 * Replication, change of network owner and the order of shutdown are not checked in real Roblox.
+
+## Traffic in the engine
+
+* The hand-over from the client's copy to the server's wreck is tested in the stand-in only: ownership, a possible jump
+  of the wreck and the feel of the crash need Roblox Studio with network delay. **NOT RUN IN STUDIO.**
+* A manipulated client can wreck vehicles close to its own car without touching them (at most four per second, eight
+  wrecks in total). It gains nothing by that.
+* Traffic does not yet react to weather.
