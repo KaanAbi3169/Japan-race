@@ -22,7 +22,7 @@ type Fields = {
 	_until: number, -- os.clock() of the start, of green or of the end of the display
 	_folder: Folder,
 	_posts: { Part },
-	_shown: number?,
+	target: vector?, -- the gate shown
 	_text: (key: string) -> string,
 }
 export type RaceGuide = typeof(setmetatable({} :: Fields, RaceGuide))
@@ -64,6 +64,7 @@ end
 local function show(self: RaceGuide, number: number?)
 	local event = if self.event then self._events[self.event] else nil
 	local gate = if event and number then event.course.gates[number] else nil
+	self.target = if gate then gate.center else nil
 	for _, part in self._posts do
 		part.Transparency = if gate then 0.25 else 1
 	end
@@ -113,6 +114,12 @@ function RaceGuide.receive(self: RaceGuide, message: Director.Message): string?
 		end
 	end
 	return nil
+end
+
+-- Streets of the race he waits for or drives in
+function RaceGuide.edges(self: RaceGuide): { number }?
+	local event = if self.event then self._events[self.event] else nil
+	return if event then event.edges else nil
 end
 
 local function clock(seconds: number): string

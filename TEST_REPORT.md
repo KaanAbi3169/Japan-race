@@ -11,7 +11,7 @@ A pass below means the pure Luau code behaves as tested in the plain `luau` CLI,
 |---|---|
 | Types of pure packages, format, lint | passed |
 | Rojo build and type check against the Roblox API definitions | passed |
-| Headless scenarios against a stand-in for the Roblox API | 270 checks passed, 0 failed |
+| Headless scenarios against a stand-in for the Roblox API | 280 checks passed, 0 failed |
 
 The stand-in is our own model of the engine. It finds wrong API use and broken wiring, it does not prove behaviour on Roblox.
 Its scenarios include a new player, buying and tuning a car, repair, a complete quarter mile race with prize, saving, a refused
@@ -29,7 +29,7 @@ through the touch controls.
 | race | 35 | 0 |
 | vehicles | 141 | 0 |
 | world (district included) | 84 | 0 |
-| **Total** | **651** | **0** |
+| **Total** | **655** | **0** |
 
 ## Simulated performance of the first car
 

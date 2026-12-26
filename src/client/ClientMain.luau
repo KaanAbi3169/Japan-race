@@ -27,6 +27,7 @@ local InputLogic = require("@game/ReplicatedStorage/Redline/roblox/InputLogic")
 local Localization = require("@game/ReplicatedStorage/Redline/roblox/Localization")
 local LogService = game:GetService("LogService")
 local Menu = require("./Menu")
+local Minimap = require("./Minimap")
 local PhysicsTypes = require("@game/ReplicatedStorage/Redline/physics/Types")
 local Players = game:GetService("Players")
 local Protocol = require("@game/ReplicatedStorage/Redline/network/Protocol")
@@ -231,6 +232,15 @@ local function run(playerGui: Instance, loading: ScreenGui, progress: Progress)
 	local hud = Hud.new(playerGui, spec, language)
 	TouchControls.new(hud.touchArea, input, language)
 	local events = Events.list(world)
+	local minimap: Minimap.Minimap? = nil
+	if world.network then
+		local starts: { vector } = {}
+		for _, event in events do
+			table.insert(starts, event.course.gates[1].center)
+		end
+		minimap = Minimap.new(hud.content, world.network, world.stations[1].position, starts, 156)
+		hud.hasMap = true
+	end
 	local guide = RaceGuide.new(events, t)
 	local menu = Menu.new(playerGui, language, { events = events }, function(remote, arguments)
 		local target = if remote == "race" then raceRemote else garageRemote
@@ -305,6 +315,9 @@ local function run(playerGui: Instance, loading: ScreenGui, progress: Progress)
 			adapter.model:PivotTo(frame)
 			root.AssemblyLinearVelocity = Vector3.zero
 			root.AssemblyAngularVelocity = Vector3.zero
+		end
+		if traffic then
+			traffic:clear(Protocol.clearance(reason))
 		end
 		adapter:reset()
 		camera:snap()
@@ -521,6 +534,10 @@ local function run(playerGui: Instance, loading: ScreenGui, progress: Progress)
 		notSimulating = if adapter.simulating then 0 else notSimulating + dt
 		if notSimulating > 2 then
 			hud:toast(t("state.not_simulating"), 0.2)
+		end
+		if minimap then
+			minimap:place(hud.first, not input:isTouch() or hud.panel == 1)
+			minimap:update(adapter.root, guide:edges(), guide.target, dt)
 		end
 		hud:update({
 			telemetry = telemetry,

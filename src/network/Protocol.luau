@@ -33,6 +33,14 @@ Protocol.WORLD_FOLDER = "ProvingGround"
 Protocol.VEHICLE_FOLDER = "Vehicles"
 Protocol.TRAFFIC_FOLDER = "TrafficWrecks"
 
+-- m around a placed car that traffic leaves at once, on the server and on the screen of its driver
+function Protocol.clearance(reason: unknown): number
+	if reason == "released" then
+		return 0
+	end
+	return if reason == "reset" or reason == "corrected" then 7 else 25
+end
+
 -- answer: to the action of the player; code nil = done
 export type GarageUpdate = {
 	garage: GarageDesk.View,

@@ -38,8 +38,10 @@ type Fields = {
 	gui: ScreenGui,
 	language: Localization.Language,
 	touchArea: Frame,
+	content: Frame, -- parent for further instruments
+	first: UDim2, -- place of the first panel
+	hasMap: boolean, -- the first panel is the street map instead of the measured results
 	panel: number, -- phone: 1 = measured results, 2 = vehicle, 3 = none
-	_content: Frame,
 	_cluster: Frame,
 	_vehicle: Frame,
 	_results: Frame,
@@ -192,7 +194,9 @@ function Hud.new(parent: Instance, spec: PhysicsTypes.VehicleSpec, language: Loc
 			language = language,
 			touchArea = touchArea,
 			panel = 1,
-			_content = content,
+			content = content,
+			first = px(16, 10),
+			hasMap = false,
 			_cluster = cluster,
 			_vehicle = vehicle,
 			_results = results,
@@ -278,12 +282,12 @@ local function arrange(self: Hud, touch: boolean, menu: boolean)
 		else math.clamp(size.Y / HEIGHT_DESKTOP, 0.7, 2)
 	if self._scale.Scale ~= fit then
 		self._scale.Scale = fit
-		self._content.Size = UDim2.fromScale(1 / fit, 1 / fit) -- keeps edge anchoring exact
+		self.content.Size = UDim2.fromScale(1 / fit, 1 / fit) -- keeps edge anchoring exact
 	end
 	self.touchArea.Visible = touch and not menu
 	self._cluster.Position = if touch then UDim2.new(0.5, -205, 1, -168) else UDim2.new(1, -404, 1, -180)
 	self._vehicle.Position = if touch then px(16, 10) else UDim2.new(0, 20, 1, -180)
-	self._results.Visible = not touch or self.panel == 1
+	self._results.Visible = not self.hasMap and (not touch or self.panel == 1)
 	self._vehicle.Visible = not touch or self.panel == 2
 	self._diagnostics.Visible = self.panel == 2
 end

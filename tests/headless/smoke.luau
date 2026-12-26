@@ -1837,6 +1837,52 @@ scenario("district kerb", function(place)
 	noErrors(rig)
 end)
 
+scenario("district map", function(place)
+	local rig = start(place, "district")
+	local client = phone(rig, "phone", 101)
+	ready(rig, client)
+	rig:run(1)
+	local map = hudGui(client):FindFirstChild("Map", true)
+	local function shown(wanted: (any) -> boolean): number
+		local count = 0
+		for _, item in map:GetChildren() do
+			if item:IsA("Frame") and item.Visible and wanted(item) then
+				count += 1
+			end
+		end
+		return count
+	end
+	local function amber(item: any): boolean
+		return item.BackgroundColor3 == rig.place.G.Color3.fromRGB(240, 172, 44)
+	end
+	check("the map is on the screen", map ~= nil and Services.visible(map))
+	check("streets are drawn", shown(function(item)
+		return item.ZIndex == 2
+	end) >= 3)
+	check("no measured results in town", not showsText(client, text(client, "timer.title")))
+	local b = Services.box(map)
+	check(
+		"it leaves the buttons alone",
+		b.x + b.w < 0.34 * PHONE[1] and b.y + b.h < 0.6 * PHONE[2],
+		`{f(b.x + b.w)}, {f(b.y + b.h)}`
+	)
+	check("no race, no amber streets", shown(function(item)
+		return item.ZIndex == 3
+	end) == 0)
+	toGrid(rig, client, "town_circuit")
+	rig:run(0.5)
+	check("the race is marked", shown(function(item)
+		return item.ZIndex == 3 and amber(item)
+	end) >= 1)
+	check("one dot for the next gate", shown(function(item)
+		return item.ZIndex == 4 and amber(item)
+	end) == 1)
+	tap(rig, client, "touch.panel")
+	rig:run(0.3)
+	check("the next panel hides it", not Services.visible(map))
+	noErrors(rig)
+end)
+
 scenario("district traffic", function(place)
 	local rig = start(place, "district")
 	local client = phone(rig, "phone", 101)
@@ -1886,8 +1932,21 @@ scenario("district traffic", function(place)
 	local strip = press(client, nil, 0.5, 0.5)
 	local gas = press(client, "touch.gas", 0.5, 0.2)
 	local hold = false
-	local target, fastest = nil, 0
-	local took = rig:run(90, function()
+	check("a car placed on a street causes no crash", #wrecks:GetChildren() == 0)
+	local target, fastest, stuck = nil, 0, 0
+	-- Whom he meets is chance: another street whenever nobody was hit for a while
+	local streets = { "station_square" }
+	for _, station in worldOf(client).stations do
+		if
+			station.id ~= "station_square"
+			and surface.sample(net.field, station.position.x, 1e6, station.position.z, hint)
+			and hint.area == 0
+		then
+			table.insert(streets, station.id)
+		end
+	end
+	local turn, since = 1, 0
+	local took = rig:run(240, function()
 		local car = rig:car(client)
 		local best = 70
 		target = nil
@@ -1913,16 +1972,27 @@ scenario("district traffic", function(place)
 			end
 		end
 		fastest = math.max(fastest, car.speed)
+		stuck = if car.speed < 1 then stuck + 1 / 60 else 0
+		since += 1 / 60
+		if stuck > 4 or since > 25 then
+			turn = turn % #streets + 1
+			goTo(rig, client, streets[turn])
+			stuck, since = 0, 0
+		end
 		return #wrecks:GetChildren() > 0
 	end)
-	check("a crash in traffic", took < 90 and fastest > 8, `after {f(took)} s, up to {f(fastest)} m/s`)
+	check("a crash in traffic", took < 240 and fastest > 8, `after {f(took)} s, up to {f(fastest)} m/s`)
 	check("a hit vehicle becomes a wreck on the server", #wrecks:GetChildren() == 1, #wrecks:GetChildren())
 	rig:run(1)
 	local wreck = wrecks:GetChildren()[1]
 	if wreck then
 		local id = wreck:GetAttribute("TrafficId")
 		check("the wreck is loose", not wreck.PrimaryPart.Anchored)
-		check("its mass is that of a car", near(wreck.PrimaryPart.AssemblyMass * 21.952, 1400, 900))
+		local mass, known = wreck.PrimaryPart.AssemblyMass * 21.952, false
+		for _, kind in peer:require(peer.game, "@game/ReplicatedStorage/Redline/world/traffic/VehicleKinds").KINDS do
+			known = known or near(mass, kind.mass, kind.mass * 0.02)
+		end
+		check("its mass is that of a car, van or bus", known, `{f(mass, 0)} kg`)
 		for _, viewer in { client, other } do
 			local seen = viewer.peer.workspace.TrafficWrecks:GetChildren()
 			check(`{viewer.name}: sees one wreck`, #seen == 1 and seen[1]:GetAttribute("TrafficId") == id)
@@ -1990,6 +2060,7 @@ return function(place: any, ...: string)
 		if mine then
 			ran += 1
 			current = entry[1]
+			math.randomseed(1) -- the traffic is random; a failure has to come back
 			print(current)
 			latest = nil
 			local begun = os.clock()

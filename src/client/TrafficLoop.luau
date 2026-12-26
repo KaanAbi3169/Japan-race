@@ -22,6 +22,8 @@ type Fields = {
 	_shown: { [number]: Shown },
 	_struck: { [number]: Struck },
 	_wrecks: { [number]: boolean }, -- ids whose wreck has arrived
+	_clearUntil: number,
+	_clearance: number, -- m around the own car without copies until then
 	_pool: { [number]: { Model } }, -- by kind and colour
 }
 
@@ -32,6 +34,7 @@ export type TrafficLoop = typeof(setmetatable({} :: Fields, TrafficLoop))
 local ANSWER = 2.5 -- s until a struck copy without a wreck is given back to the snapshots
 local AHEAD = 0.05 -- s
 local MARGIN = 0.1 -- m
+local CLEAR_TIME = 0.8 -- s: snapshots from before the server made room are still on their way
 local POOL = 4 -- spare models of one look
 
 local function look(kind: number, colour: number): number
@@ -88,6 +91,8 @@ function TrafficLoop.new(snapshots: UnreliableRemoteEvent, report: RemoteEvent):
 			_shown = {},
 			_struck = {},
 			_wrecks = {},
+			_clearUntil = 0,
+			_clearance = 0,
 			_pool = {},
 		} :: Fields,
 		TrafficLoop
@@ -120,6 +125,13 @@ local function strike(self: TrafficLoop, item: TrafficView.Item, now: number)
 	TrafficBody.release(shown.model, forward * item.speed)
 	self._struck[item.id] = { model = shown.model, since = now }
 	self._report:FireServer(TrafficReport.encode({ id = item.id, position = item.position, heading = item.heading }))
+end
+
+-- The own car was placed. The server has removed the traffic there, older snapshots still contain it.
+function TrafficLoop.clear(self: TrafficLoop, radius: number)
+	if radius > 0 then
+		self._clearUntil, self._clearance = os.clock() + CLEAR_TIME, radius
+	end
 end
 
 --[[
@@ -159,6 +171,14 @@ function TrafficLoop.update(
 	end
 	for id, item in view.items do
 		if self._struck[id] or self._wrecks[id] then
+			continue
+		end
+		if
+			root
+			and now < self._clearUntil
+			and vector.magnitude(item.position - Convert.meters(root.Position)) < self._clearance
+		then
+			hide(self, id)
 			continue
 		end
 		local shown = self._shown[id]

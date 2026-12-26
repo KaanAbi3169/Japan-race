@@ -239,6 +239,9 @@ function GameServer.start()
 		if car.released and not root.Anchored then
 			root:SetNetworkOwner(nil)
 		end
+		if traffic then
+			traffic:clear(Convert.meters(frame.Position), Protocol.clearance(reason))
+		end
 		car.model:PivotTo(frame)
 		root.AssemblyLinearVelocity = Vector3.zero
 		root.AssemblyAngularVelocity = Vector3.zero

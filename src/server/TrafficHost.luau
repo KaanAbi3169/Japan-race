@@ -179,6 +179,22 @@ function TrafficHost.report(self: TrafficHost, payload: unknown, driver: Driver,
 	return false
 end
 
+-- Makes room for a car that is about to be placed here.
+function TrafficHost.clear(self: TrafficHost, position: vector, radius: number)
+	for i = #self._world.vehicles, 1, -1 do
+		local v = self._world.vehicles[i]
+		if vector.magnitude(v.position - position) < radius then
+			Traffic.release(self._world, v.id)
+			Traffic.forget(self._world, v.id)
+		end
+	end
+	for i = #self._wrecks, 1, -1 do
+		if vector.magnitude(Convert.meters(self._wrecks[i].root.Position) - position) < radius then
+			remove(self, i)
+		end
+	end
+end
+
 -- Highest speed of traffic within `radius`, nil when there is none.
 function TrafficHost.near(self: TrafficHost, position: vector, radius: number): number?
 	local fastest: number? = nil
