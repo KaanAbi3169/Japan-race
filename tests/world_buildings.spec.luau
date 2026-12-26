@@ -5,6 +5,8 @@
 ]]
 local Alignment = require("../src/world/roads/Alignment")
 local FirstDistrict = require("../src/world/roads/FirstDistrict")
+local FirstDistrictGround = require("../src/world/ground/FirstDistrictGround")
+local Ground = require("../src/world/ground/Ground")
 local Plots = require("../src/world/buildings/Plots")
 local Primitives = require("../src/world/Primitives")
 local RoadNetwork = require("../src/world/roads/RoadNetwork")
@@ -16,47 +18,10 @@ type Primitive = Primitives.Primitive
 
 local net = RoadNetwork.build(FirstDistrict)
 
---[[
-	Stand-in for the terrain: 0.35 m below the roads around, weighted by distance, so this file does not depend on the
-	ground package. tools/world/render_town.luau uses the real one.
-]]
-local CELL = 60
-local samples: { [string]: { vector } } = {}
-for _, road in net.roads do
-	for s = 0, road.alignment.length, 8 do
-		local p = RoadSurface.at(road.surface, s, 0)
-		local key = `{p.x // CELL} {p.z // CELL}`
-		samples[key] = samples[key] or {}
-		table.insert(samples[key], p)
-	end
-end
-local cache: { [string]: number } = {}
-local function node(i: number, j: number): number
-	local key = `{i} {j}`
-	local known = cache[key]
-	if known then
-		return known
-	end
-	local x, z = i * 10, j * 10
-	local sum, weight = 0, 0
-	for cx = x // CELL - 2, x // CELL + 2 do
-		for cz = z // CELL - 2, z // CELL + 2 do
-			for _, p in samples[`{cx} {cz}`] or {} do
-				local w = 1 / ((p.x - x) ^ 2 + (p.z - z) ^ 2 + 4) ^ 2
-				sum += p.y * w
-				weight += w
-			end
-		end
-	end
-	local value = if weight > 0 then sum / weight - 0.35 else 8
-	cache[key] = value
-	return value
-end
+-- The terrain of the game
+local ground = Ground.build(net, FirstDistrictGround)
 local function height(x: number, z: number): number
-	local i, j = x // 10, z // 10
-	local tx, tz = x / 10 - i, z / 10 - j
-	return (node(i, j) * (1 - tx) + node(i + 1, j) * tx) * (1 - tz)
-		+ (node(i, j + 1) * (1 - tx) + node(i + 1, j + 1) * tx) * tz
+	return Ground.height(ground, x, z)
 end
 
 local town = Town.generate(net, height)
@@ -216,7 +181,7 @@ T.test("buildings stay on their plot; only awnings and signs reach over the walk
 			local side = plot.width / 2 + (if p.group == "barrier" then 0.02 else 0.35)
 			T.truthy(low.x > -side and high.x < side, `{name} crosses the side line`)
 			T.truthy(high.z < plot.depth + 0.4, `{name} crosses the back line`)
-			local overWalk = p.style == "step" or p.style == "paving"
+			local overWalk = p.style == "step" or p.group == "surface"
 			if p.group == "barrier" then
 				T.truthy(low.z > -0.02, `{name} stands on the walkway`)
 			elseif low.z < -0.02 and not overWalk then
@@ -245,7 +210,13 @@ T.test("every building has a purpose, a solid body, a door to the street and a b
 		for i = b.first, b.last do
 			local p = town.primitives[i]
 			local low, high = localBox(p, b.plot)
-			if p.group == "barrier" and p.style ~= "block_wall" and high.x - low.x > 5 and high.y - low.y > 3 then
+			if
+				p.group == "barrier"
+				and p.style ~= "wall_collider"
+				and p.style ~= "frame_white"
+				and high.x - low.x > 5
+				and high.y - low.y > 3
+			then
 				bodies += 1
 				-- The door lies in front of the body, not inside
 				local e = b.entrance - b.plot.front
@@ -280,7 +251,7 @@ T.test("every building has a purpose, a solid body, a door to the street and a b
 	end
 end)
 
-local solids: { Primitive } = {}
+local solids: { Primitive } = {} -- walls and posts
 for _, p in town.primitives do
 	if p.group == "barrier" then
 		table.insert(solids, p)
@@ -327,7 +298,7 @@ T.test("solid parts leave the carriageway alone and nothing low hangs over it", 
 			if y then
 				T.truthy(p.group ~= "barrier" or q.y > y + 4.5, `part {i} {p.style} stands on a road`)
 				-- Ramps may end just under the edge of the pavement.
-				local hidden = (p.style == "step" or p.style == "paving") and q.y <= y + 0.01
+				local hidden = (p.style == "step" or p.group == "surface") and q.y <= y + 0.01
 				T.truthy(hidden or q.y > y + 4.5, `part {i} {p.style} hangs {q.y - y} m above a road`)
 			end
 		end
@@ -348,7 +319,7 @@ T.test("no building floats: bodies reach below the ground at every corner", func
 	for _, b in town.buildings do
 		for i = b.first, b.last do
 			local p = town.primitives[i]
-			if p.group == "barrier" and p.shape == "box" then
+			if p.group == "barrier" and p.shape == "box" and not string.find(p.style, "^vending") then
 				for _, a in { -0.5, 0.5 } do
 					for _, c in { -0.5, 0.5 } do
 						local q = p.position + p.right * p.size.x * a + p.back * p.size.z * c
@@ -404,6 +375,45 @@ T.test("no facade twice in the whole town, not even mirrored", function()
 	end
 end)
 
+--[[
+	One street is one sight line. Seen are wall, roof, storeys and which opening sits at which height; not seen are the
+	colour of awning and sign, the word on it, the depth of the garden and which side is which.
+]]
+T.test("no facade twice along a street, whatever the colour of its sign", function()
+	local function seen(b: Town.Building): string
+		local parts = {}
+		for i = b.first, b.last do
+			local p = town.primitives[i]
+			local low, high = localBox(p, b.plot)
+			local style = string.gsub(p.style, "^glass_.*", "glass")
+			style = string.gsub(style, "^shutter_.*", "shutter")
+			style = string.gsub(style, "^door_.*", "door")
+			local accent = string.find(style, "^sign_")
+				or string.find(style, "^cloth_")
+				or string.find(style, "^vending")
+			-- Windows in side walls depend on the neighbour, not on the design.
+			local beside = style == "glass" and high.x - low.x < 0.2
+			if p.group ~= "marking" and p.group ~= "surface" and style ~= "step" and not accent and not beside then
+				local floor = b.plot.front.y - b.floor
+				table.insert(parts, `{style} {math.round((low.y + floor) * 4)} {math.round((high.y + floor) * 4)}`)
+			end
+		end
+		table.sort(parts)
+		return table.concat(parts, "|")
+	end
+	local known: { [string]: string } = {}
+	local designs: { [string]: string } = {}
+	for _, b in town.buildings do
+		if b.use == "parking" then
+			continue
+		end
+		local a, c = `{b.road}: {seen(b)}`, `{b.road}: {b.facade}`
+		T.truthy(not known[a], `{b.id} looks like {known[a]}`)
+		T.truthy(not designs[c], `{b.id} has the design of {designs[c]}`)
+		known[a], designs[c] = b.id, b.id
+	end
+end)
+
 T.test("neighbours differ at a glance: colour, storeys or roof", function()
 	local function glance(b: Town.Building): (string, string)
 		local wall, roof, best = "", "", 0
@@ -449,6 +459,465 @@ T.test("neighbours differ at a glance: colour, storeys or roof", function()
 	end
 end)
 
+-- Corners of a part; a wedge has no edge at the top front.
+local function cornersOf(p: Primitive): { vector }
+	local list = {}
+	for _, a in { -0.5, 0.5 } do
+		for _, b in { -0.5, 0.5 } do
+			for _, c in { -0.5, 0.5 } do
+				if p.shape ~= "wedge" or b < 0 or c > 0 then
+					table.insert(
+						list,
+						p.position + p.right * p.size.x * a + p.up * p.size.y * b + p.back * p.size.z * c
+					)
+				end
+			end
+		end
+	end
+	return list
+end
+
+-- Gap between two parts along the best separating axis; negative: they overlap.
+local function gapBetween(p: Primitive, q: Primitive, enough: number): number
+	local a, b = cornersOf(p), cornersOf(q)
+	local axes = { p.right, p.up, p.back, q.right, q.up, q.back }
+	for _, u in { p.right, p.up, p.back } do
+		for _, v in { q.right, q.up, q.back } do
+			local w = vector.cross(u, v)
+			if vector.magnitude(w) > 1e-3 then
+				table.insert(axes, vector.normalize(w))
+			end
+		end
+	end
+	local best = -math.huge
+	for _, axis in axes do
+		local a0, a1, b0, b1 = math.huge, -math.huge, math.huge, -math.huge
+		for _, c in a do
+			local d = vector.dot(c, axis)
+			a0, a1 = math.min(a0, d), math.max(a1, d)
+		end
+		for _, c in b do
+			local d = vector.dot(c, axis)
+			b0, b1 = math.min(b0, d), math.max(b1, d)
+		end
+		best = math.max(best, a0 - b1, b0 - a1)
+		if best > enough then
+			return best
+		end
+	end
+	return best
+end
+
+local function radius(p: Primitive): number
+	return vector.magnitude(p.size) / 2
+end
+
+T.test("nothing floats: every part touches the ground or a part that is held", function()
+	-- Groups: the parts of one building; behind the last building every neighbourhood of 24 m
+	local groups: { [string]: { Primitive } } = {}
+	local last = town.buildings[#town.buildings].last
+	for _, b in town.buildings do
+		groups[b.id] = {}
+		for i = b.first, b.last do
+			table.insert(groups[b.id], town.primitives[i])
+		end
+	end
+	groups.street = {}
+	for i = last + 1, #town.primitives do
+		if town.primitives[i].style ~= "wire" then
+			table.insert(groups.street, town.primitives[i])
+		end
+	end
+	for name, parts in groups do
+		local held, queue = {}, {}
+		for i, p in parts do
+			for _, c in cornersOf(p) do
+				if c.y < height(c.x, c.z) + 0.02 then
+					held[i] = true
+					table.insert(queue, i)
+					break
+				end
+			end
+		end
+		while #queue > 0 do
+			local p = parts[table.remove(queue) :: number]
+			for j, q in parts do
+				if
+					not held[j]
+					and vector.magnitude(p.position - q.position) < radius(p) + radius(q) + 0.02
+					and gapBetween(p, q, 0.015) <= 0.015
+				then
+					held[j] = true
+					table.insert(queue, j)
+				end
+			end
+		end
+		for i, p in parts do
+			T.truthy(held[i], `{name}: {p.style} at {p.position} floats`)
+		end
+	end
+end)
+
+T.test("wires touch no building, gate or lamp", function()
+	for _, wire in town.primitives do
+		if wire.style ~= "wire" then
+			continue
+		end
+		for i, p in town.primitives do
+			local pole = p.style == "utility_pole" or p.style == "wire" or p.style == "steel"
+			if (not pole or i <= town.buildings[#town.buildings].last) and p.position.y > wire.position.y - 8 then
+				-- distance of the middle of the part from the line first, the exact test only close to it
+				local along = vector.dot(p.position - wire.position, wire.back)
+				local reach = wire.size.z / 2
+				local foot = wire.position + wire.back * math.clamp(along, -reach, reach)
+				if vector.magnitude(p.position - foot) < radius(p) + 0.3 then
+					T.truthy(gapBetween(wire, p, 0.2) > 0.2, `wire at {wire.position} touches {p.style} {p.position}`)
+				end
+			end
+		end
+	end
+end)
+
+local function topAt(p: Primitive, x: number, z: number): number?
+	-- Height of the upper face of a box above (x, z), or nil beside it
+	if p.shape ~= "box" or p.up.y < 0.6 then
+		return nil
+	end
+	local top = p.position + p.up * (p.size.y / 2)
+	local y = top.y - ((x - top.x) * p.up.x + (z - top.z) * p.up.z) / p.up.y
+	local d = vector.create(x, y, z) - top
+	if
+		math.abs(vector.dot(d, p.right)) > p.size.x / 2 + 0.01
+		or math.abs(vector.dot(d, p.back)) > p.size.z / 2 + 0.01
+	then
+		return nil
+	end
+	return y
+end
+
+local decks: { [Town.Building]: Primitive } = {}
+
+T.test("forecourts are terraces: above the terrain, rooted in it, level with the street and gently sloping", function()
+	local steepest, count = 0, 0
+	local owner: { [number]: Town.Building } = {}
+	for _, b in town.buildings do
+		for i = b.first, b.last do
+			owner[i] = b
+		end
+	end
+	for index, p in town.primitives do
+		if p.group ~= "surface" or not string.find(p.style, "^paving") then
+			continue
+		end
+		count += 1
+		local b = owner[index]
+		if b then
+			decks[b] = p
+		end
+		local n, m = math.ceil(p.size.x * 2), math.ceil(p.size.z * 2)
+		local mean, points = 0, 0
+		for i = 0, n do
+			for j = 0, m do
+				local q = p.position
+					+ p.up * (p.size.y / 2)
+					+ p.right * p.size.x * (i / n - 0.5)
+					+ p.back * p.size.z * (j / m - 0.5)
+				local below = height(q.x, q.z)
+				T.truthy(q.y > below + 0.015, `{p.style} at {q} lies {below - q.y} m below the terrain`)
+				local foot = q - p.up * p.size.y
+				T.truthy(foot.y < height(foot.x, foot.z) - 0.1, `{p.style} at {q}: open below`)
+				mean += q.y - below
+				points += 1
+			end
+		end
+		steepest = math.max(steepest, math.sqrt(1 - p.up.y ^ 2) / p.up.y)
+		-- The front edge meets sidewalk or pavement: no step a low car would hit
+		for i = 0, 8 do
+			local q = p.position
+				+ p.up * (p.size.y / 2)
+				- p.back * (p.size.z / 2)
+				+ p.right * p.size.x * (i / 8 - 0.5) * 0.98
+			local bestStep, class = math.huge, nil :: any
+			for _, road in net.roads do
+				local s, distance = Alignment.nearest(road.alignment, q.x, q.z)
+				local x, z = Alignment.point(road.alignment, s)
+				local dx, dz = Alignment.forward(Alignment.state(road.alignment, s).heading)
+				local side = if (q.x - x) * -dz + (q.z - z) * dx > 0 then 1 else -1
+				local left, right = RoadSurface.widths(road.surface, s)
+				local edge = if side > 0 then right else left
+				local parallel = math.abs(dx * p.back.x + dz * p.back.z) < 0.4 -- not the street round the corner
+				if parallel and distance - edge < 6 and distance - edge < bestStep then
+					bestStep = distance - edge
+					local walk = road.class.sidewalk
+					T.near(distance - edge, walk, 0.3, `{p.style} at {q}: front edge away from the {road.id}`)
+					local level = RoadSurface.relief(road.surface, s, side * edge) + (if walk > 0 then 0.17 else 0)
+					T.near(q.y, level, 0.07, `{p.style} at {q}: step to the {road.id}`)
+					class = road.class
+				end
+			end
+			T.truthy(class, "forecourt without a street")
+		end
+	end
+	print(string.format("        %d forecourts, steepest %.1f %%", count, steepest * 100))
+	T.truthy(count > 40)
+	-- With 0.09 m of clearance and 0.9 m of overhang a nose touches from 10 % on.
+	T.truthy(steepest < 0.08, `{steepest}`)
+end)
+
+T.test("bay lines and wheel stops lie on the paving", function()
+	local lines = 0
+	for b, deck in decks do
+		for i = b.first, b.last do
+			local p = town.primitives[i]
+			if p.style ~= "bay_line" then
+				continue
+			end
+			lines += 1
+			for _, share in { -0.49, -0.2, 0, 0.2, 0.49 } do
+				local q = p.position + p.up * (p.size.y / 2) + p.back * p.size.z * share
+				local floor = topAt(deck, q.x, q.z)
+				T.truthy(floor, `{b.id}: bay line beside the paving`)
+				T.between(q.y - (floor :: number), 0.006, 0.03, `{b.id}: bay line above the paving`)
+			end
+		end
+	end
+	T.truthy(lines > 60)
+end)
+
+--[[
+	A person on foot: where can they stand, and which places can they reach? Cells of 0.2 m, steps up to 0.32 m, a body
+	of 1.7 m that no part may cross.
+]]
+local CELL = 0.2
+local function walkable(parts: { Primitive }, start: vector, x0: number, x1: number, z0: number, z1: number)
+	local function levels(x: number, z: number): { number }
+		local found = {}
+		for _, p in parts do
+			local y = topAt(p, x, z)
+			if y then
+				local free = true
+				for _, q in parts do
+					if q.style == "wall_collider" then
+						continue
+					end
+					for _, h in { 0.4, 0.9, 1.3, 1.7 } do
+						local d = vector.create(x, y + h, z) - q.position
+						if
+							math.abs(vector.dot(d, q.right)) < q.size.x / 2 + 0.12
+							and math.abs(vector.dot(d, q.up)) < q.size.y / 2
+							and math.abs(vector.dot(d, q.back)) < q.size.z / 2 + 0.12
+						then
+							free = false
+						end
+					end
+				end
+				if free then
+					table.insert(found, y)
+				end
+			end
+		end
+		return found
+	end
+	local cells: { [string]: { number } } = {}
+	local function at(i: number, j: number): { number }
+		local name = `{i} {j}`
+		local known = cells[name]
+		if not known then
+			local x, z = start.x + i * CELL, start.z + j * CELL
+			known = if x < x0 or x > x1 or z < z0 or z > z1 then {} else levels(x, z)
+			cells[name] = known
+		end
+		return known
+	end
+	local reached: { vector } = {}
+	local seen: { [string]: boolean } = {}
+	local queue = { { 0, 0, start.y } }
+	while #queue > 0 do
+		local here = table.remove(queue) :: { number }
+		for _, step in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
+			local i, j = here[1] + step[1], here[2] + step[2]
+			for _, y in at(i, j) do
+				local name = `{i} {j} {math.round(y * 20)}`
+				if math.abs(y - here[3]) < 0.32 and not seen[name] then
+					seen[name] = true
+					table.insert(reached, vector.create(start.x + i * CELL, y, start.z + j * CELL))
+					table.insert(queue, { i, j, y })
+				end
+			end
+		end
+	end
+	return reached
+end
+
+local function isReached(reached: { vector }, target: vector): boolean
+	for _, p in reached do
+		if vector.magnitude(p - target) < 0.35 then
+			return true
+		end
+	end
+	return false
+end
+
+T.test("a person walks from the street up the outside stairs to every flat", function()
+	local doors = 0
+	for _, b in town.buildings do
+		if b.use ~= "apartment" then
+			continue
+		end
+		-- Same building in its own frame: x along the front, z into the plot
+		local parts: { Primitive } = {}
+		local right, back = b.plot.right, -b.facing
+		local function turn(v: vector): vector
+			return vector.create(vector.dot(v, right), v.y, vector.dot(v, back))
+		end
+		local origin = vector.create(b.plot.front.x, b.floor, b.plot.front.z)
+		for i = b.first, b.last do
+			local p = table.clone(town.primitives[i])
+			p.position, p.right, p.up, p.back = turn(p.position - origin), turn(p.right), turn(p.up), turn(p.back)
+			table.insert(parts, p)
+		end
+		local w = b.width / 2 + 0.2
+		local start = turn(b.entrance - origin)
+		local reached = walkable(parts, vector.create(start.x, 0, start.z), -w, w, 0, 5)
+		local found = 0
+		for _, p in parts do
+			-- Doors in the front wall (the back door is far behind)
+			if string.find(p.style, "^door_") and p.position.z < 5 then
+				found += 1
+				local foot = vector.create(p.position.x, p.position.y - p.size.y / 2, p.position.z - 0.45)
+				T.truthy(isReached(reached, foot), `{b.id}: no way to the door at {foot}`)
+			end
+		end
+		T.equal(found, b.doors * b.storeys, `{b.id}: doors`)
+		doors += found
+	end
+	T.truthy(doors > 80, `{doors} doors`)
+end)
+
+T.test("the platform is reached from the back door of the station", function()
+	for _, b in town.buildings do
+		if b.use ~= "station" then
+			continue
+		end
+		local parts: { Primitive } = {}
+		local door: Primitive? = nil
+		local platform: Primitive? = nil
+		for i, p in town.primitives do
+			if vector.magnitude(p.position - b.plot.front) < 130 and p.style ~= "wire" then
+				local low = localBox(p, b.plot)
+				if i > b.last and low.z > 40 then
+					table.insert(parts, p)
+					platform = if p.style == "platform" and p.group == "barrier" then p else platform
+				elseif i >= b.first and i <= b.last and p.style == "door_grey" and low.z > 55 then
+					door = p
+				end
+			end
+		end
+		local from, deck = door :: Primitive, platform :: Primitive
+		local start = from.position + from.back * 0.6
+		local first: number? = nil
+		for _, p in parts do
+			first = topAt(p, start.x, start.z) or first
+		end
+		T.near(first :: number, b.floor, 0.2, "the stairs start at the door")
+		local reached = walkable(
+			parts,
+			vector.create(start.x, first :: number, start.z),
+			start.x - 5,
+			start.x + 5,
+			start.z - 14,
+			start.z + 1
+		)
+		local arrived = false
+		for _, p in reached do
+			local y = topAt(deck, p.x, p.z)
+			arrived = arrived or (y ~= nil and math.abs(p.y - y) < 0.02)
+		end
+		T.truthy(arrived, "no way up to the platform")
+	end
+end)
+
+T.test("the shop sign can be read from the street", function()
+	local signs = 0
+	for _, b in town.buildings do
+		if b.use ~= "shop" then
+			continue
+		end
+		local readable = false
+		for i = b.first, b.last do
+			local sign = town.primitives[i]
+			-- Board parallel to the facade
+			if not sign.text or math.abs(vector.dot(sign.back, b.facing)) < 0.9 then
+				continue
+			end
+			local free, all = 0, 0
+			for _, u in { -0.4, -0.2, 0, 0.2, 0.4 } do
+				for _, v in { -0.4, 0, 0.4 } do
+					local from = sign.position
+						+ sign.right * sign.size.x * u
+						+ sign.up * sign.size.y * v
+						- sign.back * (sign.size.z / 2 + 0.01)
+					local eye = b.plot.front + b.facing * 9 + vector.create(0, 1.3, 0)
+					all += 1
+					local hit = false
+					for j = b.first, b.last do
+						local q = town.primitives[j]
+						for t = 0, 0.25, 0.005 do
+							local d = from + (eye - from) * t - q.position
+							hit = hit
+								or (
+									j ~= i
+									and math.abs(vector.dot(d, q.right)) < q.size.x / 2
+									and math.abs(vector.dot(d, q.up)) < q.size.y / 2
+									and math.abs(vector.dot(d, q.back)) < q.size.z / 2
+								)
+						end
+					end
+					free += if hit then 0 else 1
+				end
+			end
+			readable = readable or free >= all * 0.8
+		end
+		T.truthy(readable, `{b.id}: something hides the sign`)
+		signs += 1
+	end
+	T.truthy(signs > 60)
+end)
+
+T.test("what looks heavy stops a car", function()
+	local heavy = { "^vending", "^stone$", "^block_wall$", "^utility_pole$", "^lamp_post$", "^torii$" }
+	for index, p in town.primitives do
+		for _, pattern in heavy do
+			local tall = p.position.y - math.max(p.size.x, p.size.y) < height(p.position.x, p.position.z)
+			if string.find(p.style, pattern) and p.right.y > 0.9 or string.find(p.style, "^vending") then
+				T.truthy(p.group == "barrier" or not tall, `part {index} {p.style} lets cars through`)
+			end
+		end
+	end
+	for _, b in town.buildings do
+		local solid = 0
+		for i = b.first, b.last do
+			local p = town.primitives[i]
+			solid += if p.group == "barrier" then 1 else 0
+			if p.style == "block_wall" and p.group ~= "barrier" then
+				-- A thin wall needs its collider: at least 1 m deep, over its whole length
+				local covered = false
+				for j = b.first, b.last do
+					local q = town.primitives[j]
+					covered = covered
+						or q.style == "wall_collider"
+							and q.group == "barrier"
+							and q.size.z > 1
+							and q.size.x >= p.size.x - 0.01
+							and vector.magnitude(q.position - p.position) < 1
+				end
+				T.truthy(covered, `{b.id}: garden wall without a collider`)
+			end
+		end
+		T.truthy(solid >= if b.use == "parking" then 2 else 1, `{b.id}: {solid} solid parts`)
+	end
+end)
+
 T.test("budget for phones", function()
 	local parts = 0
 	for _, b in town.buildings do
@@ -456,7 +925,11 @@ T.test("budget for phones", function()
 	end
 	T.truthy(#town.primitives <= 6000, `{#town.primitives} primitives`)
 	T.truthy(parts / #town.buildings < 25, `{parts / #town.buildings} parts per building`)
-	T.truthy(#solids < 700, `{#solids} solid parts`)
+	local solid = 0
+	for _, p in town.primitives do
+		solid += if p.group == "barrier" or p.group == "surface" then 1 else 0
+	end
+	T.truthy(solid < 700, `{solid} solid parts`)
 	local lamps = 0
 	for _, p in town.primitives do
 		lamps += if p.style == "lamp" then 1 else 0
@@ -465,7 +938,7 @@ T.test("budget for phones", function()
 end)
 
 T.test("parts are finite, orthonormal, at least 5 cm and of a known style", function()
-	local damage = { wall = true, pole = true, guardrail = true }
+	local damage = { wall = true, pole = true, guardrail = true, ground = true }
 	for name, style in Town.STYLES do
 		T.equal(#style.color, 3, name)
 		for _, c in style.color do

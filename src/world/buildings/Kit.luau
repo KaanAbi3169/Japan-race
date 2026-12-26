@@ -19,7 +19,7 @@ export type Kit = {
 export type Style = {
 	color: { number }, -- r, g, b from 0 to 255
 	material: string, -- name in Enum.Material
-	damage: string?, -- "wall", "pole" or "guardrail"; nil: nothing a car can hit
+	damage: string?, -- "wall", "pole", "guardrail" or "ground"; nil: nothing a car can hit
 	transparency: number?,
 	reflectance: number?,
 }
@@ -53,6 +53,8 @@ Kit.STYLES = {
 	wall_metal_ivory = style(198, 194, 178, "Metal", "wall"),
 	wall_metal_rust = style(138, 104, 84, "CorrodedMetal", "wall"),
 	block_wall = style(150, 148, 140, "Concrete", "wall"),
+	-- Behind thin garden walls: thick enough that no car passes through between two frames
+	wall_collider = style(150, 148, 140, "SmoothPlastic", "wall", 1),
 	-- Roofs
 	roof_tile_grey = style(84, 90, 98, "ClayRoofTiles"),
 	roof_tile_blue = style(58, 76, 98, "ClayRoofTiles"),
@@ -62,7 +64,7 @@ Kit.STYLES = {
 	roof_sheet_grey = style(120, 124, 126, "Metal"),
 	roof_deck = style(142, 142, 138, "Concrete"),
 	-- Openings
-	frame_white = style(206, 208, 208, "SmoothPlastic"),
+	frame_white = style(206, 208, 208, "SmoothPlastic", "wall"),
 	frame_bronze = style(70, 60, 52, "SmoothPlastic"),
 	glass_dark = style(46, 58, 70, "SmoothPlastic"),
 	glass_curtain = style(168, 170, 160, "SmoothPlastic"),
@@ -93,17 +95,17 @@ Kit.STYLES = {
 	-- Fittings
 	balcony = style(196, 194, 186, "SmoothPlastic"),
 	rail_bar = style(142, 146, 148, "Metal"),
-	steel = style(108, 112, 116, "Metal"),
+	steel = style(108, 112, 116, "Metal", "pole"),
 	steel_red = style(132, 64, 50, "Metal"),
-	fitting = style(212, 212, 206, "SmoothPlastic"),
-	step = style(160, 156, 148, "Concrete"),
-	timber = style(120, 88, 62, "Wood"),
+	fitting = style(212, 212, 206, "SmoothPlastic", "wall"),
+	step = style(160, 156, 148, "Concrete", "wall"),
+	timber = style(120, 88, 62, "Wood", "pole"),
 	rubber = style(34, 34, 36, "Rubber"),
 	hedge = style(62, 88, 52, "LeafyGrass"),
 	-- Ground and street
-	paving = style(92, 92, 92, "Asphalt"),
-	paving_stone = style(150, 146, 138, "Pavement"),
-	paving_gravel = style(158, 152, 140, "Pebble"),
+	paving = style(92, 92, 92, "Asphalt", "ground"),
+	paving_stone = style(150, 146, 138, "Pavement", "ground"),
+	paving_gravel = style(158, 152, 140, "Pebble", "ground"),
 	bay_line = style(226, 224, 216, "SmoothPlastic"),
 	platform = style(160, 158, 150, "Concrete", "wall"),
 	utility_pole = style(138, 136, 130, "Concrete", "pole"),
@@ -112,10 +114,10 @@ Kit.STYLES = {
 	torii = style(178, 62, 40, "Wood", "pole"),
 	torii_beam = style(178, 62, 40, "Wood"),
 	torii_cap = style(48, 44, 44, "Wood"),
-	stone = style(146, 144, 136, "Granite"),
-	vending_red = style(168, 44, 38, "SmoothPlastic"),
-	vending_white = style(218, 220, 220, "SmoothPlastic"),
-	vending_blue = style(40, 84, 148, "SmoothPlastic"),
+	stone = style(146, 144, 136, "Granite", "wall"),
+	vending_red = style(168, 44, 38, "SmoothPlastic", "wall"),
+	vending_white = style(218, 220, 220, "SmoothPlastic", "wall"),
+	vending_blue = style(40, 84, 148, "SmoothPlastic", "wall"),
 	light_panel = style(232, 240, 246, "Neon"),
 	-- Exists in WorldBuilder too: a lamp that really lights the road (one SpotLight each)
 	lamp = style(255, 238, 206, "Neon"),
@@ -267,7 +269,8 @@ function Kit.gable(
 	w: number,
 	d: number,
 	rise: number,
-	eaves: number,
+	eaves: number, -- m over the walls below the slopes
+	verge: number, -- m over the gables
 	frontal: boolean,
 	ridged: boolean
 )
@@ -278,12 +281,12 @@ function Kit.gable(
 	for _, sign in { -1, 1 } do
 		local lx, lz = dx * sign, dz * sign
 		Kit.wedge(k, wall, x + lx * run / 2, y, z + lz * run / 2, breadth, rise, run, lx, lz)
-		Kit.slope(k, roof, x, y + rise, z, lx, lz, run + eaves, (run + eaves) * pitch, breadth + 2 * eaves * 0.8, 0.16)
+		Kit.slope(k, roof, x, y + rise, z, lx, lz, run + eaves, (run + eaves) * pitch, breadth + 2 * verge, 0.16)
 	end
 	if not ridged then
 		return
 	end
-	local ridge = breadth + 2 * eaves * 0.8 + 0.06
+	local ridge = breadth + 2 * verge + 0.06
 	Kit.box(
 		k,
 		roof,

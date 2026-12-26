@@ -36,7 +36,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TestTimers = require("@game/ReplicatedStorage/Redline/world/TestTimers")
 local TouchControls = require("./TouchControls")
+local SignalView = require("./traffic/SignalView")
 local TrafficLoop = require("./TrafficLoop")
+local Weather = require("@game/ReplicatedStorage/Redline/world/Weather")
+local WeatherView = require("./weather/WeatherView")
 local World = require("@game/ReplicatedStorage/Redline/world/World")
 local VehicleSpecs = require("@game/ReplicatedStorage/Redline/roblox/VehicleSpecs")
 
@@ -220,6 +223,25 @@ local function run(playerGui: Instance, loading: ScreenGui, progress: Progress)
 	local world = World.load(worldId :: any)
 	local traffic = if world.network then TrafficLoop.new(trafficRemote, trafficHit) else nil
 	waitForTrack(progress)
+	-- One state of the weather per physics step, the same for tires and picture
+	local seed = remotes:GetAttribute(Protocol.ATTRIBUTE_WEATHER)
+	local shift = remotes:GetAttribute(Protocol.ATTRIBUTE_WEATHER_SHIFT)
+	local climate = if type(seed) == "number" then Weather.new(seed) else nil
+	local shelter = Weather.shelter(world.network)
+	local function weatherNow(): Weather.State?
+		return if climate
+			then Weather.at(climate, workspace:GetServerTimeNow() + (if type(shift) == "number" then shift else 0))
+			else nil
+	end
+	local weather = weatherNow()
+	local weatherView = if weather
+		then WeatherView.new(
+			workspace:WaitForChild(Protocol.WORLD_FOLDER),
+			shelter,
+			{ workspace:WaitForChild(Protocol.VEHICLE_FOLDER) }
+		)
+		else nil
+	local signals = if world.network then SignalView.new(world.network) else nil
 	local input = Input.new()
 	local inputState = InputLogic.newState()
 	local updateRemoteCars = trackRemoteCars()
@@ -262,6 +284,7 @@ local function run(playerGui: Instance, loading: ScreenGui, progress: Progress)
 	local sinceImpact = 0
 	local bodySize = vector.zero
 	local shiftUp, shiftDown, lights = false, false, false
+	local lightsWanted: boolean? = nil -- nil = by themselves, when it gets dark or rains
 	local station, preset, sequence, sinceState = 1, 1, 0, 0
 	local trackHint: number? = nil
 
@@ -381,7 +404,7 @@ local function run(playerGui: Instance, loading: ScreenGui, progress: Progress)
 		shiftDown = true
 	end)
 	input:onPressed("Lights", function()
-		lights = not lights
+		lightsWanted = not lights
 	end)
 	input:onPressed("Panel", function()
 		hud:nextPanel()
@@ -414,8 +437,18 @@ local function run(playerGui: Instance, loading: ScreenGui, progress: Progress)
 	end)
 
 	RunService.PreSimulation:Connect(function(dt)
+		weather = weatherNow()
+		lights = if lightsWanted ~= nil then lightsWanted else weather ~= nil and weather.carLamps
+		adapter.weather = weather
+		adapter.exposure = Weather.exposure(shelter, Convert.meters(adapter.root.Position))
 		if traffic then
-			traffic:update(workspace:GetServerTimeNow(), dt, false, adapter.root, bodySize)
+			traffic:update(
+				workspace:GetServerTimeNow(),
+				dt,
+				weather ~= nil and weather.carLamps,
+				adapter.root,
+				bodySize
+			)
 		end
 		local telemetry, engine = adapter.sim.telemetry, spec.engine
 		InputLogic.update(
@@ -530,6 +563,17 @@ local function run(playerGui: Instance, loading: ScreenGui, progress: Progress)
 
 		camera.reducedMotion = GuiService.ReducedMotionEnabled
 		camera:update(adapter.root, telemetry.accelLong, input:isDown("LookBack"), dt)
+		if weatherView and weather then
+			weatherView:update(weather, {
+				camera = workspace.CurrentCamera.CFrame,
+				velocity = Convert.meters(adapter.root.AssemblyLinearVelocity),
+				reducedMotion = camera.reducedMotion,
+				cockpit = CameraRig.MODES[camera.mode] == "cockpit",
+			}, dt)
+		end
+		if signals then
+			signals:update(workspace:GetServerTimeNow(), workspace.CurrentCamera.CFrame.Position)
+		end
 
 		notSimulating = if adapter.simulating then 0 else notSimulating + dt
 		if notSimulating > 2 then

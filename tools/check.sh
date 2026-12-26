@@ -22,6 +22,9 @@ fi
 for i in 1 2 3; do
 	HEADLESS_NAME=part$i stage headless-$i tests/headless/run.sh $i/3 &
 done
+if [ -f tests/world_traffic_view.sh ]; then
+	stage traffic-view tests/world_traffic_view.sh &
+fi
 wait
 export out
 printf '%s\n' tests/*.spec.luau | xargs -P "$jobs_max" -I{} bash -c \

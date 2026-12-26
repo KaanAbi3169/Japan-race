@@ -183,6 +183,52 @@ T.test("a car can steer along every link", function()
 	T.equal(turnarounds, 3)
 end)
 
+T.test("a 7 m bus and a 4.7 m car keep all wheels on the pavement in every turn", function()
+	-- Both axles follow the way of the lane, as traffic does it. Outer width over the tires.
+	local vehicles = { { name = "bus", wheelbase = 3.9, width = 2.1 }, { name = "car", wheelbase = 2.8, width = 1.95 } }
+	local wheels = 0
+	for _, link in net.links do
+		if link.movement ~= "left" and link.movement ~= "right" then
+			continue
+		end
+		local from, to = net.lanes[link.from], net.lanes[link.to]
+		local arriving, leaving = RoadNetwork.laneLength(net, from), RoadNetwork.laneLength(net, to)
+		local way: { vector } = {}
+		for d = math.min(8, arriving), 0.2, -0.2 do
+			table.insert(way, (RoadNetwork.lanePoint(net, from, arriving - d)))
+		end
+		for i = 0, 60 do
+			table.insert(way, Junctions.linkPoint(link, i / 60))
+		end
+		for d = 0.2, math.min(8, leaving), 0.2 do
+			table.insert(way, (RoadNetwork.lanePoint(net, to, d)))
+		end
+		for _, vehicle in vehicles do
+			local back = 1
+			for _, front in way do
+				if vector.magnitude(front - way[1]) < vehicle.wheelbase then
+					continue
+				end
+				while vector.magnitude(front - way[back + 1]) >= vehicle.wheelbase do
+					back += 1
+				end
+				local rear = way[back]
+				local d = vector.normalize(vector.create(front.x - rear.x, 0, front.z - rear.z))
+				local side = vector.create(-d.z, 0, d.x) * (vehicle.width / 2)
+				for _, q in { front - side, front + side, rear - side, rear + side } do
+					local height = RoadSurface.sample(net.field, q.x, q.y + 0.6, q.z, RoadSurface.newHint())
+					wheels += 1
+					T.truthy(
+						height and math.abs(height - q.y) < 0.6,
+						`{net.nodes[link.node].id}: a wheel of the {vehicle.name} leaves the pavement in a {link.movement} turn at {q}`
+					)
+				end
+			end
+		end
+	end
+	T.truthy(wheels > 50000, `{wheels}`)
+end)
+
 T.test("links that are free at the same time never conflict", function()
 	-- At signals: same group and same rank. Without signals everybody is free: same rank, except where left goes first.
 	local pairsSeen, conflicts = 0, 0

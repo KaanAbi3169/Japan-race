@@ -13,6 +13,7 @@ local RoadNetwork = require("./roads/RoadNetwork")
 local RoadParts = require("./ground/RoadParts")
 local RoadSurface = require("./roads/RoadSurface")
 local RoadTypes = require("./roads/RoadTypes")
+local SignalParts = require("./traffic/SignalParts")
 local Town = require("./buildings/Town")
 local Track = require("./Track")
 
@@ -116,6 +117,8 @@ function World.build(world: World): ({ Primitives.Primitive }, Ground.Ground?)
 			return Ground.height(ground, x, z)
 		end)
 		table.move(town.primitives, 1, #town.primitives, #primitives + 1, primitives)
+		local signals = SignalParts.generate(net)
+		table.move(signals.primitives, 1, #signals.primitives, #primitives + 1, primitives)
 		return primitives, ground
 	end
 	return (layout :: ProvingGroundLayout.Layout).primitives, nil

@@ -335,6 +335,15 @@ end
 method["Workspace.GetServerTimeNow"] = function(self)
 	return 1_700_000_000 + self._i.peer.clock.t
 end
+
+method["Instance.FindFirstChildOfClass"] = function(self, class)
+	for _, child in self:GetChildren() do
+		if child.ClassName == class then
+			return child
+		end
+	end
+	return nil
+end
 method["WorldRoot.GetPartBoundsInBox"] = function(self, frame, size, params)
 	local box: any = {}
 	Geometry.place(box, frame, size)

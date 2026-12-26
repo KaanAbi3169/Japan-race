@@ -4,7 +4,10 @@
 	sidewalks, verges down to the terrain, bridges, the gallery on the pass, guard rails, paint, and the railway.
 
 	Wheels do not feel these parts, they use the exact surface (RoadSurface.cast). Facets only have to look right and to
-	carry the body of a car; they stay within TOLERANCE of the exact surface.
+	carry the body of a car; they stay within TOLERANCE of the exact surface. A box cannot follow a twisted or strongly
+	curved piece of road: where its edge would stand out from the next one by more than SEAM the piece is made of
+	triangles that share their corners with the neighbours.
+	Nothing but paint and pavement may lie on a road, a junction or a lot; tests/world_ground.spec.luau looks everywhere.
 ]]
 local Alignment = require("../roads/Alignment")
 local Ground = require("./Ground")
@@ -22,10 +25,15 @@ type Out = { Primitive }
 local RoadParts = {}
 
 RoadParts.TOLERANCE = 0.04 -- m
+local SEAM = 0.012 -- m
+local OVERLAP = 0.3 -- m
+local JOINT = 0.01 -- m both halves of a road reach over the crown
+local HIDDEN = 0.25 -- m of junction floor below a sidewalk
 local PAVEMENT = 0.45 -- m thick
 local LONGEST = 30 -- m
 local PAINT = 0.015 -- m above the road
 local KERB = 0.15 -- m
+local SIDEWALK = 2.5 -- m, around junctions in the town
 local VERGE, VERGE_DROP = 3, 1.2 -- m, ends safely below the terrain
 local RAIL_GAP = 0.45 -- m from the paved edge to the guard rail
 local RAIL_NEEDED = 2.4 -- m of drop within RAIL_LOOK that calls for a guard rail
@@ -117,8 +125,145 @@ local function surfaceId(road: RoadTypes.Road): PhysicsTypes.SurfaceId
 	return road.class.surface
 end
 
--- The parts of one interval between two stations; `right` is missing where one box covers the whole width.
-type Facet = { s1: number, left: Primitive?, right: Primitive? }
+-- A piece of pavement: the plane through `point`, or two planes on both sides of the line from `point` along `fold`.
+type Face = { point: vector, normal: vector, fold: vector?, other: vector? }
+-- One interval between two stations; `right` is missing where one piece covers the whole width.
+type Facet = { s1: number, left: Face?, right: Face? }
+
+local function heightOn(face: Face, x: number, z: number): number
+	local p, n = face.point, face.normal
+	local dx, dz = x - p.x, z - p.z
+	local fold, other = face.fold, face.other
+	if fold and other and fold.x * dz - fold.z * dx < 0 then
+		n = other
+	end
+	return p.y - (n.x * dx + n.z * dz) / n.y
+end
+
+local function upNormal(a: vector, b: vector, c: vector): vector
+	local n = vector.normalize(vector.cross(b - a, c - a))
+	return if n.y < 0 then -n else n
+end
+
+--[[
+	Triangle p, q, corner (nearly a right angle at the corner) as one wedge that covers it and reaches at most OVERLAP
+	past it, in its own plane; two exact wedges where that is not enough.
+]]
+local function addTriangle(out: Out, style: string, p: vector, q: vector, corner: vector, thickness: number)
+	local normal = upNormal(p, q, corner)
+	local best: Primitive? = nil
+	local least = OVERLAP
+	for _, ends in { { p, q }, { q, p } } do
+		local along = ends[1] - corner
+		local length = vector.magnitude(along)
+		local back = along / length
+		local d = ends[2] - corner
+		local x = vector.dot(d, back)
+		local up = d - back * x
+		local height = vector.magnitude(up)
+		up /= height
+		local foot, reach = corner, math.abs(x)
+		if x < 0 then
+			foot += back * x
+			length -= x
+		elseif x < length / 2 then
+			local grown = height / (1 - x / length)
+			reach = grown - height
+			height = grown
+		else
+			continue
+		end
+		if reach < least then
+			least = reach
+			-- Solid at the bottom (the side foot - ends[1]) and at the back; the right angle is at the foot
+			best = (
+				{
+					shape = "wedge",
+					group = "surface",
+					style = style,
+					position = foot + (back * length + up * height) / 2 - normal * (thickness / 2),
+					right = vector.cross(up, -back),
+					up = up,
+					back = -back,
+					size = vector.create(thickness, height, length),
+				} :: any
+			) :: Primitive
+		end
+	end
+	if best then
+		table.insert(out, best)
+	else
+		for _, part in Primitives.triangle(style, p, q, corner, thickness) do
+			table.insert(out, part)
+		end
+	end
+end
+
+-- Pavement between the lateral positions ua (left) and ub (right), given at both stations.
+local function addPanel(
+	out: Out,
+	road: RoadTypes.Road,
+	s0: number,
+	s1: number,
+	ua: { number },
+	ub: { number },
+	thickness: number
+): Face?
+	local a0, a1 = surfaceAt(road, s0, ua[1]), surfaceAt(road, s1, ua[2])
+	local b0, b1 = surfaceAt(road, s0, ub[1]), surfaceAt(road, s1, ub[2])
+	local style, surface = road.class.style, surfaceId(road)
+	local box = strip(out, "surface", style, a0, a1, b0, b1, thickness, surface)
+	if not box then
+		return nil
+	end
+	local face: Face = { point = box.position + box.up * (box.size.y / 2), normal = box.up }
+	local worst = 0
+	for _, p in { a0, a1, b0, b1 } do
+		worst = math.max(worst, math.abs(heightOn(face, p.x, p.z) - p.y))
+		-- A corner outside of the box leaves a crack
+		local d = p - face.point
+		if
+			math.abs(vector.dot(d, box.back)) > box.size.z / 2 + 0.005
+			or math.abs(vector.dot(d, box.right)) > box.size.x / 2 + 0.05
+		then
+			worst = math.huge
+		end
+	end
+	-- The box is as long as its longer edge; at the shorter one it reaches into the neighbours.
+	for _, edge in { { a0, a1 } :: { any }, { b0, b1 } :: { any } } do
+		local first, last = edge[1] :: vector, edge[2] :: vector
+		local spare = (box.size.z - vector.magnitude(last - first)) / 2
+		if spare > 0.05 then
+			local side = if first == a0 then ua else ub
+			for _, p in { surfaceAt(road, s0 - spare, side[1]), surfaceAt(road, s1 + spare, side[2]) } do
+				worst = math.max(worst, heightOn(face, p.x, p.z) - p.y)
+			end
+		end
+	end
+	if worst <= SEAM then
+		return face
+	end
+	table.remove(out)
+	-- Of the two ways to fold the piece the one closer to the road in the middle
+	local middle = surfaceAt(road, (s0 + s1) / 2, (ua[1] + ua[2] + ub[1] + ub[2]) / 4).y
+	local p, q, left, right = a0, b1, a1, b0
+	if math.abs((a1.y + b0.y) / 2 - middle) < math.abs((a0.y + b1.y) / 2 - middle) then
+		p, q, left, right = b0, a1, a0, b1
+	end
+	local first = #out + 1
+	addTriangle(out, style, p, q, left, thickness)
+	addTriangle(out, style, p, q, right, thickness)
+	for i = first, #out do
+		out[i].surface, out[i].smooth = surface, SMOOTH
+	end
+	local fold = q - p
+	local d = right - p
+	local one, two = upNormal(p, q, right), upNormal(p, q, left)
+	if fold.x * d.z - fold.z * d.x < 0 then
+		one, two = two, one
+	end
+	return { point = p, normal = one, fold = fold, other = two }
+end
 
 local function addPavement(out: Out, road: RoadTypes.Road, ground: Ground.Ground, s0: number, s1: number): Facet
 	local l0, r0 = RoadSurface.widths(road.surface, s0)
@@ -132,18 +277,17 @@ local function addPavement(out: Out, road: RoadTypes.Road, ground: Ground.Ground
 		gap = math.max(gap, p.y - Ground.height(ground, p.x, p.z))
 	end
 	local thickness = if gap > 1.2 and not structureAt(road, (s0 + s1) / 2) then gap + 0.5 else PAVEMENT
-	local style = road.class.style
 	-- Superelevated curves are flat across, a straight road has a crown.
 	local share = l0 / (l0 + r0)
 	local flat = math.abs(a0.y + (b0.y - a0.y) * share - c0.y) < 0.015
 		and math.abs(a1.y + (b1.y - a1.y) * share - c1.y) < 0.015
 	if flat then
-		return { s1 = s1, left = strip(out, "surface", style, a0, a1, b0, b1, thickness, surfaceId(road)) }
+		return { s1 = s1, left = addPanel(out, road, s0, s1, { -l0, -l1 }, { r0, r1 }, thickness) }
 	end
 	return {
 		s1 = s1,
-		left = strip(out, "surface", style, a0, a1, c0, c1, thickness, surfaceId(road)),
-		right = strip(out, "surface", style, c0, c1, b0, b1, thickness, surfaceId(road)),
+		left = addPanel(out, road, s0, s1, { -l0, -l1 }, { JOINT, JOINT }, thickness),
+		right = addPanel(out, road, s0, s1, { -JOINT, -JOINT }, { r0, r1 }, thickness),
 	}
 end
 
@@ -308,9 +452,8 @@ local function addPaint(out: Out, net: RoadTypes.Network, edge: RoadTypes.Edge, 
 		local function at(s: number, u: number): vector
 			local p = surfaceAt(road, s, u)
 			local rise = -math.huge
-			for _, box in { below or other, other or below } do
-				local top = box.position + box.up * (box.size.y / 2)
-				rise = math.max(rise, vector.dot(top - p, box.up) / box.up.y)
+			for _, face in { below or other, other or below } do
+				rise = math.max(rise, heightOn(face, p.x, p.z) - p.y)
 			end
 			return p + Y * (rise + PAINT)
 		end
@@ -348,6 +491,81 @@ local function addPaint(out: Out, net: RoadTypes.Network, edge: RoadTypes.Edge, 
 	end
 end
 
+-- Height of a road, junction or lot at a point, if there is one near this height.
+local function floorAt(net: RoadTypes.Network, p: vector): number?
+	local y = RoadSurface.sample(net.field, p.x, p.y + 1.5, p.z, RoadSurface.newHint())
+	return if y and math.abs(y - p.y) < 2 then y else nil
+end
+
+local function within(outline: { vector }, p: vector): boolean
+	local result = false
+	local a = outline[#outline]
+	for _, b in outline do
+		if (a.z > p.z) ~= (b.z > p.z) and p.x < (b.x - a.x) * (p.z - a.z) / (b.z - a.z) + a.x then
+			result = not result
+		end
+		a = b
+	end
+	return result
+end
+
+-- Without every other point of the kerb arcs: the floor then reaches a little below the sidewalk.
+local function coarse(outline: { vector }): { vector }
+	local result: { vector } = {}
+	local n = #outline
+	local dropped = false
+	for i, p in outline do
+		local before, after = outline[(i - 2) % n + 1], outline[i % n + 1]
+		local d = after - before
+		local length = math.sqrt(d.x * d.x + d.z * d.z)
+		-- Distance of the point from the straight line between its neighbours, positive if the line lies outside
+		local off = if length > 0 then (d.x * (p.z - before.z) - d.z * (p.x - before.x)) / length else 0
+		dropped = not dropped and i > 1 and off > 0.005 and off < HIDDEN
+		if not dropped then
+			table.insert(result, p)
+		end
+	end
+	return result
+end
+
+-- Where a road ends at an obtuse angle, its outer corner lies beside the junction floor: pave it.
+local function addRoadEnd(out: Out, net: RoadTypes.Network, node: RoadTypes.Node, arm: RoadTypes.Arm)
+	local edge = net.edges[arm.edge]
+	local road = net.roads[edge.road]
+	local s0 = if arm.atStart then edge.s0 else edge.s1 - arm.trim
+	local s1 = s0 + arm.trim
+	for _, side in { -1, 1 } do
+		local from, to, depth = math.huge, -math.huge, 0
+		for k = 0, math.ceil(arm.trim * 2) do
+			local s = math.min(s0 + k / 2, s1)
+			local left, right = RoadSurface.widths(road.surface, s)
+			local limit = if side < 0 then left else right
+			for inset = 0.1, limit, 0.1 do
+				if within(node.outline, surfaceAt(road, s, side * (limit - inset))) then
+					break
+				end
+				from, to, depth = math.min(from, s), math.max(to, s), math.max(depth, inset)
+			end
+		end
+		if to > from then
+			from, to, depth = math.max(from - 0.5, s0), math.min(to + 0.5, s1), depth + 0.2
+			local l0, r0 = RoadSurface.widths(road.surface, from)
+			local l1, r1 = RoadSurface.widths(road.surface, to)
+			local outer = if side < 0 then { -l0, -l1 } else { r0, r1 }
+			local inner = { outer[1] - side * depth, outer[2] - side * depth }
+			local first = #out + 1
+			if side < 0 then
+				addPanel(out, road, from, to, outer, inner, PAVEMENT)
+			else
+				addPanel(out, road, from, to, inner, outer, PAVEMENT)
+			end
+			for i = first, #out do
+				out[i].position -= Y * 0.004 -- just below the floor it overlaps
+			end
+		end
+	end
+end
+
 local function addJunction(out: Out, net: RoadTypes.Network, node: RoadTypes.Node)
 	local n = #node.outline
 	if n < 3 then
@@ -362,8 +580,12 @@ local function addJunction(out: Out, net: RoadTypes.Network, node: RoadTypes.Nod
 		end
 		town = town or class.sidewalk > 0 or class.id == "street" or class.id == "alley"
 	end
-	for i, a in node.outline do
-		local b = node.outline[i % n + 1]
+	for _, arm in node.arms do
+		addRoadEnd(out, net, node, arm)
+	end
+	local floor = if town then coarse(node.outline) else node.outline
+	for i, a in floor do
+		local b = floor[i % #floor + 1]
 		if
 			vector.magnitude(b - a) > 0.02
 			and vector.magnitude(vector.cross(a - node.position, b - node.position)) > 0.01
@@ -374,6 +596,9 @@ local function addJunction(out: Out, net: RoadTypes.Network, node: RoadTypes.Nod
 				table.insert(out, part)
 			end
 		end
+	end
+	for i, a in node.outline do
+		local b = node.outline[i % n + 1]
 		-- Kerb corners: everything of the outline that is not the mouth of an arm
 		local middle = (a + b) / 2 - node.position
 		local mouth = false
@@ -389,26 +614,57 @@ local function addJunction(out: Out, net: RoadTypes.Network, node: RoadTypes.Nod
 			if vector.dot(outward, middle) < 0 then
 				outward = -outward
 			end
-			local flat = if town then 2.5 else 0
-			local function ring(kind: string, from: number, to: number, y0: number, y1: number)
-				local part = strip(
-					out,
-					"surface",
-					kind,
-					a + outward * from + Y * y0,
-					b + outward * from + Y * y0,
-					a + outward * to + Y * y1,
-					b + outward * to + Y * y1,
-					0.4
-				)
-				if part and kind == "verge" then
-					part.surface = "grass"
+			-- How far the strip beside the kerb may reach from a point of the outline before it meets other pavement
+			local function room(p: vector): number
+				for distance = 0.1, SIDEWALK + VERGE, 0.25 do
+					if floorAt(net, p + outward * distance) then
+						return distance - 0.1
+					end
 				end
+				return SIDEWALK + VERGE
 			end
-			if flat > 0 then
+			local pieces = math.max(1, math.ceil(vector.magnitude(d)))
+			local free: { number } = {}
+			local whole = true
+			for k = 0, 2 * pieces do
+				-- Not in the corner itself: the pavement of the next arm begins there
+				free[k] = room(a + d * math.clamp(k / (2 * pieces), 0.02, 0.98))
+				whole = whole and free[k] >= SIDEWALK + VERGE
+			end
+			if whole then
+				pieces = 1
+			end
+			for k = 0, pieces - 1 do
+				local reach = if whole
+					then SIDEWALK + VERGE
+					else math.min(free[2 * k], free[2 * k + 1], free[2 * k + 2])
+				local p, q = a + d * (k / pieces), a + d * ((k + 1) / pieces)
+				local function ring(kind: string, from: number, to: number, y0: number, y1: number)
+					if to > reach then
+						y1 = y0 + (y1 - y0) * (reach - from) / (to - from)
+						to = reach
+					end
+					if to - from < 0.1 then
+						return
+					end
+					local part = strip(
+						out,
+						"surface",
+						kind,
+						p + outward * from + Y * y0,
+						q + outward * from + Y * y0,
+						p + outward * to + Y * y1,
+						q + outward * to + Y * y1,
+						0.4
+					)
+					if part and kind == "verge" then
+						part.surface = "grass"
+					end
+				end
+				local flat = if town then SIDEWALK else 0
 				ring("sidewalk", 0, flat, KERB, KERB + 0.03)
+				ring("verge", flat, flat + VERGE, if town then KERB else -0.02, -VERGE_DROP)
 			end
-			ring("verge", flat, flat + VERGE, if town then KERB else -0.02, -VERGE_DROP)
 		end
 	end
 end

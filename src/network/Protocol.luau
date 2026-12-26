@@ -33,6 +33,9 @@ Protocol.WORLD_FOLDER = "ProvingGround"
 Protocol.VEHICLE_FOLDER = "Vehicles"
 Protocol.TRAFFIC_FOLDER = "TrafficWrecks"
 
+Protocol.ATTRIBUTE_WEATHER = "WeatherSeed" -- on the remotes folder; missing = dry, 20 degrees, midday
+Protocol.ATTRIBUTE_WEATHER_SHIFT = "WeatherShift" -- s added to the shared time, for tests
+
 -- m around a placed car that traffic leaves at once, on the server and on the screen of its driver
 function Protocol.clearance(reason: unknown): number
 	if reason == "released" then

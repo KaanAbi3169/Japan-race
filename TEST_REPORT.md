@@ -5,31 +5,32 @@ A pass below means the pure Luau code behaves as tested in the plain `luau` CLI,
 
 ## Full check with the first district, 2026-12-25
 
-`tools/check.sh` on a clean export of the commit that carries this report (cloud container, Linux). One formatting difference in a test file was corrected afterwards and the formatter run again.
+`tools/check.sh` on a clean export of the commit that carries this report (cloud container, Linux).
 
 | Stage | Result |
 |---|---|
 | Types of pure packages, format, lint | passed |
 | Rojo build and type check against the Roblox API definitions | passed |
-| Headless scenarios against a stand-in for the Roblox API | 280 checks passed, 0 failed |
+| Headless scenarios against a stand-in for the Roblox API | 300 checks passed, 0 failed |
 
 The stand-in is our own model of the engine. It finds wrong API use and broken wiring, it does not prove behaviour on Roblox.
 Its scenarios include a new player, buying and tuning a car, repair, a complete quarter mile race with prize, saving, a refused
-data store, a profile taken over by another server, shutdown, all places of the district and a complete race on the town circuit steered
-through the touch controls.
+data store, a profile taken over by another server, shutdown, all places of the district, a complete race on the town circuit steered
+through the touch controls, a crash with traffic seen by two players, the street map, and rain at night against a dry day.
 
 | Package | Passed | Failed |
 |---|---|---|
 | core | 100 | 0 |
 | damage | 62 | 0 |
 | localization, shared | 7 | 0 |
-| network | 41 | 0 |
+| network | 45 | 0 |
 | physics | 69 | 0 |
 | profile | 56 | 0 |
-| race | 35 | 0 |
+| race | 37 | 0 |
+| traffic view against the stand-in | 5 | 0 |
 | vehicles | 141 | 0 |
-| world (district included) | 84 | 0 |
-| **Total** | **655** | **0** |
+| world (district, traffic, weather, buildings) | 180 | 0 |
+| **Total** | **702** | **0** |
 
 ## Simulated performance of the first car
 

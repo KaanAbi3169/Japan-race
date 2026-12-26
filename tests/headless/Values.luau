@@ -561,6 +561,20 @@ function Values.setup(definitions: any): { [string]: any }
 			return udim2(udim(0, x or 0), udim(0, y or 0))
 		end,
 	})
+	local range = record("NumberRange", { "Min", "Max" })
+	G.NumberRange = statics("NumberRange", {
+		new = function(low, high)
+			return range(low, high or low)
+		end,
+	})
+	for _, name in { "NumberSequence", "ColorSequence" } do
+		local sequence = record(name, { "Keypoints" })
+		G[name] = statics(name, {
+			new = function(value)
+				return sequence(value)
+			end,
+		})
+	end
 	local font = record("Font", { "Family", "Weight", "Style" })
 	G.Font = statics("Font", {
 		fromEnum = function(item)

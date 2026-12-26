@@ -141,6 +141,16 @@ local function createRemotes(world: World.Id): { [string]: RemoteEvent | Unrelia
 		remotes[name] = remote
 	end
 	folder:SetAttribute(Protocol.ATTRIBUTE_WORLD, world)
+	-- The proving ground stays dry, its expected figures need that. Set on the workspace: a chosen weather anywhere.
+	local seed = workspace:GetAttribute(Protocol.ATTRIBUTE_WEATHER)
+	if type(seed) ~= "number" and world == "district" then
+		seed = math.random(1, 2 ^ 30)
+	end
+	if type(seed) == "number" then
+		local shift = workspace:GetAttribute(Protocol.ATTRIBUTE_WEATHER_SHIFT)
+		folder:SetAttribute(Protocol.ATTRIBUTE_WEATHER, seed)
+		folder:SetAttribute(Protocol.ATTRIBUTE_WEATHER_SHIFT, if type(shift) == "number" then shift else 0)
+	end
 	folder.Parent = ReplicatedStorage
 	return remotes
 end

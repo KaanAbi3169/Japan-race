@@ -266,9 +266,26 @@ end
 
 local latest: any
 -- Most scenarios measure on the proving ground; the game itself starts in the district.
-local function start(place: any, world: string?): any
+local WEATHER_SEED = 5
+
+local function dryDay(state: any): boolean
+	return state.daylight > 0.9 and not state.carLamps and state.waterDepth == 0 and state.rainIn > 600
+end
+
+-- The district has weather: `wanted` picks a moment, by default a dry day, so that times and distances compare.
+local function start(place: any, world: string?, wanted: ((any) -> boolean)?): any
 	local rig = Rig.new(place)
 	rig.server.workspace:SetAttribute("World", world or "proving_ground")
+	if world == "district" then
+		local weather = rig.server:require(rig.server.game, "@game/ReplicatedStorage/Redline/world/Weather")
+		local climate, shift = weather.new(WEATHER_SEED), 0
+		local now = rig.server.workspace:GetServerTimeNow()
+		while not (wanted or dryDay)(weather.at(climate, now + shift)) do
+			shift += 10
+		end
+		rig.server.workspace:SetAttribute("WeatherSeed", WEATHER_SEED)
+		rig.server.workspace:SetAttribute("WeatherShift", shift)
+	end
 	latest = rig
 	rig.peers = { rig.server }
 	local join = rig.join
@@ -1804,6 +1821,65 @@ scenario("district drive", function(place)
 	noErrors(rig)
 end)
 
+scenario("district garage", function(place)
+	-- The first thing every player does: out of the garage lot and down the street
+	local rig = start(place, "district")
+	local client = phone(rig, "phone", 101)
+	ready(rig, client)
+	local world, peer = worldOf(client), client.peer
+	local net = world.network
+	local network = peer:require(peer.game, "@game/ReplicatedStorage/Redline/world/roads/RoadNetwork")
+	local node
+	for _, lot in net.plan.lots do
+		if lot.id == net.plan.spawn.lot then
+			node = net.nodeById[lot.node]
+		end
+	end
+	local way = { node.position }
+	for _, lane in net.lanes do
+		local edge = net.edges[lane.edge]
+		if (if lane.direction > 0 then edge.from else edge.to) == node.index and #way == 1 then
+			local length = network.laneLength(net, lane)
+			for _, distance in { 5, 15, 30, 45 } do
+				table.insert(way, (network.lanePoint(net, lane, math.min(distance, length - 2))))
+			end
+		end
+	end
+	check("a lane leaves the lot", #way == 5, #way)
+	local strip, flat = press(client, nil, 0.5, 0.5), vector.create(1, 0, 1)
+	local gas = press(client, "touch.gas", 0.5, 0.6)
+	local pressed, at = true, 1
+	local took = rig:run(60, function()
+		local car = rig:car(client)
+		local aim = (way[at] - car.p) * flat
+		if vector.magnitude(aim) < 5 then
+			at += 1
+			if at > #way then
+				return true
+			end
+			aim = (way[at] - car.p) * flat
+		end
+		local side = vector.dot(aim, car.right) / math.max(vector.magnitude(aim), 1)
+		if vector.dot(aim, car.ahead) < 0 then
+			side = if side < 0 then -1 else 1
+		end
+		local x, y = point(client, nil, 0.5 + 0.42 * math.clamp(side * 2.5, -1, 1), 0.5)
+		Services.touch(peer, "Change", x, y, strip)
+		if (car.speed < 5) ~= pressed then
+			pressed = not pressed
+			if pressed then
+				gas = press(client, "touch.gas", 0.5, 0.6)
+			else
+				release(client, gas)
+			end
+		end
+		return false
+	end)
+	check("the car gets from the garage to the street", at > #way, `point {at} of {#way} after {f(took)} s`)
+	noCorrection(rig)
+	noErrors(rig)
+end)
+
 scenario("district kerb", function(place)
 	-- From the lane of a town street over the kerb onto the sidewalk
 	local rig = start(place, "district")
@@ -1816,7 +1892,7 @@ scenario("district kerb", function(place)
 		return rig:car(client).speed > 8
 	end)
 	release(client, gas)
-	local strip = press(client, nil, 0.5 - 0.42 * 0.25, 0.5) -- traffic keeps left, the kerb is on the left
+	local strip = press(client, nil, 0.5 - 0.42 * 0.4, 0.5) -- traffic keeps left, the kerb is on the left
 	local highest = 0
 	local world = worldOf(client)
 	local surface = client.peer:require(client.peer.game, "@game/ReplicatedStorage/Redline/world/roads/RoadSurface")
@@ -1835,6 +1911,95 @@ scenario("district kerb", function(place)
 	check("it stands on its wheels", rig:car(client).up.y > 0.9)
 	noCorrection(rig)
 	noErrors(rig)
+end)
+
+scenario("district weather", function(place)
+	local stops = {}
+	for _, wet in { false, true } do
+		local rig = start(
+			place,
+			"district",
+			if wet
+				then function(state)
+					return state.rain > 12 and state.waterDepth > 0.6 and state.daylight < 0.1
+				end
+				else nil
+		)
+		local client = phone(rig, "phone", 101)
+		local name = if wet then "rain at night" else "dry day"
+		check(`{name}: ready`, ready(rig, client))
+		goTo(rig, client, "bypass")
+		local gas = press(client, "touch.gas", 0.5, 0.05)
+		rig:run(30, function()
+			return rig:car(client).speed > 22
+		end)
+		release(client, gas)
+		local from = rig:car(client)
+		local brake = press(client, "touch.brake", 0.5, 0.05)
+		rig:run(15, function()
+			return rig:car(client).speed < 0.5
+		end)
+		release(client, brake)
+		stops[name] = vector.magnitude(rig:car(client).p - from.p) * (22 / from.speed) ^ 2
+
+		local world = client.peer.workspace.ProvingGround
+		local lit, lamps, shining, wetParts = 0, 0, 0, 0
+		for _, item in world:GetDescendants() do
+			if item:IsA("SpotLight") then
+				lamps += 1
+				lit += if item.Enabled then 1 else 0
+			elseif item:IsA("BasePart") and item.Name == "asphalt" then
+				wetParts += if item.Reflectance > 0 then 1 else 0
+			end
+		end
+		for _, item in client.peer.workspace:GetDescendants() do
+			if item:IsA("ParticleEmitter") and item.Enabled then
+				shining += 1
+			end
+		end
+		check(`{name}: street lamps`, lamps > 0 and (lit > lamps * 0.9) == wet, `{lit} of {lamps}`)
+		check(`{name}: the road looks wet or not`, (wetParts > 100) == wet, wetParts)
+		check(`{name}: falling rain`, (shining > 0) == wet, shining)
+
+		-- Head lamps by themselves, until the driver decides
+		local function beams(): number
+			local on = 0
+			for _, item in rig:car(client).model:GetDescendants() do
+				if item:IsA("SpotLight") and item.Enabled then
+					on += 1
+				end
+			end
+			return on
+		end
+		check(`{name}: head lamps by themselves`, (beams() > 0) == wet, beams())
+		tap(rig, client, "touch.lights")
+		rig:run(0.3)
+		check(`{name}: the button turns them over`, (beams() > 0) ~= wet, beams())
+
+		local glowing = 0
+		for _, item in client.peer.workspace:GetDescendants() do
+			if
+				item.Name == "Lens"
+				and item.Material == rig.place.G.Enum.Material.Neon
+				and item:IsDescendantOf(client.peer.workspace)
+			then
+				glowing += 1
+			end
+		end
+		if not wet then
+			goTo(rig, client, "station_square")
+			rig:run(1)
+			for _, item in client.peer.workspace:GetDescendants() do
+				if item.Name == "Lens" and item.Material == rig.place.G.Enum.Material.Neon then
+					glowing += 1
+				end
+			end
+			check("a signal is lit near the station", glowing > 0, glowing)
+		end
+		noErrors(rig)
+	end
+	local dry, wet = stops["dry day"], stops["rain at night"]
+	check("the wet road is longer to brake on", wet > dry * 1.1, `{f(dry)} m dry, {f(wet)} m wet from 22 m/s`)
 end)
 
 scenario("district map", function(place)

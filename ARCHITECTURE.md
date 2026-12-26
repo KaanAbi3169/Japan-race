@@ -73,6 +73,14 @@ Economy, checkpoints, results, ownership and persistent damage are always decide
   vehicle out of the simulation and spawns a wreck owned by that driver, which replaces the copy. A vehicle the server
   itself sees touching something becomes a wreck in the same way.
 * Streets of an event are closed from the first entry on its waiting list until the race is over.
+* Poles and housings of signals and crossings are server parts; lenses, barrier arms and the train are local parts that
+  follow the shared clock (`src/client/traffic/SignalView.luau`).
+
+### Weather
+
+`src/world/Weather.luau` computes hour, light, rain and water film from a seed and the shared time alone. The server names
+the seed once, after that nothing is sent. The same state goes to the tires (`ChassisAdapter.weather`) and to the picture
+(`src/client/weather`), so a road that is wet for the tires never looks dry. The proving ground stays dry.
 
 ## 5. Condition / damage contract
 

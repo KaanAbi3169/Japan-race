@@ -23,6 +23,7 @@ export type Primitive = {
 	water: number?, -- mm of standing water
 	smooth: { id: string, hint: number }?, -- analytic surface this part approximates
 	text: string?, -- sign text or localisation key
+	oneSided: boolean?, -- text on the front only: a sign on a wall
 }
 
 local Y = vector.create(0, 1, 0)

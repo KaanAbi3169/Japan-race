@@ -9,6 +9,7 @@ local Localization = require("./Localization")
 local Primitives = require("../world/Primitives")
 local Protocol = require("../network/Protocol")
 local SurfaceTags = require("./SurfaceTags")
+local SignalParts = require("../world/traffic/SignalParts")
 local Town = require("../world/buildings/Town")
 
 local WorldBuilder = {}
@@ -58,19 +59,23 @@ local STYLES: { [string]: Style } = {
 	mast = { color = rgb(96, 100, 106), material = Enum.Material.Metal },
 	lamp = { color = rgb(255, 238, 206), material = Enum.Material.Neon },
 }
-for name, style in Town.STYLES do
-	if STYLES[name] then
-		continue -- shared with the roads: street lamps
+local function add(styles: { [string]: any })
+	for name, style in styles do
+		if STYLES[name] then
+			continue -- shared with the roads: street lamps
+		end
+		local color = style.color
+		STYLES[name] = {
+			color = rgb(color[1], color[2], color[3]),
+			material = (Enum.Material :: any)[style.material],
+			transparency = style.transparency,
+			reflectance = style.reflectance,
+			damage = style.damage,
+		}
 	end
-	local color = style.color
-	STYLES[name] = {
-		color = rgb(color[1], color[2], color[3]),
-		material = (Enum.Material :: any)[style.material],
-		transparency = style.transparency,
-		reflectance = style.reflectance,
-		damage = style.damage,
-	}
 end
+add(Town.STYLES)
+add(SignalParts.STYLES)
 local UNKNOWN: Style = { color = rgb(255, 0, 255), material = Enum.Material.SmoothPlastic }
 
 -- Dark letters on light signs
@@ -79,8 +84,9 @@ local function textColor(background: Color3): Color3
 	return if light > 0.55 then rgb(24, 26, 32) else rgb(240, 242, 246)
 end
 
-local function addText(part: BasePart, text: string)
-	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+local function addText(part: BasePart, text: string, oneSided: boolean?)
+	local faces = if oneSided then { Enum.NormalId.Front } else { Enum.NormalId.Front, Enum.NormalId.Back }
+	for _, face in faces do
 		local gui = Instance.new("SurfaceGui")
 		gui.Face = face
 		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
@@ -147,7 +153,7 @@ function WorldBuilder.createPart(p: Primitives.Primitive): BasePart
 		part:SetAttribute(SurfaceTags.DAMAGE, style.damage)
 	end
 	if p.text then
-		addText(part, p.text)
+		addText(part, p.text, p.oneSided)
 	end
 	if p.style == "lamp" then
 		local light = Instance.new("SpotLight")

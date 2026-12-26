@@ -20,6 +20,7 @@ local Players = game:GetService("Players")
 local Protocol = require("../network/Protocol")
 local Signal = require("../core/Signal")
 local Vehicle = require("../physics/Vehicle")
+local Weather = require("../world/Weather")
 local World = require("../world/World")
 
 local ChassisAdapter = {}
@@ -32,6 +33,8 @@ type Fields = {
 	sim: Vehicle.Sim,
 	controls: PhysicsTypes.Controls,
 	env: PhysicsTypes.Environment,
+	weather: Weather.State?, -- nil = dry
+	exposure: number, -- share of the rain that reaches the road here
 	impacts: Signal.Signal<DamageTypes.Impact>, -- body frame, SI; pre-collision velocity
 	body: PhysicsTypes.BodyState, -- state before the current physics step
 	simulating: boolean, -- false while the car is anchored or gone, or physics is paused
@@ -93,6 +96,8 @@ function ChassisAdapter.new(
 			sim = Vehicle.new(spec, env),
 			controls = Vehicle.neutralControls(),
 			env = env,
+			weather = nil,
+			exposure = 1,
 			impacts = Signal.new(onError) :: Signal.Signal<DamageTypes.Impact>,
 			body = {
 				position = vector.zero,
@@ -143,7 +148,12 @@ function ChassisAdapter.before(self: ChassisAdapter, dt: number)
 	end
 	local body = self.body
 	readBody(root, body)
-	self.env.waterDepth = self._query.takeWater()
+	local standing = self._query.takeWater()
+	if self.weather then
+		Weather.apply(self.weather, self.exposure, standing, self.env)
+	else
+		self.env.waterDepth = standing
+	end
 	local force, torque = Vehicle.step(self.sim, body, self.controls, self._query.cast, self.env, dt)
 	self._force.Force = Convert.force(force)
 	self._torque.Torque = Convert.torque(torque)

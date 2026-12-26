@@ -4,7 +4,8 @@
 A small z-buffer renderer (numpy, Pillow), because Roblox Studio cannot run here. It shows shape, colour and
 proportion in evening sun, not the materials, light or streaming of the game.
 
-usage: render_town.py scene.txt output_directory [view ...]
+usage: render_town.py [--fast] scene.txt output_directory [view ...]
+--fast: half the resolution, for looking around
 """
 import math
 import sys
@@ -13,6 +14,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+FAST = "--fast" in sys.argv
+
 ROAD_COLORS = {
     "asphalt": (74, 75, 78), "asphalt_new": (60, 61, 65), "asphalt_worn": (92, 90, 87), "concrete": (142, 140, 134),
     "sidewalk": (150, 147, 140), "verge": (98, 108, 72), "line_white": (228, 226, 218), "line_yellow": (226, 176, 46),
@@ -20,11 +23,11 @@ ROAD_COLORS = {
 }
 SIGNS = {
     "bakery": "パン", "rice": "米", "barber": "理容", "tofu": "豆腐", "noodles": "そば", "coffee": "珈琲", "books": "本",
-    "hardware": "金物", "bicycles": "自転車", "liquor": "酒", "clinic": "医院", "pharmacy": "薬", "laundry": "洗濯",
+    "hardware": "金物", "bicycles": "自転車", "liquor": "酒", "clinic": "医院", "pharmacy": "薬", "laundry": "クリーニング",
     "flowers": "花", "greengrocer": "青果", "electrics": "電器", "watches": "時計", "tea": "お茶", "sweets": "和菓子",
     "stationery": "文具", "diner": "食堂", "tailor": "仕立", "name": "よりみち", "parking": "P", "station": "駅",
     "taxi": "タクシー", "bodywork": "板金塗装", "tyres": "タイヤ", "engine": "自動車整備", "electric_repair": "電装",
-    "inspection": "車検", "north": "北倉庫", "river": "川倉庫", "market": "市場倉庫",
+    "inspection": "車検", "north": "北倉庫", "river": "川岸倉庫", "market": "市場倉庫",
 }
 SUN = np.array([0.55, 0.62, 0.56])
 SUN = SUN / np.linalg.norm(SUN)
@@ -45,12 +48,13 @@ def font(size):
 
 class Scene:
     def __init__(self, path):
-        self.styles, self.parts, self.ground, self.views = {}, [], [], []
+        self.styles, self.parts, self.ground, self.views, self.hidden = {}, [], [], [], {"barrier_collider"}
         self.plots, self.entrances, self.roads, self.corridors = [], [], [], []
         for line in Path(path).read_text().splitlines():
             f = line.split(" ")
             if f[0] == "S":
                 self.styles[f[1]] = (tuple(int(v) for v in f[2:5]), f[5] == "1")
+                self.hidden |= {f[1]} if float(f[6]) >= 1 else set()
             elif f[0] in "PR":
                 self.parts.append((f[0], f[1], f[2], f[3], np.array([float(v) for v in f[4:19]]).reshape(5, 3), f[19]))
             elif f[0] == "G":
@@ -74,6 +78,8 @@ class Scene:
     def polygons(self):
         """(corners, normal, colour, glowing, text, flat) with corners in order"""
         for kind, shape, group, style, m, text in self.parts:
+            if style in self.hidden:
+                continue
             p, r, u, b, size = m
             axes = np.array([r, u, b])
             color, glow = self.color(kind, style)
@@ -156,7 +162,7 @@ def view(scene, polygons, name, camera, target):
     right = np.cross(forward, [0, 1, 0])
     right /= np.linalg.norm(right)
     basis = np.array([right, np.cross(right, forward), forward])
-    ss, width, height = 2, 1440, 810
+    ss, width, height = (1, 960, 540) if FAST else (2, 1440, 810)
     w, h = width * ss, height * ss
     focal = w / 2 / math.tan(math.radians(36))
     reach = 600
@@ -179,7 +185,7 @@ def view(scene, polygons, name, camera, target):
         shown.append(index)
 
     # Shadow map: the same raster seen from the sun, 260 m wide around a point in front of the camera
-    size, extent = 2600, 130 if down == 0 else 220
+    size, extent = 1300 if FAST else 2600, 130 if down == 0 else 220
     middle = eye + forward * extent * 0.75
     sr = np.cross(SUN, [0, 1, 0])
     sr /= np.linalg.norm(sr)
@@ -315,6 +321,7 @@ def plan(scene, target):
 
 
 def main():
+    sys.argv = [a for a in sys.argv if a != "--fast"]
     scene, target = Scene(sys.argv[1]), Path(sys.argv[2])
     target.mkdir(parents=True, exist_ok=True)
     wanted = sys.argv[3:]

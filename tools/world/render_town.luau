@@ -135,6 +135,35 @@ for _, b in town.buildings do
 		print(`V {kind} {eye.x} {b.plot.street + 1.5} {eye.z} {look.x} {look.z} -4 0`)
 	end
 end
+-- Close views: outside stairs, station square, platform, a forecourt behind a sidewalk
+local function look(name: string, eye: vector, target: vector)
+	local way = target - eye
+	local down = -math.deg(math.atan2(way.y, math.sqrt(way.x ^ 2 + way.z ^ 2)))
+	print(`V {name} {eye.x} {eye.y} {eye.z} {way.x} {way.z} {down} 0`)
+end
+local done: { [string]: boolean } = {}
+for _, b in town.buildings do
+	local plot = b.plot
+	local function at(x: number, y: number, z: number): vector
+		return plot.front + plot.right * x - b.facing * z + vector.create(0, b.floor - plot.front.y + y, 0)
+	end
+	local name = if b.use == "apartment" then `stairs{b.storeys}` else b.use
+	if done[name] then
+		continue
+	end
+	done[name] = true
+	if b.use == "apartment" then
+		look(name, at(11, 3.2, -9), at(0, 2.6, 3))
+	elseif b.use == "station" then
+		look("square", at(22, 1.6, 1), at(-6, 0.6, 26))
+		look("bays", at(6, 1.7, 7), at(16, 0, 17))
+		look("platform", at(22, 5, 59), at(2, 0.5, 66))
+	elseif b.use == "store" then
+		look("forecourt", at(-15, 1.6, -5), at(4, 0, 9))
+	elseif b.use == "warehouse" then
+		look("ramp", at(-16, 1.6, -5), at(4, 0.4, 5))
+	end
+end
 for _, road in net.roads do
 	local points = {}
 	for s = 0, road.alignment.length, 4 do

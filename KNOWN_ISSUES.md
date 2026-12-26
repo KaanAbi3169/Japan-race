@@ -34,8 +34,16 @@ No device has been measured and no baseline device is chosen. The numbers in `PE
 
 ## Tight left turn at street_middle
 
-The left turn from `street_west` into `middle_street` puts a tire of the widest car up to 1 cm over the kerb.
-**Next:** a slightly wider turn in `src/world/roads/Junctions.luau` and a swept path test for left turns.
+Vehicles that keep both axles on their path, as traffic does, clear the kerb. A rear axle that trails freely still cuts
+it by 0.36 m (hero car) or 0.90 m (bus): a player has to swing out.
+
+## Weather
+
+* How night, rain and wet roads look, and what recolouring some thousand parts costs on a phone, is unknown.
+  **NOT RUN IN STUDIO.**
+* Reference times and prizes of races were computed for a dry road; a race in the rain is harder for the same prize.
+* Terrain, paint and buildings do not look wet. Rain has no sound and tires throw no spray.
+* The train and the barriers of the crossings cannot be hit.
 
 ## The district is untested in the engine
 

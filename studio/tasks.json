@@ -1322,8 +1322,13 @@
     "Shown water equals simulated water.",
     "Same state for all players."
    ],
-   "status": "in_progress",
-   "evidence": [],
+   "status": "in_review",
+   "evidence": [
+    "src/world/Weather.luau",
+    "src/client/weather/WeatherView.luau",
+    "tests/world_weather.spec.luau",
+    "docs/world-design/weather.md"
+   ],
    "blocker": null,
    "acceptedBy": null
   },

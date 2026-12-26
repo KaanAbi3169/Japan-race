@@ -6,7 +6,8 @@
 	Junction: every signal group in turn: green, amber, all red. All junctions share CYCLE; the offset of a junction is the
 	travel time along its main road, which gives a green wave in the direction of rising arc length.
 	Crossing: open, warning (bell, barrier still up: only who cannot stop any more may pass), closed.
-	Trains run by timetable on the rail corridor, one track per direction, on the left.
+	Trains run by timetable on the single track in the middle of the rail corridor. Services of both directions share
+	it: their runs must not overlap (tests/world_traffic_signals.spec).
 ]]
 local Alignment = require("../roads/Alignment")
 local RoadTypes = require("../roads/RoadTypes")
@@ -30,10 +31,10 @@ Signals.AMBER = 3
 Signals.ALL_RED = 2
 Signals.TRAIN_SPEED = 22 -- m/s
 Signals.TRAIN_LENGTH = 54 -- m, three cars
-Signals.TRACK_OFFSET = 1.9 -- m left of the corridor axis, in driving direction
 Signals.WARNING = 5 -- s from the first bell until the crossing counts as closed
 Signals.CLOSE_BEFORE = 25 -- s from the first bell until the train arrives
 Signals.OPEN_AFTER = 3 -- s after its last axle
+Signals.LOWERING = 4 -- s the barrier arm needs to come down, once the crossing counts as closed
 
 local MAIN_SHARE = { bypass = 0.64 } :: { [string]: number }
 local ZONE = 5 -- m, half length of track that belongs to a crossing
@@ -44,7 +45,7 @@ function Signals.new(net: RoadTypes.Network, services: { Service }?): Program
 		crossings = {},
 		services = services or {
 			{ direction = 1, period = 240, offset = 20 },
-			{ direction = -1, period = 240, offset = 130 },
+			{ direction = -1, period = 240, offset = 141 },
 		},
 		rail = nil,
 	}
@@ -107,25 +108,38 @@ function Signals.aspect(program: Program, node: number, group: number, time: num
 	return "red", Signals.CYCLE - into
 end
 
-function Signals.barrier(program: Program, node: number, time: number): Barrier
+-- Seconds since the bell of the train that occupies or announces itself at a crossing, and until the crossing opens.
+local function announced(program: Program, node: number, time: number): (number?, number)
 	local crossing, rail = program.crossings[node], program.rail
-	if not crossing or not rail then
-		return "open"
-	end
-	local result: Barrier = "open"
-	for _, service in program.services do
-		local distance = if service.direction > 0 then crossing.s else rail.alignment.length - crossing.s
-		local arrival = service.offset + (distance - ZONE) / Signals.TRAIN_SPEED
-		local since = (time - arrival + Signals.CLOSE_BEFORE) % service.period
-		local passing = (2 * ZONE + Signals.TRAIN_LENGTH) / Signals.TRAIN_SPEED
-		if since < Signals.CLOSE_BEFORE + passing + Signals.OPEN_AFTER then
-			if since >= Signals.WARNING then
-				return "closed"
+	local since: number?, left = nil, 0
+	if crossing and rail then
+		for _, service in program.services do
+			local distance = if service.direction > 0 then crossing.s else rail.alignment.length - crossing.s
+			local arrival = service.offset + (distance - ZONE) / Signals.TRAIN_SPEED
+			local t = (time - arrival + Signals.CLOSE_BEFORE) % service.period
+			local passing = (2 * ZONE + Signals.TRAIN_LENGTH) / Signals.TRAIN_SPEED
+			local total = Signals.CLOSE_BEFORE + passing + Signals.OPEN_AFTER
+			if t < total then
+				since = math.max(since or 0, t)
+				left = math.max(left, total - t)
 			end
-			result = "warning"
 		end
 	end
-	return result
+	return since, left
+end
+
+function Signals.barrier(program: Program, node: number, time: number): Barrier
+	local since = announced(program, node, time)
+	return if not since then "open" elseif since >= Signals.WARNING then "closed" else "warning"
+end
+
+-- Position of the barrier arms: 0 = upright, 1 = across the road. They rise while the crossing still counts as closed.
+function Signals.arm(program: Program, node: number, time: number): number
+	local since, left = announced(program, node, time)
+	if not since then
+		return 0
+	end
+	return math.clamp(math.min((since - Signals.WARNING) / Signals.LOWERING, left / Signals.OPEN_AFTER), 0, 1)
 end
 
 --[[

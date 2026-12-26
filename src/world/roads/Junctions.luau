@@ -172,8 +172,10 @@ function Junctions.controls(p0: vector, a: vector, p3: vector, b: vector): (vect
 	local m = (d.x * b.z - d.z * b.x) / cross
 	local n = (a.x * d.z - a.z * d.x) / cross
 	-- Both control points keep the same distance from that corner: straight ahead first, then an even curve. A share of
-	-- 0.55 would be a circular arc; left turns swing wider, or the rear wheel would cut across the kerb.
-	local rest = math.max(math.min(m, n), 0.5) * (if turn > 0 then 0.4 else 0.45)
+	-- 0.55 would be a circular arc; left turns swing wider, or the rear wheel would cut across the kerb. The kerb of a turn
+	-- of less than 90 degrees reaches furthest into it, and there is room to steer around it.
+	local share = if turn > 0 then math.clamp(0.4 - (math.rad(90) - turn), 0.33, 0.4) else 0.45
+	local rest = math.max(math.min(m, n), 0.5) * share
 	return p0 + a * (math.max(m, 0.5) - rest), p3 - b * (math.max(n, 0.5) - rest)
 end
 

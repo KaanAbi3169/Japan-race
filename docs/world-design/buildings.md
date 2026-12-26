@@ -1,6 +1,7 @@
 # First district: buildings and street furniture
 
-State: generated data, tested offline. NOT RUN IN STUDIO, not yet part of the built world, not reviewed.
+State: generated data, tested offline. part of `World.build`. NOT RUN IN STUDIO. Reworked after a rejected review; the new
+state is not yet accepted.
 Code: `src/world/buildings`. Test: `tests/world_buildings.spec.luau`. Pictures: `tools/world/render_town.sh`, output in
 `build/town` (plan, street views, one view per kind of building).
 
@@ -17,13 +18,26 @@ local town = Town.generate(net, function(x, z) return Ground.height(ground, x, z
 | `town.plots` | all plots, also the empty ones |
 | `Town.STYLES` | per style: `color` {r, g, b}, `material` (name in `Enum.Material`), `damage`, `transparency` |
 
-What the integration has to do:
+For the integration:
 
-* Add `Town.STYLES` to the styles of `WorldBuilder`. Damage classes: `wall`, `pole`. `lamp` exists there already and
-  gets a real light; `line_yellow` comes from there.
-* Group `marking` is paving: it lies 2 to 7 cm above the terrain (up to 12 cm more where the ground is uneven) and does
-  not collide. Cars stand on the terrain below.
+* Damage classes in the styles: `wall`, `pole`, `guardrail`, `ground`. `lamp` gets a real light in `WorldBuilder`.
+* Group `surface` is solid ground to drive or stand on: forecourts (`asphalt`, `concrete`, `gravel`) and plinths.
+* `wall_collider` is invisible, 1.2 m deep, and stands behind the thin garden walls.
+* Wall signs carry `oneSided = true`: their back is inside the wall. `Primitives` and `WorldBuilder` do not use it yet.
 * Bodies start 0.7 m below the lowest ground of the plot.
+
+## Forecourts
+
+Each forecourt is one solid terrace. Its front edge meets the outer edge of the sidewalk or, where there is only a verge,
+the pavement (tolerance 7 cm, streets are curved). Sideways it follows the street; inwards it falls 1 % or rises just
+enough to stay 4 cm above the terrain, at most 6 %. Steepest slope in the town: 2.8 %. Its sides reach into the ground.
+Bay lines lie 1.2 cm above it. The kerb of the sidewalk itself (0.15 m) is not lowered: that belongs to the road parts.
+
+## Outside stairs
+
+Flight 4.1 m long and 2.8 m high in front of the gallery, landing 1 m at its upper end, open towards the gallery,
+handrails on both sides. In houses with three storeys the second flight starts from a lower landing above the first
+one. The test walks from the street to every door.
 
 ## Plot rules
 
@@ -36,7 +50,7 @@ What the integration has to do:
 | Ground below or above the road | at most 1.2 m, otherwise no plot (embankments, bridges) |
 | Density | full up to 90 m from the station, fading over the next 210 m |
 | Order | landmarks, then streets from the station outwards, country roads last |
-| Part limit | from 5150 building parts on, the remaining plots stay fields |
+| Part limit | from 5300 building parts on, the remaining plots stay fields |
 
 Plots follow from the network. If a road moves, plots move or disappear; nothing has fixed coordinates.
 
@@ -46,17 +60,17 @@ Module 0.91 m (half a ken) for the main bodies, storey 2.8 m, shop floor 3.2 m. 
 
 | Use | Buildings | Parts each | Solid parts, all |
 |---|---|---|---|
-| apartment | 14 | 32.8 | 14 |
-| house | 95 | 19.2 | 170 |
-| parking | 21 | 19.3 | 0 |
-| shop | 91 | 20.1 | 91 |
-| shrine | 1 | 33.0 | 5 |
-| station | 1 | 53.0 | 2 |
+| apartment | 14 | 47.9 | 28 |
+| house | 95 | 20.0 | 170 |
+| parking | 21 | 18.6 | 58 |
+| shop | 91 | 20.2 | 101 |
+| shrine | 1 | 33.0 | 8 |
+| station | 1 | 55.0 | 8 |
 | store | 3 | 35.0 | 6 |
-| warehouse | 5 | 14.0 | 5 |
-| workshop | 11 | 20.6 | 11 |
+| warehouse | 5 | 13.6 | 5 |
+| workshop | 11 | 19.8 | 11 |
 
-5679 primitives, 486 of them solid; 283 plots, 242 buildings, 20.7 parts per building, 675 parts of street furniture
+5937 primitives, 577 of them solid; 283 plots, 242 buildings, 21.8 parts per building, 662 parts of street furniture
 
 | Use | Frontage, depth m | Recognised by |
 |---|---|---|
@@ -71,11 +85,13 @@ Module 0.91 m (half a ken) for the main bodies, storey 2.8 m, shop floor 3.2 m. 
 | Shrine | 24, 34 | gate, lanterns, hall |
 
 Along the streets: utility poles with wires, lamps on main streets, small lamps on the poles of side streets, and one
-large gate over the approach to the shrine (6.6 m to the lintel, 5.1 m to the tie beam).
+large gate over the approach to the shrine (6.1 m to the lintel, about 4.7 m to the tie beam). A pole moves up to 9 m if its
+wires would come within 0.4 m of a building; if that does not help, the span stays without wires.
 
 ## Repetition
 
-A design is drawn again (60 tries) while something of the same use nearby has the same facade within 160 m, the same
+A design is drawn again (60 tries) while something of the same use nearby has the same facade within 160 m or anywhere
+on the same street, the colour of awning and sign not counted, the same sign within 60 m, the same
 wall, storeys and roof within 70 m, or the same wall within 26 m. The test compares the parts themselves, also mirrored.
 The three stores are one chain and look alike; they stand more than 300 m apart.
 
@@ -93,8 +109,8 @@ Proposals, nothing is built for them yet.
 
 ## Sign texts
 
-Keys are not in the localisation files yet. Until they are, signs show whatever `Localization.text` returns for a
-missing key. All names are inventions; a trademark check of the store name has not been done.
+The keys are in `src/roblox/Localization.luau`. All names are inventions; a trademark check of the store name has not
+been done.
 
 | Key | German | English | Japanese |
 |---|---|---|---|
@@ -110,7 +126,7 @@ missing key. All names are inventions; a trademark check of the store name has n
 | `sign.shop.liquor` | Getränke | Drinks | 酒 |
 | `sign.shop.clinic` | Praxis | Clinic | 医院 |
 | `sign.shop.pharmacy` | Apotheke | Pharmacy | 薬 |
-| `sign.shop.laundry` | Reinigung | Laundry | 洗濯 |
+| `sign.shop.laundry` | Reinigung | Laundry | クリーニング |
 | `sign.shop.flowers` | Blumen | Flowers | 花 |
 | `sign.shop.greengrocer` | Gemüse | Greengrocer | 青果 |
 | `sign.shop.electrics` | Elektro | Electrics | 電器 |
@@ -126,7 +142,7 @@ missing key. All names are inventions; a trademark check of the store name has n
 | `sign.garage.electric_repair` | Autoelektrik | Auto electrics | 電装 |
 | `sign.garage.inspection` | Prüfstelle | Inspection | 車検 |
 | `sign.warehouse.north` | Lager Nord | North depot | 北倉庫 |
-| `sign.warehouse.river` | Lager Fluss | River depot | 川倉庫 |
+| `sign.warehouse.river` | Lager Fluss | River depot | 川岸倉庫 |
 | `sign.warehouse.market` | Lager Markt | Market depot | 市場倉庫 |
 | `sign.apartment_a` | Haus Aoba | Aoba House | あおば荘 |
 | `sign.apartment_b` | Haus Minamo | Minamo House | みなも荘 |
@@ -143,6 +159,8 @@ missing key. All names are inventions; a trademark check of the store name has n
 
 * Fields between the streets are empty: no trees, crops or fences.
 * Side and back walls are plain; the detail is on the street side.
-* Outside stairs meet the gallery without an opening in its railing.
 * No interiors. Open workshop doors are dark panels.
-* Forecourts beside a sidewalk lie about 0.5 m below its top; whether a low car crosses that edge cleanly is untested.
+* Cars cross a 0.15 m kerb to reach forecourts beside a sidewalk.
+* Gaps of 1.0 to 2.4 m remain between some solid parts; a car can get wedged there.
+* With another seed the front edge of a forecourt in a curve can miss the pavement by up to 1 m, and the mix of
+  buildings can lack a kind. Only the default seed is checked.

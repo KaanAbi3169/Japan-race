@@ -54,6 +54,8 @@ export type Plot = {
 	width: number,
 	depth: number,
 	street: number, -- height of the paved edge in front of the plot
+	edges: { number }, -- the same in front of the corners at -right and +right
+	walk: number, -- m, sidewalk or verge between pavement and plot
 	sidewalk: boolean, -- does the road have one
 	toPavement: number, -- m from the front line to the paved edge
 	rect: Rect,
@@ -331,6 +333,12 @@ local function rectAt(
 		distance
 end
 
+local function edgeHeight(road: RoadTypes.Road, side: number, s: number): number
+	local at = math.clamp(s, 0, road.surface.length)
+	local left, right = RoadSurface.widths(road.surface, at)
+	return (RoadSurface.relief(road.surface, at, side * (if side < 0 then left else right)))
+end
+
 type Stretch = {
 	road: string,
 	zone: Zone,
@@ -446,6 +454,11 @@ function Plots.generate(net: RoadTypes.Network, height: Height?, seed: number?):
 					width = width,
 					depth = depth,
 					street = street,
+					edges = {
+						edgeHeight(road, side, s - side * width / 2),
+						edgeHeight(road, side, s + side * width / 2),
+					},
+					walk = Plots.walkway(road.class),
 					sidewalk = road.class.sidewalk > 0,
 					toPavement = distance,
 					rect = rect,

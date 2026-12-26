@@ -14,7 +14,7 @@ classes = {c["Name"]: c for c in dump["Classes"]}
 words = set(["DataModel", "Workspace", "Camera", "Player", "PlayerGui", "PlayerScripts", "InputObject", "Script",
              "LocalScript", "ModuleScript", "Lighting", "SoundService", "StarterGui", "Terrain"])
 for folder in ("src/client", "src/server", "src/roblox"):
-    for path in (ROOT / folder).glob("*.luau"):
+    for path in (ROOT / folder).rglob("*.luau"):
         words |= set(re.findall(r"\w+", path.read_text()))
 words |= set(re.findall(r'"\$className": "(\w+)"', (ROOT / "default.project.json").read_text()))
 used = sorted(w for w in words if w in classes)

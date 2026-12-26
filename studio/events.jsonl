@@ -61,3 +61,10 @@
 {"time": "2026-12-25T23:56:00Z", "agent": "urban-architecture-designer", "roles": ["RJ-036"], "task": "T-05-02", "event": "started", "note": "fixes for the town review"}
 {"time": "2026-12-25T23:56:00Z", "agent": "hero-car-artist", "roles": ["RJ-026", "RJ-027", "RJ-029"], "task": "T-04-03", "event": "handed_over", "note": "eight inspection points reworked, re-inspection started"}
 {"time": "2026-12-25T23:56:00Z", "agent": "main-session", "roles": ["RJ-005"], "task": "T-06-03", "event": "progress", "note": "traffic in server and client, crash hand-over tested in the stand-in"}
+{"time": "2026-12-26T00:12:27Z", "agent": "road-network-engineer", "roles": ["RJ-037"], "task": "T-05-03", "event": "handed_over", "note": "kerbs, seams, tests and left turn reworked, re-review started"}
+{"time": "2026-12-26T00:12:27Z", "agent": "traffic-qa-specialist", "roles": ["RJ-090"], "task": "T-06-03", "event": "rejected", "note": "queue behind a car near a stop line, braking without cause, untested priority, slow drain"}
+{"time": "2026-12-26T00:12:27Z", "agent": "traffic-ai-engineer", "roles": ["RJ-044"], "task": "T-06-03", "event": "started", "note": "rework after review; signal, barrier and train view handed over"}
+{"time": "2026-12-26T00:12:27Z", "agent": "weather-atmosphere-engineer", "roles": ["RJ-039"], "task": "T-05-04", "event": "handed_over", "note": "model, client view and tests written, wiring by the main session"}
+{"time": "2026-12-26T00:12:27Z", "agent": "asset-topology-inspector", "roles": ["RJ-087"], "task": "T-04-03", "event": "rejected", "note": "eight points fixed, open hole in both mirror shells"}
+{"time": "2026-12-26T00:12:27Z", "agent": "hero-car-artist", "roles": ["RJ-026", "RJ-027", "RJ-029"], "task": "T-04-03", "event": "started", "note": "closing the mirror shells"}
+{"time": "2026-12-26T00:21:41Z", "agent": "main-session", "roles": ["RJ-005"], "task": "T-05-04", "event": "progress", "note": "weather wired into server and client, dry day against rain at night tested in the stand-in"}
