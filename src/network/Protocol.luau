@@ -1,0 +1,70 @@
+--!strict
+-- Names, limits and argument checks of every remote. The server creates the instances.
+local GarageDesk = require("../profile/GarageDesk")
+
+local Protocol = {}
+
+Protocol.FOLDER = "RedlineRemotes"
+Protocol.READY = "Ready" -- client -> server: car and track are loaded, release me
+Protocol.RESET = "RequestReset" -- client -> server: (kind, station index?)
+Protocol.CAR_PLACED = "CarPlaced" -- server -> client: (reason, frame) the server moved the car, do the same
+Protocol.STATE = "DriverState" -- unreliable, client -> server: DriverState buffer
+Protocol.IMPACT = "Impact" -- client -> server: ImpactReport buffer (a claim)
+Protocol.DAMAGE = "Damage" -- server -> driver: (car model, damage Codec buffer)
+-- client -> server: ("view") or an action of GarageDesk.request (action, subject, detail?)
+-- server -> client: GarageUpdate
+Protocol.GARAGE = "Garage"
+-- client -> server: ("enter", event id) | ("leave"); server -> client: Director.Message or { phase = "refused", code }
+Protocol.RACE = "Race"
+Protocol.TRAFFIC = "Traffic" -- unreliable, server -> client: TrafficCodec buffer
+Protocol.TRAFFIC_HIT = "TrafficHit" -- client -> server: TrafficReport buffer (a claim)
+
+-- Attributes on a car model
+Protocol.ATTRIBUTE_VEHICLE = "VehicleId"
+Protocol.ATTRIBUTE_SETUP = "Setup" -- text of SetupCodec
+Protocol.ATTRIBUTE_OWNER = "OwnerUserId"
+Protocol.ATTRIBUTE_WORLD = "World"
+Protocol.ATTRIBUTE_STEER = "Steer"
+Protocol.ATTRIBUTE_BRAKE = "Brake"
+Protocol.ATTRIBUTE_LIGHTS = "Lights"
+Protocol.ATTRIBUTE_TRAFFIC = "TrafficId" -- on a wreck: the vehicle it was
+Protocol.CAR_TAG = "RedlineCar"
+Protocol.WORLD_FOLDER = "ProvingGround"
+Protocol.VEHICLE_FOLDER = "Vehicles"
+Protocol.TRAFFIC_FOLDER = "TrafficWrecks"
+
+Protocol.ATTRIBUTE_WEATHER = "WeatherSeed" -- on the remotes folder; missing = dry, 20 degrees, midday
+Protocol.ATTRIBUTE_WEATHER_SHIFT = "WeatherShift" -- s added to the shared time, for tests
+
+-- m around a placed car that traffic leaves at once, on the server and on the screen of its driver
+function Protocol.clearance(reason: unknown): number
+	if reason == "released" then
+		return 0
+	end
+	return if reason == "reset" or reason == "corrected" then 7 else 25
+end
+
+-- answer: to the action of the player; code nil = done
+export type GarageUpdate = {
+	garage: GarageDesk.View,
+	index: number?, -- performance index of the driven car; nil while it is being measured
+	rating: string?,
+	answer: { action: string, code: string? }?,
+}
+export type ResetKind = "upright" | "station"
+export type ResetRequest = { kind: ResetKind, station: number }
+
+function Protocol.parseReset(kind: unknown, station: unknown, stationCount: number): ResetRequest?
+	if kind == "upright" then
+		return { kind = "upright", station = 0 }
+	end
+	if kind == "station" and type(station) == "number" then
+		local index = station :: number
+		if index == math.floor(index) and index >= 1 and index <= stationCount then
+			return { kind = "station", station = index }
+		end
+	end
+	return nil
+end
+
+return table.freeze(Protocol)

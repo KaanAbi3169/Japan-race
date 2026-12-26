@@ -1,0 +1,70 @@
+{"time": "2026-12-24T23:03:32.365Z", "agent": "core-runtime", "roles": ["RJ-005"], "task": "T-01-01", "event": "started", "note": "agent run started"}
+{"time": "2026-12-24T23:03:32.365Z", "agent": "damage-model", "roles": ["RJ-017"], "task": "T-03-01", "event": "started", "note": "agent run started"}
+{"time": "2026-12-24T23:03:32.365Z", "agent": "hero-car-artist", "roles": ["RJ-026", "RJ-029"], "task": "T-04-03", "event": "started", "note": "agent run started"}
+{"time": "2026-12-24T23:03:32.365Z", "agent": "physics-reviewer", "roles": ["RJ-083"], "task": "T-02-01", "event": "started", "note": "agent run started"}
+{"time": "2026-12-24T23:03:32.365Z", "agent": "roblox-runtime", "roles": ["RJ-008"], "task": "T-02-09", "event": "started", "note": "agent run started"}
+{"time": "2026-12-24T23:03:32.365Z", "agent": "studio-infra", "roles": ["RJ-006", "RJ-077", "RJ-079"], "task": "T-00-05", "event": "started", "note": "agent run started"}
+{"time": "2026-12-24T23:03:32.365Z", "agent": "vehicle-data", "roles": ["RJ-009", "RJ-031"], "task": "T-04-01", "event": "started", "note": "agent run started"}
+{"time": "2026-12-24T23:20:43.240Z", "agent": "core-runtime", "roles": ["RJ-005"], "task": "T-01-01", "event": "handed_over", "note": "69 core tests passing"}
+{"time": "2026-12-24T23:23:52.977Z", "agent": "damage-model", "roles": ["RJ-017"], "task": "T-03-01", "event": "handed_over", "note": "42 damage tests passing"}
+{"time": "2026-12-24T23:24:15.794Z", "agent": "core-reviewer", "roles": ["RJ-092"], "task": "T-01-01", "event": "started", "note": "agent run started"}
+{"time": "2026-12-24T23:24:15.829Z", "agent": "damage-reviewer", "roles": ["RJ-086"], "task": "T-03-01", "event": "started", "note": "agent run started"}
+{"time": "2026-12-24T23:24:48.787Z", "agent": "physics-reviewer", "roles": ["RJ-083"], "task": "T-02-01", "event": "reviewed", "note": "ACCEPT WITH FIXES, 11 findings"}
+{"time": "2026-12-24T23:28:40.582Z", "agent": "core-reviewer", "roles": ["RJ-092"], "task": "T-01-01", "event": "reviewed", "note": "ACCEPT WITH CONDITIONS, 11 findings"}
+{"time": "2026-12-24T23:29:05.274Z", "agent": "studio-infra", "roles": ["RJ-006", "RJ-077", "RJ-079"], "task": "T-00-05", "event": "handed_over", "note": "registry, tasks, dashboard, CI and docs delivered"}
+{"time": "2026-12-24T23:29:54.949Z", "agent": "damage-reviewer", "roles": ["RJ-086"], "task": "T-03-01", "event": "reviewed", "note": "ACCEPT WITH CONDITIONS, 12 findings"}
+{"time": "2026-12-24T23:35:40Z", "agent": "core-runtime", "roles": ["RJ-005"], "task": "T-01-01", "event": "handed_over", "note": "11 review findings fixed, 100 core tests passing"}
+{"time": "2026-12-24T23:35:40Z", "agent": "core-reviewer", "roles": ["RJ-092"], "task": "T-01-01", "event": "started", "note": "re-review of the fixes"}
+{"time": "2026-12-24T23:38:30Z", "agent": "roblox-runtime", "roles": ["RJ-008"], "task": "T-02-09", "event": "handed_over", "note": "Roblox runtime delivered, builds and type-checks, not run in Studio"}
+{"time": "2026-12-24T23:39:59Z", "agent": "damage-model", "roles": ["RJ-017"], "task": "T-03-01", "event": "handed_over", "note": "12 review findings fixed, 62 damage tests passing"}
+{"time": "2026-12-24T23:39:59Z", "agent": "vehicle-data", "roles": ["RJ-009", "RJ-031"], "task": "T-04-01", "event": "handed_over", "note": "seven cars, 52 functional tuning parts, export check"}
+{"time": "2026-12-24T23:39:59Z", "agent": "studio-infra", "roles": ["RJ-006"], "task": "T-00-05", "event": "handed_over", "note": "dashboard in German, needle fixed"}
+{"time": "2026-12-24T23:39:59Z", "agent": "core-reviewer", "roles": ["RJ-092"], "task": "T-01-01", "event": "accepted", "note": "re-review of f97cd55: ACCEPT, offline only"}
+{"time": "2026-12-25T10:30:53Z", "agent": "security-reviewer", "roles": ["RJ-064"], "task": "T-02-09", "event": "reviewed", "note": "ACCEPT WITH CONDITIONS, 5 high and 7 medium findings"}
+{"time": "2026-12-25T10:30:53Z", "agent": "roblox-runtime", "roles": ["RJ-008"], "task": "T-02-09", "event": "started", "note": "fixing security review findings"}
+{"time": "2026-12-25T10:30:53Z", "agent": "main-session", "roles": ["RJ-059"], "task": "T-01-03", "event": "handed_over", "note": "player profile and session lock, 19 tests"}
+{"time": "2026-12-25T10:31:17Z", "agent": "runtime-api-reviewer", "roles": ["RJ-092"], "task": "T-02-09", "event": "reviewed", "note": "ACCEPT WITH CONDITIONS, 4 blocking findings before a phone test"}
+{"time": "2026-12-25T10:31:17Z", "agent": "runtime-api-reviewer", "roles": ["RJ-092"], "task": "T-00-02", "event": "rejected", "note": "src/roblox missing in the layer diagram"}
+{"time": "2026-12-25T10:32:43Z", "agent": "main-session", "roles": ["RJ-023"], "task": "T-03-06", "event": "handed_over", "note": "workshop and dealer rules, 7 tests"}
+{"time": "2026-12-25T10:34:04Z", "agent": "damage-reviewer", "roles": ["RJ-086"], "task": "T-03-01", "event": "accepted", "note": "re-review of 1768be4: ACCEPT, offline only"}
+{"time": "2026-12-25T10:34:04Z", "agent": "main-session", "roles": ["RJ-050"], "task": "T-07-01", "event": "started", "note": "race rules with 7 tests, server wiring open"}
+{"time": "2026-12-25T10:37:25Z", "agent": "runtime-api-reviewer", "roles": ["RJ-092"], "task": "T-00-02", "event": "accepted", "note": "re-check at f336b94: ACCEPT"}
+{"time": "2026-12-25T10:37:25Z", "agent": "profile-race-reviewer", "roles": ["RJ-076"], "task": "T-01-03", "event": "started", "note": "independent review of profile, workshop and race"}
+{"time": "2026-12-25T12:01:34Z", "agent": "runtime-api-reviewer", "roles": ["RJ-092"], "task": "T-01-02", "event": "accepted", "note": "ACCEPT at 8451a11"}
+{"time": "2026-12-25T12:01:34Z", "agent": "physics-reviewer", "roles": ["RJ-083"], "task": "T-02-01", "event": "accepted", "note": "ACCEPT on condition of the (2, 6) blend; done with a snow test in 2bda6d4"}
+{"time": "2026-12-25T12:01:34Z", "agent": "vehicle-data-reviewer", "roles": ["RJ-082"], "task": "T-04-01", "event": "accepted", "note": "ACCEPT, offline only"}
+{"time": "2026-12-25T12:01:34Z", "agent": "vehicle-data-reviewer", "roles": ["RJ-082"], "task": "T-04-09", "event": "accepted", "note": "ACCEPT at 8451a11, offline only"}
+{"time": "2026-12-25T12:01:34Z", "agent": "hero-car-artist", "roles": ["RJ-026", "RJ-027", "RJ-029"], "task": "T-04-03", "event": "handed_over", "note": "3 LODs, 26 runtime parts, validator 2321/2321; not run in Studio"}
+{"time": "2026-12-25T12:01:52Z", "agent": "main-session", "roles": ["RJ-008", "RJ-059", "RJ-065"], "task": "T-07-04", "event": "progress", "note": "profiles, garage, races and menu wired; 212 headless checks; not run in Studio"}
+{"time": "2026-12-25T12:06:49Z", "agent": "asset-inspector", "roles": ["RJ-087"], "task": "T-04-06", "event": "accepted", "note": "ACCEPT: 31 files byte-identical over two runs; .blend differs"}
+{"time": "2026-12-25T12:06:49Z", "agent": "asset-inspector", "roles": ["RJ-087"], "task": "T-04-03", "event": "rejected", "note": "small rework: LOD1 highlights, sill and belt rows, arch liner spikes, folded trunk corners, ducktail kink"}
+{"time": "2026-12-25T12:06:59Z", "agent": "hero-car-artist", "roles": ["RJ-026", "RJ-029"], "task": "T-04-03", "event": "started", "note": "rework after inspection"}
+{"time": "2026-12-25T12:12:06Z", "agent": "wiring-security-reviewer", "roles": ["RJ-064"], "task": "T-01-05", "event": "rejected", "note": "Security review of the game wiring rejected: forged race wins, prizes lost when leaving, crashes without cost, launch at top speed, rating queue blocked by one player."}
+{"time": "2026-12-25T12:21:24Z", "agent": "wiring-security-reviewer", "roles": ["RJ-064"], "task": "T-01-05", "event": "rejected", "note": "Second review: earlier gaps closed, but a reset right before a gate made the gate not count."}
+{"time": "2026-12-25T12:23:12Z", "agent": "wiring-security-reviewer", "roles": ["RJ-064"], "task": "T-01-05", "event": "reviewed", "note": "Security review of the game wiring passed at d84bb28 in the stand-in. Open: oval speed hack just under the limit, crawling occupies an event, withheld impact reports halve the bill."}
+{"time": "2026-12-25T12:26:10Z", "agent": "road-network-engineer", "roles": ["RJ-037"], "task": "T-05-01", "event": "handed_over", "note": "20.5 km road network, four race routes, exact surface query; 32 tests. Offline only."}
+{"time": "2026-12-25T12:26:10Z", "agent": "road-reviewer", "roles": ["RJ-091"], "task": "T-05-01", "event": "started", "note": "independent review of the road network"}
+{"time": "2026-12-25T12:35:33Z", "agent": "road-reviewer", "roles": ["RJ-091"], "task": "T-05-01", "event": "rejected", "note": "Stale hints give wrong heights, U-turn links not drivable, two signals with conflicting greens, vertical curves tighter than documented."}
+{"time": "2026-12-25T12:35:33Z", "agent": "road-network-engineer", "roles": ["RJ-037"], "task": "T-05-01", "event": "started", "note": "rework after the independent review"}
+{"time": "2026-12-25T12:35:33Z", "agent": "urban-architecture-designer", "roles": ["RJ-036"], "task": "T-05-02", "event": "started", "note": "building and plot kit for the first district"}
+{"time": "2026-12-25T12:35:33Z", "agent": "traffic-ai-engineer", "roles": ["RJ-044"], "task": "T-06-03", "event": "started", "note": "pure traffic core with signals and junction rules"}
+{"time": "2026-12-25T23:38:55Z", "agent": "road-network-engineer", "roles": ["RJ-037"], "task": "T-05-01", "event": "handed_over", "note": "rework done, all findings answered"}
+{"time": "2026-12-25T23:38:55Z", "agent": "road-reviewer", "roles": ["RJ-091"], "task": "T-05-01", "event": "started", "note": "second review"}
+{"time": "2026-12-25T23:38:55Z", "agent": "terrain-landscape-engineer", "roles": ["RJ-038"], "task": "T-05-03", "event": "handed_over", "note": "terrain, road parts and world integration, written by the main session, waiting for independent review"}
+{"time": "2026-12-25T23:40:12Z", "agent": "road-reviewer", "roles": ["RJ-091"], "task": "T-05-01", "event": "reviewed", "note": "second review: ACCEPT, two low findings; formal acceptance waits for T-02-09"}
+{"time": "2026-12-25T23:41:50Z", "agent": "weather-atmosphere-engineer", "roles": ["RJ-039"], "task": "T-05-04", "event": "started", "note": "pure weather and day model with client view"}
+{"time": "2026-12-25T23:43:30Z", "agent": "urban-architecture-designer", "roles": ["RJ-036"], "task": "T-05-02", "event": "handed_over", "note": "242 buildings, 5679 parts; independent review started"}
+{"time": "2026-12-25T23:46:54Z", "agent": "traffic-ai-engineer", "roles": ["RJ-044"], "task": "T-06-03", "event": "handed_over", "note": "traffic core with 35 tests; independent review started"}
+{"time": "2026-12-25T23:56:00Z", "agent": "terrain-reviewer", "roles": ["RJ-091"], "task": "T-05-03", "event": "rejected", "note": "kerb cuts garage and lookout lots off, hill hold latches on a sliding car, planted defects unnoticed"}
+{"time": "2026-12-25T23:56:00Z", "agent": "town-reviewer", "roles": ["RJ-081"], "task": "T-05-02", "event": "rejected", "note": "repeated facade on station street, apartment stairs lead nowhere, station square below terrain"}
+{"time": "2026-12-25T23:56:00Z", "agent": "road-network-engineer", "roles": ["RJ-037"], "task": "T-05-03", "event": "started", "note": "fixes for the terrain review"}
+{"time": "2026-12-25T23:56:00Z", "agent": "urban-architecture-designer", "roles": ["RJ-036"], "task": "T-05-02", "event": "started", "note": "fixes for the town review"}
+{"time": "2026-12-25T23:56:00Z", "agent": "hero-car-artist", "roles": ["RJ-026", "RJ-027", "RJ-029"], "task": "T-04-03", "event": "handed_over", "note": "eight inspection points reworked, re-inspection started"}
+{"time": "2026-12-25T23:56:00Z", "agent": "main-session", "roles": ["RJ-005"], "task": "T-06-03", "event": "progress", "note": "traffic in server and client, crash hand-over tested in the stand-in"}
+{"time": "2026-12-26T00:12:27Z", "agent": "road-network-engineer", "roles": ["RJ-037"], "task": "T-05-03", "event": "handed_over", "note": "kerbs, seams, tests and left turn reworked, re-review started"}
+{"time": "2026-12-26T00:12:27Z", "agent": "traffic-qa-specialist", "roles": ["RJ-090"], "task": "T-06-03", "event": "rejected", "note": "queue behind a car near a stop line, braking without cause, untested priority, slow drain"}
+{"time": "2026-12-26T00:12:27Z", "agent": "traffic-ai-engineer", "roles": ["RJ-044"], "task": "T-06-03", "event": "started", "note": "rework after review; signal, barrier and train view handed over"}
+{"time": "2026-12-26T00:12:27Z", "agent": "weather-atmosphere-engineer", "roles": ["RJ-039"], "task": "T-05-04", "event": "handed_over", "note": "model, client view and tests written, wiring by the main session"}
+{"time": "2026-12-26T00:12:27Z", "agent": "asset-topology-inspector", "roles": ["RJ-087"], "task": "T-04-03", "event": "rejected", "note": "eight points fixed, open hole in both mirror shells"}
+{"time": "2026-12-26T00:12:27Z", "agent": "hero-car-artist", "roles": ["RJ-026", "RJ-027", "RJ-029"], "task": "T-04-03", "event": "started", "note": "closing the mirror shells"}
+{"time": "2026-12-26T00:21:41Z", "agent": "main-session", "roles": ["RJ-005"], "task": "T-05-04", "event": "progress", "note": "weather wired into server and client, dry day against rain at night tested in the stand-in"}

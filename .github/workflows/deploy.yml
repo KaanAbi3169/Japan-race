@@ -1,0 +1,78 @@
+name: Publish to Roblox
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target place
+        type: choice
+        options: [staging, production]
+        default: staging
+      mode:
+        description: dry-run sends nothing to Roblox
+        type: choice
+        options: [dry-run, publish]
+        default: dry-run
+      confirm:
+        description: To publish to production type PRODUCTION
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      # Second lock besides the environment approval, which GitHub does not offer on every plan (see DEPLOYMENT.md).
+      - name: Production needs main or a version tag, and a typed confirmation
+        if: >-
+          inputs.environment == 'production' && inputs.mode == 'publish'
+          && (!(github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) || inputs.confirm != 'PRODUCTION')
+        run: |
+          echo "::error::Production is published from main or a v* tag only, with confirm set to PRODUCTION"
+          exit 1
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/toolchain
+      - run: JOBS=4 tools/check.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: place
+          path: build/redline.rbxl
+          if-no-files-found: error
+          retention-days: 90 # needed for a rollback
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/studio
+      - uses: actions/download-artifact@v8
+        with:
+          name: place
+          path: build
+      - name: Dry run
+        env:
+          ROBLOX_PLACE_ID: ${{ secrets.ROBLOX_PLACE_ID || vars.ROBLOX_PLACE_ID }}
+          ROBLOX_UNIVERSE_ID: ${{ secrets.ROBLOX_UNIVERSE_ID || vars.ROBLOX_UNIVERSE_ID }}
+        run: python3 tools/studio/publish_place.py build/redline.rbxl --dry-run
+      - name: Publish
+        if: inputs.mode == 'publish'
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+          ROBLOX_PLACE_ID: ${{ secrets.ROBLOX_PLACE_ID || vars.ROBLOX_PLACE_ID }}
+          ROBLOX_UNIVERSE_ID: ${{ secrets.ROBLOX_UNIVERSE_ID || vars.ROBLOX_UNIVERSE_ID }}
+        run: python3 tools/studio/publish_place.py build/redline.rbxl --publish

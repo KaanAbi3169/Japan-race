@@ -1,0 +1,23 @@
+name: Roblox key check
+# Read-only: asks Roblox whether the key is valid and which permissions it has. Never publishes.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/loving-mccarthy-11njbp]
+    paths: [tools/roblox/check_key.py, .github/workflows/roblox-key-check.yml]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check key
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+          ROBLOX_PLACE_ID: ${{ secrets.ROBLOX_PLACE_ID || vars.ROBLOX_PLACE_ID }}
+          ROBLOX_UNIVERSE_ID: ${{ secrets.ROBLOX_UNIVERSE_ID || vars.ROBLOX_UNIVERSE_ID }}
+        run: python3 tools/roblox/check_key.py

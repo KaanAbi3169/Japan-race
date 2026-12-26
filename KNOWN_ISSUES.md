@@ -1,0 +1,85 @@
+# Known issues
+
+Remove an entry when its check passes. Defects inside a module belong to its specification or a task.
+
+## Nothing has run in Roblox Studio
+
+All results come from command line tools. Studio runs on Windows and Mac only, not in the cloud container and not on a phone or tablet.
+**Next:** the owner opens the built place on a computer or names a person who can (task T-02-12).
+
+## Publishing is not possible yet
+
+The stored key is accepted by Roblox but the check on 2026-12-24 found no `universe:publish` permission and no place or universe id.
+**Next:** `DEPLOYMENT.md`, sections 1 to 3 (task T-00-08).
+
+## The main branch is not protected
+
+Anyone with write access can push unreviewed work to `main`.
+**Next:** `DEPLOYMENT.md`, section 4 (task T-00-09).
+
+## Editable meshes may not be enough for release
+
+They fail in published games until **Enable Mesh / Image APIs** is switched on, and they have strict client memory budgets.
+**Next:** measure one and eight cars in Studio; prepare uploaded meshes as the alternative.
+
+## Publishing does not update some stored instances
+
+The Assets API leaves `EditableImage`, `EditableMesh`, `PartOperation`, `SurfaceAppearance` and `BaseWrap` instances unchanged. Objects created
+by scripts at runtime are not affected. **Next:** keep such instances out of the project file or publish them from Studio.
+
+## Performance is unknown
+
+No device has been measured and no baseline device is chosen. The numbers in `PERFORMANCE_BUDGETS.md` are targets.
+**Next:** the owner names the oldest phone and tablet that should be supported.
+
+## Tight left turn at street_middle
+
+Vehicles that keep both axles on their path, as traffic does, clear the kerb. A rear axle that trails freely still cuts
+it by 0.36 m (hero car) or 0.90 m (bus): a player has to swing out.
+
+## Weather
+
+* How night, rain and wet roads look, and what recolouring some thousand parts costs on a phone, is unknown.
+  **NOT RUN IN STUDIO.**
+* Reference times and prizes of races were computed for a dry road; a race in the rain is harder for the same prize.
+* Terrain, paint and buildings do not look wet. Rain has no sound and tires throw no spray.
+* The train and the barriers of the crossings cannot be hit.
+
+## The district is untested in the engine
+
+Terrain writing time, memory of 18 000 road parts, streaming at speed and the look of roads against terrain are unknown. The
+stand-in models terrain only as a height per column. The river leaves the map through an open gap in the hills.
+**Next:** T-05-05 (streaming), then Studio or a phone test.
+
+## Open points of the physics review
+
+* Negative camber never adds grip; real tires gain a few percent when leaned into the corner. The reviewer tested a
+  formula, but it moves the figures of all cars, so it belongs to the tire calibration.
+* With the clutch open, a pedal of 5 to 10 % slowly revs the engine up to the limiter.
+* Skidpad figures above 100 m radius are a lower bound for weak cars.
+
+**Next:** tasks T-02-03 (camber) and T-02-05 (engine).
+
+## Open points of the vehicle review
+
+* The `sport` compound suits the 2002 Setsuna, the Markgraf and the Drover would come on better tires (T-02-03).
+* Slicks are the best value of all parts. Events must check `streetLegal`, tire wear must reach the simulation (T-03-05).
+* Race classes need a performance index computed by the server after every change of parts or settings.
+* Repairing a wreck costs more than a new cheap car, and a player with one wrecked car and no money is stuck (T-09-01).
+
+## Open points of the security review
+
+* A speed hack just above the car's top speed can still win the oval alone. Needs a simulated lap time per car.
+* A solo driver who crawls occupies an event until its time limit.
+* A client that withholds its impact reports pays about half of the repair bill (the server infers the crash from the loss of speed).
+* `ProvingGround.acceleration` stops after 6 s without a gain; one tuned Sanpo was measured 3 % too slow.
+* Slipstream is not simulated. When it is added, check the speed bounds in `Race.luau` again.
+* Replication, change of network owner and the order of shutdown are not checked in real Roblox.
+
+## Traffic in the engine
+
+* The hand-over from the client's copy to the server's wreck is tested in the stand-in only: ownership, a possible jump
+  of the wreck and the feel of the crash need Roblox Studio with network delay. **NOT RUN IN STUDIO.**
+* A manipulated client can wreck vehicles close to its own car without touching them (at most four per second, eight
+  wrecks in total). It gains nothing by that.
+* Traffic does not yet react to weather.

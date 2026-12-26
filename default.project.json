@@ -1,0 +1,88 @@
+{
+  "name": "REDLINE JAPAN",
+  "globIgnorePaths": ["**/*.spec.luau", "**/.gitkeep"],
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "Redline": {
+        "$className": "Folder",
+        "core": { "$path": { "optional": "src/core" } },
+        "shared": { "$path": "src/shared" },
+        "physics": { "$path": "src/physics" },
+        "vehicles": { "$path": "src/vehicles" },
+        "damage": { "$path": { "optional": "src/damage" } },
+        "profile": { "$path": "src/profile" },
+        "race": { "$path": "src/race" },
+        "world": { "$path": "src/world" },
+        "network": { "$path": "src/network" },
+        "roblox": { "$path": "src/roblox" }
+      }
+    },
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "RedlineServer": { "$path": "src/server" }
+    },
+    "StarterGui": {
+      "$className": "StarterGui",
+      "$properties": { "ScreenOrientation": "LandscapeSensor" }
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "$properties": { "CreateDefaultPlayerModule": false },
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "RedlineClient": { "$path": "src/client" }
+      }
+    },
+    "Players": {
+      "$className": "Players",
+      "$properties": { "CharacterAutoLoads": false }
+    },
+    "Workspace": {
+      "$className": "Workspace",
+      "$properties": {
+        "Gravity": 35.02375,
+        "PhysicsSteppingMethod": "Fixed",
+        "SignalBehavior": "Deferred",
+        "StreamingEnabled": true,
+        "StreamingIntegrityMode": "PauseOutsideLoadedArea",
+        "StreamingMinRadius": 128,
+        "StreamingTargetRadius": 1024,
+        "PlayerScriptsUseInputActionSystem": "Enabled",
+        "FallenPartsDestroyHeight": -500
+      }
+    },
+    "Lighting": {
+      "$className": "Lighting",
+      "$properties": {
+        "ClockTime": 16.8,
+        "GeographicLatitude": 35.4,
+        "Brightness": 2.6,
+        "ExposureCompensation": 0.1,
+        "EnvironmentDiffuseScale": 1,
+        "EnvironmentSpecularScale": 1,
+        "Ambient": [0.13, 0.14, 0.17],
+        "OutdoorAmbient": [0.36, 0.38, 0.43],
+        "GlobalShadows": true,
+        "ShadowSoftness": 0.25
+      },
+      "Atmosphere": {
+        "$className": "Atmosphere",
+        "$properties": {
+          "Density": 0.28,
+          "Offset": 0.1,
+          "Color": [0.78, 0.8, 0.84],
+          "Decay": [0.55, 0.45, 0.4],
+          "Glare": 0.2,
+          "Haze": 1.4
+        }
+      },
+      "Bloom": {
+        "$className": "BloomEffect",
+        "$properties": { "Intensity": 0.35, "Size": 20, "Threshold": 1.6 }
+      }
+    },
+    "SoundService": { "$className": "SoundService" }
+  }
+}

@@ -1,0 +1,63 @@
+# Test report
+
+Only results of commands that were actually run. **Nothing has been executed in Roblox Studio, on a phone, or on a console.**
+A pass below means the pure Luau code behaves as tested in the plain `luau` CLI, or that the place file builds and type-checks.
+
+## Full check with the first district, 2026-12-25
+
+`tools/check.sh` on a clean export of the commit that carries this report (cloud container, Linux).
+
+| Stage | Result |
+|---|---|
+| Types of pure packages, format, lint | passed |
+| Rojo build and type check against the Roblox API definitions | passed |
+| Headless scenarios against a stand-in for the Roblox API | 300 checks passed, 0 failed |
+
+The stand-in is our own model of the engine. It finds wrong API use and broken wiring, it does not prove behaviour on Roblox.
+Its scenarios include a new player, buying and tuning a car, repair, a complete quarter mile race with prize, saving, a refused
+data store, a profile taken over by another server, shutdown, all places of the district, a complete race on the town circuit steered
+through the touch controls, a crash with traffic seen by two players, the street map, and rain at night against a dry day.
+
+| Package | Passed | Failed |
+|---|---|---|
+| core | 100 | 0 |
+| damage | 62 | 0 |
+| localization, shared | 7 | 0 |
+| network | 45 | 0 |
+| physics | 69 | 0 |
+| profile | 56 | 0 |
+| race | 37 | 0 |
+| traffic view against the stand-in | 5 | 0 |
+| vehicles | 141 | 0 |
+| world (district, traffic, weather, buildings) | 180 | 0 |
+| **Total** | **702** | **0** |
+
+## Simulated performance of the first car
+
+Tsurugane Setsuna RS on the virtual proving ground (`tests/vehicles_performance.spec.luau`). These are simulated values, not measurements in the game.
+
+| 0-100 km/h | Top speed | 100-0 km/h | Lateral grip |
+|---|---|---|---|
+| 6.22 s | 274 km/h | 39.1 m | 0.93 g |
+
+## Independent reviews
+
+| Subject | Verdict | Covers |
+|---|---|---|
+| Architecture (T-00-02) | accepted | document against code |
+| Core (T-01-01) | accepted | offline only |
+| Shared units (T-01-02) | accepted | offline only |
+| Physics core (T-02-01) | accepted | offline only, after a fix for pulling away on snow |
+| Damage (T-03-01) | accepted | offline only |
+| Vehicles, tuning parts (T-04-01, T-04-09) | accepted | offline only |
+| Profile, workshop, race rules | accepted as modules | offline only |
+| Garage, profiles and races on the server, security | review running | |
+| Hero car model (T-04-03, T-04-06) | review running | |
+| Road network (T-05-01) | accepted in the second review | offline only, first review found eight points |
+| Terrain and world integration (T-05-03) | waiting for review | |
+
+## Not tested
+
+* Everything that needs the engine: contacts, suspension on real parts, network ownership, streaming, touch controls, data stores, frame rate, memory. The plan is in `docs/STUDIO_TEST_PLAN.md`.
+* Several players at once.
+* Whether long German and Japanese texts fit into the menu on a real phone.

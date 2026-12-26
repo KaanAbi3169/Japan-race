@@ -1,0 +1,1003 @@
+--!strict
+--[[
+	Game server: builds the world, gives every player one car, hands its simulation to
+	the driver's client and checks what comes back. Players have no walking character here, so
+	nothing can add mass to the car.
+
+	Visit = one player from `join` to `leave`: validator score, limiters, spawn pause. A new car
+	        never clears them.
+	Car   = built anchored and without collisions -> client reports Ready -> unanchored, network
+	        owner = driver -> validated at 10 Hz -> corrected / held on implausible motion.
+
+	The driven car is the active car of the profile. Its damage is the table in the profile, so it is always
+	stored; distance is booked every few seconds and before anything reads the record.
+	A garage action that changes the driven car builds it again in the paddock.
+	A race holds its cars until green. Whatever else moves or replaces a car retires it, except a reset on the spot.
+]]
+local CarDamage = require("./CarDamage")
+local ChassisBuilder = require("@game/ReplicatedStorage/Redline/roblox/ChassisBuilder")
+local CollectionService = game:GetService("CollectionService")
+local Convert = require("@game/ReplicatedStorage/Redline/roblox/Convert")
+local Director = require("@game/ReplicatedStorage/Redline/race/Director")
+local DriverState = require("@game/ReplicatedStorage/Redline/network/DriverState")
+local Events = require("@game/ReplicatedStorage/Redline/race/Events")
+local GarageDesk = require("@game/ReplicatedStorage/Redline/profile/GarageDesk")
+local Localization = require("@game/ReplicatedStorage/Redline/roblox/Localization")
+local Log = require("@game/ReplicatedStorage/Redline/core/Log")
+local MovementValidator = require("@game/ReplicatedStorage/Redline/network/MovementValidator")
+local PhysicsTypes = require("@game/ReplicatedStorage/Redline/physics/Types")
+local PlayerData = require("./PlayerData")
+local Players = game:GetService("Players")
+local Profile = require("@game/ReplicatedStorage/Redline/profile/Profile")
+local Protocol = require("@game/ReplicatedStorage/Redline/network/Protocol")
+local RateLimiter = require("@game/ReplicatedStorage/Redline/network/RateLimiter")
+local Ratings = require("./Ratings")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local SetupCodec = require("@game/ReplicatedStorage/Redline/vehicles/SetupCodec")
+local SurfaceTags = require("@game/ReplicatedStorage/Redline/roblox/SurfaceTags")
+local TerrainBuilder = require("@game/ReplicatedStorage/Redline/roblox/TerrainBuilder")
+local TrafficHost = require("./TrafficHost")
+local VehicleRecord = require("@game/ReplicatedStorage/Redline/vehicles/VehicleRecord")
+local VehicleSpecs = require("@game/ReplicatedStorage/Redline/roblox/VehicleSpecs")
+local World = require("@game/ReplicatedStorage/Redline/world/World")
+local WorldBuilder = require("@game/ReplicatedStorage/Redline/roblox/WorldBuilder")
+
+local GameServer = {}
+
+local VALIDATION_INTERVAL = 0.1
+local HOLD_TIME = 3 -- s the server keeps a car after repeated violations
+local RESPAWN_PAUSE = 5 -- s between two cars of one player
+local MAX_FAILURES = 5 -- consecutive errors after which a car is replaced
+local LOG_PAUSE = 5 -- s between two error logs of one player
+local NEAR_CAR, NEAR_TIME = 8, 2 -- m, s: a collision between cars is possible
+local CLAIM_RADIUS = 15 -- m around a car in which others count for the speed of a claim
+local AIR_GAP = 2.5 -- m below the centre of mass without ground = airborne
+local BOOKING_INTERVAL = 10 -- s between two entries of the driven distance
+local STANDING = 2 -- m/s, below this the workshop may touch the car
+local GRID_CLEARANCE = 5 -- m around a grid place that other cars have to leave
+
+type Car = {
+	id: string, -- in the profile
+	vehicleId: string, -- in the catalogue
+	setup: string, -- SetupCodec
+	distance: number, -- m and s since the last booking
+	runTime: number,
+	model: Model,
+	root: BasePart,
+	size: vector, -- m, width, height, length
+	spec: PhysicsTypes.VehicleSpec,
+	shell: { BasePart },
+	damage: CarDamage.CarDamage,
+	released: boolean,
+	heldUntil: number?,
+	nearCarUntil: number,
+	peakSpeed: number, -- m/s since the last validation
+	failures: number,
+}
+
+type Visit = {
+	player: Player,
+	active: boolean, -- false until everything the first car needs is loaded
+	car: Car?,
+	validator: MovementValidator.State?,
+	lastSpawn: number,
+	lastSequence: number?,
+	lastAction: MovementValidator.Action,
+	lastErrorLog: number,
+	stateLimiter: RateLimiter.Limiter,
+	resetLimiter: RateLimiter.Limiter,
+	impactLimiter: RateLimiter.Limiter,
+	trafficLimiter: RateLimiter.Limiter,
+	menuLimiter: RateLimiter.Limiter,
+	raceCars: { [string]: string }, -- event -> car that started in it
+}
+
+local log = Log.new({
+	level = "info",
+	clock = os.clock,
+	sink = function(entry)
+		local line = `[{entry.scope}] {entry.message}`
+		if entry.level == "warn" or entry.level == "error" then
+			warn(line)
+		else
+			print(line)
+		end
+	end,
+})
+
+local visits: { [Player]: Visit } = {}
+local closing = false -- the server shuts down: nothing may change any more
+
+local function setupOf(car: Profile.Car): string
+	return SetupCodec.encode({ parts = car.record.setup.parts, settings = car.record.setup.settings :: any })
+end
+
+local function createRemotes(world: World.Id): { [string]: RemoteEvent | UnreliableRemoteEvent }
+	local folder = Instance.new("Folder")
+	folder.Name = Protocol.FOLDER
+	local remotes: { [string]: RemoteEvent | UnreliableRemoteEvent } = {}
+	for _, name in
+		{
+			Protocol.READY,
+			Protocol.RESET,
+			Protocol.CAR_PLACED,
+			Protocol.IMPACT,
+			Protocol.DAMAGE,
+			Protocol.GARAGE,
+			Protocol.RACE,
+			Protocol.TRAFFIC_HIT,
+		}
+	do
+		local remote = Instance.new("RemoteEvent")
+		remote.Name = name
+		remote.Parent = folder
+		remotes[name] = remote
+	end
+	for _, name in { Protocol.STATE, Protocol.TRAFFIC } do
+		local remote = Instance.new("UnreliableRemoteEvent")
+		remote.Name = name
+		remote.Parent = folder
+		remotes[name] = remote
+	end
+	folder:SetAttribute(Protocol.ATTRIBUTE_WORLD, world)
+	-- The proving ground stays dry, its expected figures need that. Set on the workspace: a chosen weather anywhere.
+	local seed = workspace:GetAttribute(Protocol.ATTRIBUTE_WEATHER)
+	if type(seed) ~= "number" and world == "district" then
+		seed = math.random(1, 2 ^ 30)
+	end
+	if type(seed) == "number" then
+		local shift = workspace:GetAttribute(Protocol.ATTRIBUTE_WEATHER_SHIFT)
+		folder:SetAttribute(Protocol.ATTRIBUTE_WEATHER, seed)
+		folder:SetAttribute(Protocol.ATTRIBUTE_WEATHER_SHIFT, if type(shift) == "number" then shift else 0)
+	end
+	folder.Parent = ReplicatedStorage
+	return remotes
+end
+
+function GameServer.start()
+	-- The place can ask for the proving ground; without a wish it is the game.
+	local wanted = workspace:GetAttribute(Protocol.ATTRIBUTE_WORLD)
+	local world = World.load(if World.isId(wanted) then wanted :: any else World.DEFAULT)
+	local remotes = createRemotes(world.id)
+	local ready = remotes[Protocol.READY] :: RemoteEvent
+	local reset = remotes[Protocol.RESET] :: RemoteEvent
+	local placed = remotes[Protocol.CAR_PLACED] :: RemoteEvent
+	local impact = remotes[Protocol.IMPACT] :: RemoteEvent
+	local trafficHit = remotes[Protocol.TRAFFIC_HIT] :: RemoteEvent
+	local damage = remotes[Protocol.DAMAGE] :: RemoteEvent
+	local garage = remotes[Protocol.GARAGE] :: RemoteEvent
+	local raceRemote = remotes[Protocol.RACE] :: RemoteEvent
+	local driverState = remotes[Protocol.STATE] :: UnreliableRemoteEvent
+
+	local vehicles = Instance.new("Folder")
+	vehicles.Name = Protocol.VEHICLE_FOLDER
+	vehicles.Parent = workspace
+
+	-- Clients never send these two; without a listener the engine would queue such events.
+	placed.OnServerEvent:Connect(function() end)
+	damage.OnServerEvent:Connect(function() end)
+
+	local barrierRay = RaycastParams.new()
+	barrierRay.FilterType = Enum.RaycastFilterType.Include
+	local trackRay = RaycastParams.new() -- the world without cars
+	trackRay.FilterType = Enum.RaycastFilterType.Exclude
+	trackRay.FilterDescendantsInstances = { vehicles }
+	trackRay.RespectCanCollide = true
+
+	local data: PlayerData.PlayerData
+	local director: Director.Director
+	local events = Events.list(world)
+	-- Only the district has streets for others.
+	local traffic: TrafficHost.TrafficHost? = if world.network
+		then TrafficHost.new(
+			world.network,
+			math.random(1, 2 ^ 30),
+			remotes[Protocol.TRAFFIC] :: UnreliableRemoteEvent,
+			workspace
+		)
+		else nil
+	if traffic then
+		trackRay.FilterDescendantsInstances = { vehicles, traffic.folder }
+	end
+	local ratings: Ratings.Ratings
+
+	local function racerId(player: Player): string
+		return tostring(player.UserId)
+	end
+	local function visitOf(racer: string): Visit?
+		for player, visit in visits do
+			if racerId(player) == racer then
+				return visit
+			end
+		end
+		return nil
+	end
+
+	local function trafficDriver(visit: Visit, car: Car): TrafficHost.Driver
+		return {
+			player = visit.player,
+			root = car.root,
+			size = car.size,
+			id = visit.player.UserId,
+		}
+	end
+
+	local function driver(player: Player): (Visit?, Car?)
+		local visit = visits[player]
+		local car = if visit then visit.car else nil
+		return visit, if car and car.released then car else nil
+	end
+
+	-- Cars that wait for their driver must not push others around.
+	local function setSolid(car: Car, solid: boolean)
+		for _, part in car.shell do
+			part.CanCollide = solid
+		end
+	end
+
+	--[[
+		Moves a car. The server's pose is the authority for validation, but the owning client keeps
+		simulating its own copy: it gets the frame and has to move the car as well.
+	]]
+	local function place(visit: Visit, car: Car, frame: CFrame, reason: string)
+		local root, now = car.root, os.clock()
+		car.damage:placed(now)
+		if reason ~= "grid" and reason ~= "released" then
+			director:moved(racerId(visit.player))
+		end
+		if car.released and not root.Anchored then
+			root:SetNetworkOwner(nil)
+		end
+		if traffic then
+			traffic:clear(Convert.meters(frame.Position), Protocol.clearance(reason))
+		end
+		car.model:PivotTo(frame)
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.AssemblyAngularVelocity = Vector3.zero
+		car.peakSpeed = 0
+		if visit.validator then
+			MovementValidator.expectTeleport(visit.validator, Convert.meters(frame.Position), now)
+		end
+		if car.heldUntil then
+			root.Anchored = true -- nobody computes the suspension meanwhile
+		elseif car.released then
+			root:SetNetworkOwner(visit.player)
+		end
+		placed:FireClient(visit.player, reason, frame)
+	end
+
+	local function isFree(position: vector, except: Car?): boolean
+		for _, other in visits do
+			local car = other.car
+			if car and car ~= except and vector.magnitude(Convert.meters(car.root.Position) - position) < 6 then
+				return false
+			end
+		end
+		return true
+	end
+
+	-- First free place on pavement: in line behind the station, then in lines beside it.
+	local function stationFrame(spec: PhysicsTypes.VehicleSpec, except: Car?, index: number): CFrame
+		local station = world.stations[index]
+		for _, x in { 0, 6, -6, 12, -12, 18, -18 } do
+			for row = 0, 10 do
+				local position, normal = World.place(world, station, x, row * 7)
+				if position and isFree(position, except) then
+					return ChassisBuilder.restFrame(spec, position, station.heading, normal)
+				end
+			end
+		end
+		return ChassisBuilder.restFrame(spec, station.position, station.heading, World.normal(world, station.position))
+	end
+
+	-- Last trusted place, wheels down, keeping the heading.
+	local function uprightFrame(visit: Visit, car: Car): CFrame
+		local validator = visit.validator
+		local trusted = validator and validator.trusted or world.stations[1].position
+		local look = car.root.CFrame.LookVector
+		local heading = if math.abs(look.X) + math.abs(look.Z) > 0.1 then math.atan2(-look.X, -look.Z) else 0
+		local origin = Convert.studs(trusted + vector.create(0, 3, 0))
+		local hit = workspace:Raycast(origin, Convert.studs(vector.create(0, -30, 0)), trackRay)
+		if not hit then
+			return ChassisBuilder.restFrame(car.spec, trusted, heading)
+		end
+		-- Align with banked or sloped ground.
+		local up = hit.Normal
+		local right = CFrame.Angles(0, heading, 0).LookVector:Cross(up).Unit
+		return CFrame.fromMatrix(
+			hit.Position + up * Convert.studs(vector.create(0, car.spec.cgHeight + 0.02, 0)).Y,
+			right,
+			up
+		)
+	end
+
+	-- Enters distance and running time into the record of the car.
+	local function book(visit: Visit)
+		local car, profile = visit.car, data:profile(visit.player)
+		local owned = if car and profile then profile.cars[car.id] else nil
+		if car and owned and car.runTime > 0 then
+			owned.record = VehicleRecord.addUse(owned.record, car.distance / 1000, car.runTime)
+			car.distance, car.runTime = 0, 0
+		end
+	end
+
+	-- What the player may see of the garage, with the answer to the last request.
+	local function showGarage(visit: Visit, action: string?, code: string?)
+		local profile, car = data:profile(visit.player), visit.car
+		if not profile then
+			return
+		end
+		book(visit)
+		local rated = if car then ratings:get(visit.player, car.vehicleId, car.setup, car.spec) else nil
+		local message: Protocol.GarageUpdate = {
+			garage = GarageDesk.view(profile, os.time(), data:isTemporary(visit.player)),
+			index = if rated then rated.index else nil,
+			rating = if rated then rated.rating else nil,
+			answer = if action then { action = action, code = code } else nil,
+		}
+		garage:FireClient(visit.player, message)
+	end
+
+	-- One failing step must not keep the others from happening.
+	local function attempt(visit: Visit, step: string, callback: () -> ())
+		local ok, problem = pcall(callback)
+		if not ok then
+			log:error(step, `{visit.player.UserId}: {problem}`)
+		end
+	end
+
+	local function removeCar(visit: Visit)
+		local car = visit.car
+		if not car then
+			return
+		end
+		attempt(visit, "race", function()
+			director:leave(racerId(visit.player), os.clock())
+		end)
+		if car.released then
+			-- A crash a moment ago still counts.
+			attempt(visit, "damage", function()
+				car.damage:settle(os.clock())
+			end)
+		end
+		attempt(visit, "record", function()
+			book(visit)
+		end)
+		visit.car = nil
+		car.model:Destroy()
+	end
+
+	local function spawnCar(visit: Visit)
+		local player, now = visit.player, os.clock()
+		visit.lastSpawn = now
+		local profile = data:profile(player)
+		local owned = if profile then GarageDesk.activeCar(profile) else nil
+		if not profile or not owned then
+			log:error("spawn", `{player.UserId}: no car to drive`)
+			return
+		end
+		local id, setup = owned.record.catalogId, setupOf(owned)
+		local tuned = VehicleSpecs.get(id, setup)
+		if not tuned then
+			log:error("spawn", `{player.UserId}: {id} cannot be built with "{setup}"`)
+			setup = ""
+		end
+		local spec = tuned or assert(VehicleSpecs.get(id, ""), `vehicle "{id}" is missing from the catalogue`)
+		local model = ChassisBuilder.build(spec)
+		local root = model.PrimaryPart :: BasePart
+		model:SetAttribute(Protocol.ATTRIBUTE_VEHICLE, id)
+		model:SetAttribute(Protocol.ATTRIBUTE_SETUP, setup)
+		model:SetAttribute(Protocol.ATTRIBUTE_OWNER, player.UserId)
+		model.ModelStreamingMode = Enum.ModelStreamingMode.PersistentPerPlayer
+		local shell: { BasePart } = {}
+		for _, part in model:GetChildren() do
+			if part:IsA("BasePart") and part ~= root then
+				table.insert(shell, part)
+			end
+		end
+		local low, high = ChassisBuilder.extents(spec)
+		local car: Car = {
+			id = profile.activeCar :: string,
+			vehicleId = id,
+			setup = setup,
+			distance = 0,
+			runTime = 0,
+			model = model,
+			root = root,
+			size = high - low,
+			spec = spec,
+			shell = shell,
+			damage = CarDamage.new(model, root, spec, "full", owned.damage),
+			released = false,
+			nearCarUntil = 0,
+			peakSpeed = 0,
+			failures = 0,
+		}
+		setSolid(car, false)
+		local frame = stationFrame(spec, car, 1)
+		model:PivotTo(frame)
+		local limits = MovementValidator.defaultLimits(MovementValidator.topSpeedBound(spec), world.low, world.high)
+		local validator = visit.validator or MovementValidator.new(limits)
+		visit.validator = validator
+		MovementValidator.rebase(validator, limits, Convert.meters(frame.Position), now)
+		visit.car = car
+		model.Parent = vehicles
+		model:AddPersistentPlayer(player)
+		CollectionService:AddTag(model, Protocol.CAR_TAG)
+		player.ReplicationFocus = root
+	end
+
+	local function join(player: Player)
+		if visits[player] then
+			return
+		end
+		local now = os.clock()
+		local visit: Visit = {
+			player = player,
+			active = false,
+			lastSpawn = -math.huge,
+			lastAction = "none",
+			lastErrorLog = -math.huge,
+			stateLimiter = RateLimiter.new(DriverState.SEND_RATE * 1.5, 10, now),
+			resetLimiter = RateLimiter.new(0.5, 3, now),
+			impactLimiter = RateLimiter.new(30, 30, now),
+			trafficLimiter = RateLimiter.new(4, 8, now),
+			menuLimiter = RateLimiter.new(3, 8, now),
+			raceCars = {},
+		}
+		visits[player] = visit
+		if not data:open(player) or visits[player] ~= visit then
+			return -- left while loading
+		end
+		visit.active = true -- the next frame spawns the car
+	end
+
+	local function leave(player: Player)
+		local visit = visits[player]
+		if visit then
+			visit.active = false
+			attempt(visit, "race", function()
+				director:settle(racerId(player))
+			end)
+			removeCar(visit)
+			ratings:forget(player)
+			visits[player] = nil
+			data:close(player)
+		end
+	end
+
+	ready.OnServerEvent:Connect(function(player)
+		local visit = visits[player]
+		local car = if visit then visit.car else nil
+		if not visit or not car or car.released then
+			return
+		end
+		setSolid(car, true)
+		car.root.Anchored = false
+		car.released = true
+		local problems = ChassisBuilder.verify(car.model, car.spec)
+		for _, problem in problems do
+			log:warn("chassis", problem)
+		end
+		if #problems == 0 then
+			log:info("chassis", `{car.spec.id}: mass, centre of mass and gravity match the spec`)
+		end
+		place(visit, car, stationFrame(car.spec, car, 1), "spawn")
+		-- Only the driver: damage of other cars is not shown yet. Once it is, a client also needs
+		-- the state of every car that streams in.
+		damage:FireClient(player, car.model, car.damage.encoded)
+		showGarage(visit)
+	end)
+
+	-- Actions on the driven car need it to stand in peace; buying does not touch it.
+	local function refusal(visit: Visit, action: unknown): string?
+		local car = visit.car
+		if action == "buy" then
+			return nil
+		elseif director:isBusy(racerId(visit.player)) then
+			return "already_racing"
+		elseif car and not (vector.magnitude(Convert.meters(car.root.AssemblyLinearVelocity)) < STANDING) then
+			return "stop_first"
+		elseif car and car.heldUntil then
+			return "no_car"
+		end
+		return nil
+	end
+
+	garage.OnServerEvent:Connect(function(player, action: unknown, subject: unknown, detail: unknown)
+		local visit = visits[player]
+		local profile = data:profile(player)
+		if closing or not visit or not visit.active or not profile or type(action) ~= "string" then
+			return
+		elseif not RateLimiter.allow(visit.menuLimiter, os.clock()) then
+			return
+		elseif action == "view" then
+			showGarage(visit)
+			return
+		end
+		book(visit) -- a sale depends on the odometer
+		local code = refusal(visit, action)
+		if not code then
+			local driven = visit.car
+			if driven and driven.released and action ~= "buy" then
+				driven.damage:settle(os.clock()) -- price and condition include a crash a moment ago
+			end
+			local answer = GarageDesk.request(profile, action, subject, detail, PlayerData.serial(), os.time())
+			code = answer.code
+			local car, active = visit.car, GarageDesk.activeCar(profile)
+			if answer.changed and car and active then
+				if car.id == profile.activeCar and car.setup == setupOf(active) then
+					car.damage:adopt(active.damage)
+				else
+					removeCar(visit)
+					visit.lastSpawn = -math.huge -- the next frame builds the other car
+				end
+			end
+		end
+		showGarage(visit, string.sub(action, 1, 20), code)
+	end)
+
+	raceRemote.OnServerEvent:Connect(function(player, kind: unknown, event: unknown)
+		local visit, car = driver(player)
+		local now = os.clock()
+		if not visit or not car or not RateLimiter.allow(visit.menuLimiter, now) then
+			return
+		elseif kind == "enter" then
+			local code = director:enter(racerId(player), event, now)
+			if code then
+				raceRemote:FireClient(player, { phase = "refused", code = code })
+			end
+		elseif kind == "leave" then
+			director:leave(racerId(player), now)
+		end
+	end)
+
+	reset.OnServerEvent:Connect(function(player, kind: unknown, index: unknown)
+		local visit, car = driver(player)
+		if not visit or not car or car.heldUntil then
+			return
+		end
+		local request = Protocol.parseReset(kind, index, #world.stations)
+		if not request or not RateLimiter.allow(visit.resetLimiter, os.clock()) then
+			return
+		end
+		if request.kind == "station" then
+			director:leave(racerId(player), os.clock())
+			place(visit, car, stationFrame(car.spec, car, request.station), "station")
+		else
+			place(visit, car, uprightFrame(visit, car), "reset")
+		end
+	end)
+
+	impact.OnServerEvent:Connect(function(player, payload: unknown)
+		local visit, car = driver(player)
+		local now = os.clock()
+		if not visit or not car or not RateLimiter.allow(visit.impactLimiter, now) then
+			return
+		end
+		local nearby = 0
+		for _, other in visits do
+			local otherCar = other.car
+			if otherCar and otherCar ~= car and otherCar.released then
+				local gap = vector.magnitude(Convert.meters(otherCar.root.Position - car.root.Position))
+				if gap < CLAIM_RADIUS then
+					nearby = math.max(nearby, otherCar.damage.recentSpeed)
+				end
+			end
+		end
+		if traffic then
+			nearby = math.max(nearby, traffic:near(Convert.meters(car.root.Position), CLAIM_RADIUS) or 0)
+		end
+		car.damage:claim(payload, now, nearby)
+	end)
+
+	-- An untouched vehicle is not in the workspace; the report turns it into a wreck, and that is what `claim` finds.
+	trafficHit.OnServerEvent:Connect(function(player, payload: unknown)
+		local visit, car = driver(player)
+		local now = os.clock()
+		if not traffic or not visit or not car or not RateLimiter.allow(visit.trafficLimiter, now) then
+			return
+		end
+		if
+			car.released
+			and not car.heldUntil
+			and traffic:report(payload, trafficDriver(visit, car), car.damage.recentSpeed, now)
+		then
+			car.nearCarUntil = now + NEAR_TIME
+		end
+	end)
+
+	driverState.OnServerEvent:Connect(function(player, payload: unknown)
+		local visit, car = driver(player)
+		if not visit or not car or not RateLimiter.allow(visit.stateLimiter, os.clock()) then
+			return
+		end
+		local state = DriverState.decode(payload)
+		local last = visit.lastSequence
+		if not state or (last and not DriverState.isNewer(state.sequence, last)) then
+			return
+		end
+		visit.lastSequence = state.sequence
+		car.damage:driverState(state)
+		-- Attributes only replicate when the value changes, hence the coarse steps.
+		car.model:SetAttribute(Protocol.ATTRIBUTE_STEER, math.round(state.steer * 20) / 20)
+		car.model:SetAttribute(Protocol.ATTRIBUTE_BRAKE, state.brake > 0.05)
+		car.model:SetAttribute(Protocol.ATTRIBUTE_LIGHTS, state.lights)
+	end)
+
+	-- What the world around the car says about its last move.
+	local function observe(
+		car: Car,
+		validator: MovementValidator.State,
+		position: vector,
+		now: number
+	): MovementValidator.View
+		local root = car.root
+		local view: MovementValidator.View = {
+			peakSpeed = car.peakSpeed,
+			spin = root.AssemblyAngularVelocity.Magnitude,
+			nearCar = now < car.nearCarUntil,
+		}
+		car.peakSpeed = 0
+		if not (vector.dot(position, position) < 1e8) then
+			return view -- far outside or not a number: no raycasts from there
+		end
+		local below = RaycastParams.new()
+		below.FilterType = Enum.RaycastFilterType.Exclude
+		below.FilterDescendantsInstances = { car.model }
+		below.RespectCanCollide = true
+		view.airborne = workspace:Raycast(root.Position, Convert.studs(vector.create(0, -AIR_GAP, 0)), below) == nil
+		local from = validator.position or validator.expected
+		if from and vector.magnitude(position - from) > 0.01 then
+			local start = Convert.studs(from)
+			view.blocked = workspace:Raycast(start, root.Position - start, barrierRay) ~= nil
+		end
+		return view
+	end
+
+	local function react(visit: Visit, car: Car, verdict: MovementValidator.Verdict, now: number)
+		if verdict.action == "none" then
+			if verdict.score < 1 then
+				visit.lastAction = "none"
+			end
+			return
+		end
+		if verdict.action ~= visit.lastAction then
+			visit.lastAction = verdict.action
+			log:warn(
+				"movement",
+				`{visit.player.UserId}: {verdict.action} ({verdict.reason}, score {math.round(verdict.score * 10) / 10})`
+			)
+		end
+		if verdict.action == "watch" then
+			return
+		end
+		if verdict.action == "hold" then
+			car.heldUntil = now + HOLD_TIME
+		end
+		place(visit, car, uprightFrame(visit, car), "corrected")
+	end
+
+	local function isIntact(car: Car): boolean
+		if car.model.Parent ~= vehicles or car.root.Parent ~= car.model then
+			return false
+		end
+		for _, part in car.shell do
+			if part.Parent ~= car.model then
+				return false -- fell out of the world
+			end
+		end
+		return true
+	end
+
+	-- One player, one frame. Must not yield and must not add or remove visits.
+	local function update(visit: Visit, validate: boolean, now: number, dt: number)
+		local car = visit.car
+		if not car then
+			if visit.active and now - visit.lastSpawn >= RESPAWN_PAUSE then
+				spawnCar(visit)
+			end
+			return
+		end
+		if not isIntact(car) then
+			removeCar(visit)
+			return
+		end
+		if not car.released then
+			return
+		end
+		local root = car.root
+		local changed = car.damage:step(now, dt)
+		if changed then
+			damage:FireClient(visit.player, car.model, changed)
+		end
+		local held = car.heldUntil
+		if held then
+			if now >= held then
+				car.heldUntil = nil
+				root.Anchored = false
+				place(visit, car, root.CFrame, "released")
+			end
+			return
+		end
+		local velocity = Convert.meters(root.AssemblyLinearVelocity)
+		local speed = vector.magnitude(velocity)
+		car.peakSpeed = if speed == speed then math.max(car.peakSpeed, speed) else math.huge
+		if speed < 200 then
+			car.distance += speed * dt
+		end
+		car.runTime += dt
+		if car.runTime >= BOOKING_INTERVAL then
+			book(visit)
+		end
+		local validator = visit.validator
+		if validate and validator then
+			local position = Convert.meters(root.Position)
+			local view = observe(car, validator, position, now)
+			react(visit, car, MovementValidator.sample(validator, position, velocity, now, view), now)
+		end
+	end
+
+	local function noteNearbyCars(now: number)
+		local cars: { Car } = {}
+		for _, visit in visits do
+			local car = visit.car
+			if car and car.released then
+				table.insert(cars, car)
+			end
+		end
+		for i, a in cars do
+			for j = i + 1, #cars do
+				local b = cars[j]
+				if vector.magnitude(Convert.meters(a.root.Position - b.root.Position)) < NEAR_CAR then
+					a.nearCarUntil, b.nearCarUntil = now + NEAR_TIME, now + NEAR_TIME
+				end
+			end
+			local others = traffic
+			if others and others:near(Convert.meters(a.root.Position), NEAR_CAR) then
+				a.nearCarUntil = now + NEAR_TIME
+			end
+		end
+	end
+
+	local function stepTraffic(host: TrafficHost.TrafficHost, now: number, dt: number)
+		local drivers: { TrafficHost.Driver } = {}
+		for _, visit in visits do
+			local car = visit.car
+			if car and car.released then
+				table.insert(drivers, trafficDriver(visit, car))
+			end
+		end
+		local closed: { number } = {}
+		for _, id in director:running() do
+			for _, event in events do
+				if event.id == id then
+					table.move(event.edges or {}, 1, #(event.edges or {}), #closed + 1, closed)
+				end
+			end
+		end
+		host:close(closed)
+		host:step(workspace:GetServerTimeNow(), now, dt, drivers)
+	end
+
+	-- An error with one car must never stop the others.
+	local function fail(visit: Visit, problem: string, now: number)
+		if now - visit.lastErrorLog >= LOG_PAUSE then
+			visit.lastErrorLog = now
+			log:error("update", `{visit.player.UserId}: {problem}`)
+		end
+		local car = visit.car
+		if car then
+			car.failures += 1
+			if car.failures >= MAX_FAILURES then
+				removeCar(visit)
+			end
+		end
+	end
+
+	data = PlayerData.new({
+		replaced = function(player)
+			local visit = visits[player]
+			local car = if visit then visit.car else nil
+			if visit and car then
+				car.distance, car.runTime = 0, 0 -- driven with the temporary car
+				table.clear(visit.raceCars)
+				removeCar(visit)
+				visit.lastSpawn = -math.huge
+			end
+		end,
+		lost = function(player)
+			player:Kick(Localization.text("kick.profile_lost", Localization.language(player.LocaleId)))
+		end,
+		report = function(message)
+			log:warn("profile", message)
+		end,
+	})
+	ratings = Ratings.new(function(key)
+		for _, visit in visits do
+			local car = visit.car
+			if car and Ratings.key(car.vehicleId, car.setup) == key then
+				showGarage(visit)
+			end
+		end
+	end, function(message)
+		log:error("rating", message)
+	end)
+	director = Director.new(events, {
+		ticket = function(racer): (Director.Ticket?, string?)
+			local visit = visitOf(racer)
+			local car = if visit then visit.car else nil
+			if not visit or not car or not car.released then
+				return nil, "no_car"
+			end
+			local rated = ratings:get(visit.player, car.vehicleId, car.setup, car.spec)
+			if not rated then
+				return nil, "measuring"
+			end
+			return {
+				rating = rated.rating,
+				topSpeed = rated.topSpeed or MovementValidator.topSpeedBound(car.spec),
+				quarterMile = rated.quarterMile,
+			},
+				nil
+		end,
+		grid = function(racer, event, spot, greenAt)
+			local visit = visitOf(racer)
+			local car = if visit then visit.car else nil
+			if not visit or not car then
+				error("no car")
+			end
+			for _, other in visits do
+				local parked = other.car
+				if
+					parked
+					and parked ~= car
+					and parked.released
+					and parked.heldUntil ~= greenAt
+					and vector.magnitude(Convert.meters(parked.root.Position) - spot.position) < GRID_CLEARANCE
+				then
+					place(other, parked, stationFrame(parked.spec, parked, 1), "cleared")
+				end
+			end
+			visit.raceCars[event.id] = car.id
+			car.heldUntil = greenAt
+			local normal = World.normal(world, spot.position)
+			place(visit, car, ChassisBuilder.restFrame(car.spec, spot.position, spot.heading, normal), "grid")
+		end,
+		position = function(racer)
+			local visit = visitOf(racer)
+			local car = if visit then visit.car else nil
+			if not visit or not car then
+				return nil
+			elseif car.heldUntil then
+				return Convert.meters(car.root.Position)
+			end
+			-- The client owns the car: only positions the validator had no objection to are evidence.
+			local validator = visit.validator
+			-- Right after a placement that is the place the server chose, so a gate just ahead still counts.
+			return if validator then validator.accepted or validator.expected else nil
+		end,
+		send = function(racer, message)
+			local visit = visitOf(racer)
+			if visit then
+				raceRemote:FireClient(visit.player, message)
+			end
+		end,
+		pay = function(racer, event, standing, reward, field)
+			local visit = visitOf(racer)
+			local profile = if visit then data:profile(visit.player) else nil
+			if not visit or not profile then
+				return
+			end
+			local date = os.time()
+			local problem = if reward > 0 then Profile.credit(profile, reward, "race_prize", date) else nil
+			if problem then
+				log:warn("race", `{racer}: prize of {reward} refused, {problem}`)
+			end
+			local owned = profile.cars[visit.raceCars[event.id] or ""]
+			if owned then
+				local won = standing.place == 1 and field > 1 and standing.status == "finished"
+				local lap: { track: string, time: number }? = if standing.time
+					then { track = event.id, time = standing.time }
+					else nil
+				owned.record = VehicleRecord.addRace(owned.record, date, won, lap)
+			end
+			showGarage(visit)
+		end,
+		report = function(message)
+			log:error("race", message)
+		end,
+	})
+
+	local lastRaceError, lastTrafficError = -math.huge, -math.huge
+	local sinceValidation = 0
+	RunService.Heartbeat:Connect(function(dt)
+		if closing then
+			return
+		end
+		local now = os.clock()
+		sinceValidation += dt
+		local validate = sinceValidation >= VALIDATION_INTERVAL
+		if validate then
+			sinceValidation = 0
+			noteNearbyCars(now)
+		end
+		for _, visit in visits do
+			local ok, problem = pcall(update, visit, validate, now, dt)
+			local car = visit.car
+			if not ok then
+				fail(visit, tostring(problem), now)
+			elseif car and validate then
+				car.failures = 0
+			end
+		end
+		local ok, problem = pcall(director.step, director, now)
+		if not ok and now - lastRaceError >= LOG_PAUSE then
+			lastRaceError = now
+			log:error("race", tostring(problem))
+		end
+		if traffic then
+			local fine, trouble = pcall(stepTraffic, traffic, now, dt)
+			if not fine and now - lastTrafficError >= LOG_PAUSE then
+				lastTrafficError = now
+				log:error("traffic", tostring(trouble))
+			end
+		end
+	end)
+
+	Players.PlayerRemoving:Connect(leave)
+	game:BindToClose(function()
+		closing = true
+		for player, visit in visits do
+			attempt(visit, "race", function()
+				director:settle(racerId(player))
+			end)
+			local car = visit.car
+			if car and car.released then
+				attempt(visit, "damage", function()
+					car.damage:settle(os.clock())
+				end)
+			end
+			attempt(visit, "record", function()
+				book(visit)
+			end)
+		end
+		data:closeAll()
+	end)
+	local started = os.clock()
+	local primitives, ground = World.build(world)
+	local folder = WorldBuilder.build(primitives, workspace)
+	local barriers: { Instance } = {}
+	for _, part in folder:GetDescendants() do
+		local material = part:GetAttribute(SurfaceTags.DAMAGE)
+		if material and material ~= "ground" and material ~= "kerb" then
+			table.insert(barriers, part)
+		end
+	end
+	barrierRay.FilterDescendantsInstances = barriers
+	log:info(
+		"world",
+		`{world.id}: {#primitives} parts ({folder:GetAttribute("SolidCount")} persistent, {#barriers} barriers) in {math.round(
+			(os.clock() - started) * 1000
+		)} ms`
+	)
+	if ground then
+		-- Roads are parts and complete. The terrain follows, the surroundings of the garage first.
+		local spawn = world.stations[1].position
+		task.spawn(function()
+			local began = os.clock()
+			local chunks, busy = TerrainBuilder.build(ground, spawn.x, spawn.z)
+			log:info(
+				"world",
+				`terrain: {chunks} chunks, {math.round(busy * 1000)} ms of work in {math.round(os.clock() - began)} s`
+			)
+		end)
+	end
+	Players.PlayerAdded:Connect(join)
+	for _, player in Players:GetPlayers() do
+		task.spawn(join, player)
+	end
+end
+
+return table.freeze(GameServer)
