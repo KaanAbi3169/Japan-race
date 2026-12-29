@@ -11,14 +11,20 @@ local RoadTypes = require("../src/world/roads/RoadTypes")
 local T = require("./support/T")
 local Voxels = require("../src/world/ground/Voxels")
 local World = require("../src/world/World")
+local Catalog = require("../src/vehicles/Catalog")
+local Town = require("../src/world/buildings/Town")
 
 local net = RoadNetwork.build(FirstDistrict)
 local world = World.load("district")
 local started = os.clock()
 local ground = Ground.build(net, FirstDistrictGround)
 local groundTime = os.clock() - started
+local town = Town.generate(net, function(x: number, z: number): number
+	return Ground.height(ground, x, z)
+end)
+local driveways = Town.driveways(town)
 started = os.clock()
-local parts = RoadParts.generate(net, ground)
+local parts = RoadParts.generate(net, ground, driveways)
 local partsTime = os.clock() - started
 
 local function onBridge(road: RoadTypes.Road, s: number): boolean
@@ -257,6 +263,15 @@ T.test("sidewalks are one kerb higher than the road", function()
 							top = if low and low < at.y + 3 then math.max(top, high) else top
 						end
 					end
+					for _, deck in driveways do
+						-- Farther from the driveway than its ramps
+						local d = q - (deck.left + deck.right) / 2
+						local along = vector.normalize(deck.right - deck.left)
+						covered = covered
+							or vector.magnitude(d) < 40
+								and math.abs(vector.dot(d, along)) < vector.magnitude(deck.right - deck.left) / 2 + 1.5
+								and math.abs(vector.dot(d, vector.cross(along, vector.create(0, 1, 0)))) < 5
+					end
 					if not covered then
 						count += 1
 						missing += if top - at.y > 0.08 and top - at.y < 0.25 then 0 else 1
@@ -266,6 +281,287 @@ T.test("sidewalks are one kerb higher than the road", function()
 		end
 	end
 	T.truthy(count > 1000 and missing == 0, `{missing} of {count}`)
+end)
+
+local function groundAt(x: number, z: number, y: number): (number?, number?)
+	local smooth: number?, other: number? = nil, nil
+	for _, p in cells[key(x, z)] or {} do
+		if p.group == "surface" then
+			local low, high = span(p, x, z)
+			if low and math.abs(high - y) < 0.7 then
+				if p.smooth then
+					smooth = math.max(smooth or high, high)
+				else
+					other = math.max(other or high, high)
+				end
+			end
+		end
+	end
+	return smooth, other
+end
+
+T.test("beside the road there is a verge or sidewalk, and no pavement sticks out over it", function()
+	local hint = RoadSurface.newHint()
+	local count, bare, over, example = 0, 0, 0, ""
+	local deep = 0
+	local function check(edge: vector, outward: vector, name: string)
+		for _, d in { 0.07, 0.15, 0.3 } do
+			local q = edge + outward * d
+			if RoadSurface.sample(net.field, q.x, q.y + 0.6, q.z, hint) then
+				return
+			end
+			local smooth, other = groundAt(q.x, q.z, q.y)
+			count += 1
+			if not smooth and not other then
+				bare += 1
+				example = `nothing beside {name}`
+			elseif smooth and smooth > (other or -math.huge) + 0.005 then
+				over += 1
+				example = `{d} m beside {name}`
+			end
+		end
+	end
+	for _, road in net.roads do
+		for s = 0.5, road.surface.length - 0.5, 0.25 do
+			local covered = false
+			for _, structure in road.structures do
+				covered = covered or (s > structure.from - 0.4 and s < structure.to + 0.4)
+			end
+			local left, right = RoadSurface.widths(road.surface, s)
+			local middle = RoadSurface.at(road.surface, s, 0)
+			for _, u in if covered then {} else { -left, right } do
+				local edge = RoadSurface.at(road.surface, s, u)
+				local outward = vector.normalize(vector.create(edge.x - middle.x, 0, edge.z - middle.z))
+				check(edge, outward, `{road.id} at {s} m, side {math.sign(u)}`)
+			end
+		end
+	end
+	for _, node in net.nodes do
+		for i, a in node.outline do
+			local b = node.outline[i % #node.outline + 1]
+			local d = b - a
+			if vector.magnitude(d) > 0.05 then
+				local outward = vector.normalize(vector.create(d.z, 0, -d.x))
+				if vector.dot(outward, (a + b) / 2 - node.position) < 0 then
+					outward = -outward
+				end
+				for k = 1, 3 do
+					check(a + d * (k / 4), outward, `junction {node.id}`)
+					-- Wheels find no road there, so the floor may not reach far below the sidewalk either
+					local q = a + d * (k / 4) + outward * 0.4
+					if not RoadSurface.sample(net.field, q.x, q.y + 0.6, q.z, hint) then
+						deep += if groundAt(q.x, q.z, q.y) then 1 else 0
+					end
+				end
+			end
+		end
+	end
+	print(`   edges: {count} points, {bare} bare, {over} overhung, {deep} deep below a sidewalk`)
+	T.truthy(count > 300000 and over == 0, `{over} of {count}, such as {example}`)
+	T.truthy(deep == 0, `{deep} places`)
+	T.truthy(bare <= 6, `{bare} of {count}, such as {example}`)
+end)
+
+T.test("the face of the kerb is even: nothing stands out that could stop a car sliding along it", function()
+	local count, worst, where = 0, 0, ""
+	for _, edge in net.edges do
+		local road = net.roads[edge.road]
+		for _, side in if road.class.sidewalk > 0 then { -1, 1 } else {} do
+			local last: number? = nil
+			for s = edge.s0 + edge.trim0 + 0.5, edge.s1 - edge.trim1 - 0.5, 0.15 do
+				local left, right = RoadSurface.widths(road.surface, s)
+				local at = RoadSurface.at(road.surface, s, if side < 0 then -left else right)
+				local middle = RoadSurface.at(road.surface, s, 0)
+				local outward = vector.normalize(vector.create(at.x - middle.x, 0, at.z - middle.z))
+				-- Where the sidewalk begins, seen from the road; only where the kerb is high
+				local begins: number? = nil
+				for d = -0.12, 0.08, 0.01 do
+					local q = at + outward * d
+					local _, top = groundAt(q.x, q.z, q.y)
+					if not begins and top and top > q.y + 0.1 then
+						begins = d
+					end
+				end
+				-- Not where it is lowered
+				local behind = at + outward * 0.08
+				local _, height = groundAt(behind.x, behind.z, behind.y)
+				if not height or height < behind.y + 0.145 then
+					begins = nil
+				end
+				if begins and last then
+					count += 1
+					if math.abs(begins - last) > worst then
+						worst, where = math.abs(begins - last), `{road.id} at {s} m, side {side}`
+					end
+				end
+				last = begins
+			end
+		end
+	end
+	print(`   kerb: {count} points, the face jumps by {math.round(worst * 1000)} mm at most ({where})`)
+	T.truthy(count > 30000 and worst < 0.025, `{worst} m, {where}`)
+end)
+
+T.test("a sidewalk has no steps, also where it is lowered", function()
+	local count = 0
+	for _, edge in net.edges do
+		local road = net.roads[edge.road]
+		for _, side in if road.class.sidewalk > 0 then { -1, 1 } else {} do
+			for _, d in { 0.3, road.class.sidewalk - 0.3 } do
+				local last: number? = nil
+				for s = edge.s0 + edge.trim0 + 0.2, edge.s1 - edge.trim1 - 0.2, 0.1 do
+					local left, right = RoadSurface.widths(road.surface, s)
+					local at = RoadSurface.at(road.surface, s, if side < 0 then -left else right)
+					local middle = RoadSurface.at(road.surface, s, 0)
+					local q = at + vector.normalize(vector.create(at.x - middle.x, 0, at.z - middle.z)) * d
+					local _, top = groundAt(q.x, q.z, q.y)
+					local height = if top then top - at.y else nil
+					for _, structure in road.structures do
+						if s > structure.from - 0.3 and s < structure.to + 0.3 then
+							height = nil
+						end
+					end
+					if height and last then
+						count += 1
+						T.truthy(math.abs(height - last) < 0.035, `{road.id} at {s} m, side {side}: {height - last} m`)
+					end
+					last = height
+				end
+			end
+		end
+	end
+	T.truthy(count > 50000, `{count}`)
+end)
+
+T.test("every catalogue car drives into every driveway without its belly touching", function()
+	-- Everything solid, also of the buildings
+	local solid: { [number]: { any } } = table.clone(cells)
+	local own: { [number]: boolean } = {}
+	for _, p in town.primitives do
+		if p.group == "surface" or p.group == "barrier" then
+			local reach = vector.abs(p.right) * p.size.x / 2
+				+ vector.abs(p.up) * p.size.y / 2
+				+ vector.abs(p.back) * p.size.z / 2
+			for x = (p.position.x - reach.x) // CELL, (p.position.x + reach.x) // CELL do
+				for z = (p.position.z - reach.z) // CELL, (p.position.z + reach.z) // CELL do
+					local k = key(x * CELL, z * CELL)
+					if not own[k] then
+						own[k] = true
+						solid[k] = table.clone(solid[k] or {})
+					end
+					table.insert(solid[k], p)
+				end
+			end
+		end
+	end
+	local crossings, steepest, least, where = 0, 0, math.huge, ""
+	for index, deck in driveways do
+		local across = deck.right - deck.left
+		local width = vector.magnitude(across)
+		local into = vector.normalize(vector.create(deck.back.x, 0, deck.back.z))
+		local side = vector.normalize(vector.create(across.x, 0, across.z))
+		local ways = 0
+		for _, share in if width > 6 then { 0, 0.25, 0.5, 0.75, 1 } else { 0.5 } do
+			-- Between the ramps, which lie on the outer 1.2 m of a wide driveway
+			local origin = deck.left + across * (if width > 6 then (2.15 + (width - 4.3) * share) / width else share)
+			local rows: { [number]: { number } } = {}
+			-- Height of the ground every 5 cm along five lines across the kerb, z = 0 at the front of the driveway
+			local half = 0.8
+			for line = -2, 2 do
+				local row: { number } = {}
+				for k = -160, 100 do
+					local q = origin + side * (half * line / 2) + into * (k * 0.05)
+					local verge = false
+					local top = -math.huge
+					for _, p in solid[key(q.x, q.z)] or {} do
+						if p.group == "surface" or p.group == "barrier" then
+							local low, high = span(p, q.x, q.z)
+							if low and low < origin.y + 0.5 and high > origin.y - 0.8 then
+								if high > top then
+									top, verge = high, p.style == "verge"
+								end
+							end
+						end
+					end
+					-- Beyond a narrow lane there is no room for the rear wheels
+					row[k + 161] = if verge and k * 0.05 < -3.3 then -math.huge else top
+				end
+				rows[line] = row
+			end
+			-- A pole or a wall: the driver takes another way
+			local blocked = false
+			for line = -2, 2 do
+				for k = 61, 241 do
+					blocked = blocked or rows[line][k] > origin.y + 1
+				end
+			end
+			if blocked then
+				continue
+			end
+			ways += 1
+			for line = -2, 2 do
+				local row = rows[line]
+				for k = 41, 221 do -- from 6 m in front of it to 3 m inside: no step for the wheel
+					if row[k] > -math.huge and row[k + 1] > -math.huge then
+						steepest = math.max(steepest, math.abs(row[k + 1] - row[k]))
+						T.truthy(
+							math.abs(row[k + 1] - row[k]) < 0.045,
+							`driveway {index} at {origin}: step of {row[k + 1] - row[k]} m, {(k - 161) * 0.05} m inside`
+						)
+					end
+				end
+			end
+			for _, entry in Catalog.list() do
+				local spec = entry.spec
+				local wheelbase = spec.wheelbase
+				local clearance = math.clamp(spec.aero.referenceHeight, 0.08, 0.35) -- as ChassisBuilder.shell
+				local radius = spec.frontTire.radius
+				-- The wheel touches ahead of its axle first
+				local function axle(line: number, z: number): number
+					local best = -math.huge
+					if (rows[line][math.round(z / 0.05) + 161] or best) == best then
+						return best -- nothing below the axle
+					end
+					for k = math.ceil((z - radius * 0.9) / 0.05), math.floor((z + radius * 0.9) / 0.05) do
+						local d = k * 0.05 - z
+						best = math.max(
+							best,
+							(rows[line][k + 161] or -math.huge) - radius + math.sqrt(radius * radius - d * d)
+						)
+					end
+					return best
+				end
+				for front = -2.5, wheelbase + 0.6, 0.1 do
+					local rear = front - wheelbase
+					local fl, fr, rl, rr = axle(-2, front), axle(2, front), axle(-2, rear), axle(2, rear)
+					if math.min(fl, fr, rl, rr) == -math.huge then
+						continue -- a narrow lane: that car has to turn in
+					end
+					crossings += 1
+					local middle, half62 = (front + rear) / 2, wheelbase * 0.31
+					for line = -2, 2 do
+						for k = math.ceil((middle - half62) / 0.05), math.floor((middle + half62) / 0.05) do
+							local t = (k * 0.05 - rear) / wheelbase
+							local belly = (rl + rr) / 2 * (1 - t) + (fl + fr) / 2 * t
+							belly += ((fr - fl) + (rr - rl)) / 2 * (line / 4) + clearance
+							local gap = belly - rows[line][k + 161]
+							if gap < least then
+								least, where = gap, `{entry.id} in driveway {index} at {origin}`
+							end
+						end
+					end
+				end
+			end
+		end
+		T.truthy(ways >= (if width > 6 then 2 else 1), `driveway {index} at {deck.left}: {ways} ways in`)
+	end
+	print(
+		`   driveways: {#driveways}, {crossings} poses, step up to {math.round(steepest * 1000)} mm, least gap {math.round(
+			least * 1000
+		)} mm, {where}`
+	)
+	T.truthy(#driveways > 80 and crossings > 20000, `{#driveways}, {crossings}`)
+	T.truthy(least > 0.01, `{least} m below {where}`)
 end)
 
 T.test("junctions, lots and road ends have a floor", function()

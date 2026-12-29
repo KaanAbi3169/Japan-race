@@ -112,10 +112,10 @@ function World.build(world: World): ({ Primitives.Primitive }, Ground.Ground?)
 	local net, layout = world.network, world.provingGround
 	if net then
 		local ground = Ground.build(net, FirstDistrictGround)
-		local primitives = RoadParts.generate(net, ground)
 		local town = Town.generate(net, function(x: number, z: number): number
 			return Ground.height(ground, x, z)
 		end)
+		local primitives = RoadParts.generate(net, ground, Town.driveways(town))
 		table.move(town.primitives, 1, #town.primitives, #primitives + 1, primitives)
 		local signals = SignalParts.generate(net)
 		table.move(signals.primitives, 1, #signals.primitives, #primitives + 1, primitives)

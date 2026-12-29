@@ -1060,13 +1060,13 @@
     "At most 20 000 triangles per part.",
     "Turntable renders pass visual inspection."
    ],
-   "status": "in_progress",
+   "status": "accepted",
    "evidence": [
-    "commit:db368f2",
-    "docs/VEHICLE_ASSET_PIPELINE.md"
+    "docs/VEHICLE_ASSET_PIPELINE.md",
+    "tools/blender/validate_asset.py"
    ],
    "blocker": null,
-   "acceptedBy": null
+   "acceptedBy": "RJ-087"
   },
   {
    "id": "T-04-04",
@@ -1299,7 +1299,7 @@
     "Terrain never cuts the road.",
     "Slopes are supported."
    ],
-   "status": "in_progress",
+   "status": "in_review",
    "evidence": [
     "src/world/ground",
     "tests/world_ground.spec.luau",

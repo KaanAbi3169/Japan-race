@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from carkit.mesh import Mesh, join, lathe, loft, panel, plate, rbox, rsection, segments_for, shade, torus, tube, unit
+from carkit.mesh import Mesh, Quality, join, lathe, loft, panel, plate, rbox, rsection, segments_for, shade, torus, tube, unit
 from details import DRIVER, text
 from exterior import BELT_F, SKIN, belt, body_shell, gap, poly, side
 from setsuna_design import AXLE
@@ -128,6 +128,16 @@ def steering_wheel():
     return out
 
 
+def tick(size, center):
+    """Printed mark facing the driver (-y): a thin box at LOD0, its front face only in the game."""
+    if Quality.rolled_edges:
+        return plate([(-size[0] / 2, -size[2] / 2), (size[0] / 2, -size[2] / 2), (size[0] / 2, size[2] / 2), (-size[0] / 2, size[2] / 2)], size[1], 1).move(*center)
+    x, y, z = np.array(size) / 2
+    c = np.array(center, float)
+    v = np.array([(-x, -y, -z), (x, -y, -z), (x, -y, z), (-x, -y, z)]) + c
+    return shade(v, [(0, 1, 2), (0, 2, 3)])
+
+
 def gauge(c, r, needle, ticks=11):
     """Dial facing the driver, slightly tilted back."""
     dark = [lathe([(-0.002, 0.0), (-0.002, r)][::-1], 28, "y", 30)]
@@ -137,10 +147,10 @@ def gauge(c, r, needle, ticks=11):
     white, red = [], []
     for i in range(ticks):
         t = np.radians(225 - 270 * i / (ticks - 1))
-        m = rbox((0.0022 if i % 2 else 0.0034, 0.002, r * (0.12 if i % 2 else 0.18)), (0, -0.004, r * 0.84), 0.0006)
+        m = tick((0.0022 if i % 2 else 0.0034, 0.002, r * (0.12 if i % 2 else 0.18)), (0, -0.004, r * 0.84))
         (red if i >= ticks - 2 else white).append(m.rotate((0, 1, 0), 90 - np.degrees(t)))
     t = np.radians(225 - 270 * needle)
-    red.append(rbox((0.0032, 0.0025, r * 0.78), (0, -0.008, r * 0.34), 0.0008).rotate((0, 1, 0), 90 - np.degrees(t)))
+    red.append(tick((0.0032, 0.0025, r * 0.78), (0, -0.008, r * 0.34)).rotate((0, 1, 0), 90 - np.degrees(t)))
     ring.append(lathe([(-0.014, 0.0), (-0.012, r * 0.14), (-0.004, r * 0.15)], 12, "y", 40))
     if ring[-1].n[np.argmin(ring[-1].v[:, 1])][1] > 0:
         ring[-1] = ring[-1].flip()
@@ -253,7 +263,7 @@ def pedals():
 def doors(k):
     """Door card for the right door (moves with the door)."""
     dark, accent, chrome = [], [], []
-    low = panel(SKIN, [gap(k["door_low"], k["door_belt"])], 0.075, offset=-0.072, flange=0, gap=0.012).flip()
+    low = panel(SKIN, [gap(k["door_low"], k["door_belt"])], 0.075 if Quality.rolled_edges else 0.120, offset=-0.072, flange=0, gap=0.012).flip()
     dark.append(low)
     y = np.linspace(-0.55, 0.42, 9)
     x = SKIN.side(y, 0.62 + 0 * y)[:, 0] - 0.072
@@ -285,7 +295,7 @@ def doors(k):
 def shell(k):
     """Floor, bulkhead, headliner, pillars, rear bench and parcel shelf."""
     dark, cloth, black = [], [], []
-    liner = body_shell(k, 0.075, trim=True).offset(-0.024).flip()
+    liner = body_shell(k, 0.075 if Quality.rolled_edges else 0.110, trim=True).offset(-0.024).flip()
     keep = liner.v[liner.f][:, :, 2].min(1) > 0.80
     keep &= liner.v[liner.f][:, :, 1].max(1) < 0.72
     keep &= liner.v[liner.f][:, :, 1].min(1) > -1.70

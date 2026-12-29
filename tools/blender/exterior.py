@@ -78,6 +78,7 @@ def smooth(points, n=60):
 SILL_Z = 0.150
 BUMPER_F_A = 48.0  # angle on the front arch where the bumper joint starts
 BUMPER_R_A = 128.0
+MAX_ERROR = 6.0  # degrees between the shading normal and the skin before a panel gets extra vertices
 
 LAMP_IN, LAMP_OUT = 2.27, 1.80
 L_IN_LO, L_IN_HI = (LAMP_IN, 0.578), (LAMP_IN - 0.03, 0.640)
@@ -189,14 +190,14 @@ def body_shell(k, h, trim=False):
         lines.append(SKIN.side(ys, STROKE_A(ys) + d))
         yb = np.linspace(-0.66, -1.98, 60)
         lines.append(SKIN.side(yb, STROKE_B(yb) + d))
-    lines += quarter_lip()
+    lines += quarter_lip() + shoulder_rows() + sill_rows(0.92, -0.92) + wing_rows(k)
     for wy in (AXLE, -AXLE):
         a = np.radians(np.linspace(-15, 195, 60))
         for r in (ARCH_R + 0.012, ARCH_R + 0.05, ARCH_R + 0.095):
             y, z = wy + r * np.cos(a), ARCH_Z + r * np.sin(a)
             ok = (z > SILL_Z + 0.02) & (z < 0.76)
             lines.append(SKIN.side(y[ok], z[ok]))
-    return panel(SKIN, [outer, door], h, lines, body_uv=uv, flange=0.022)
+    return panel(SKIN, [outer, door], h, lines, body_uv=uv, flange=0.022, max_error=MAX_ERROR)
 
 
 def quarter_lip():
@@ -213,18 +214,71 @@ def quarter_lip():
     return [SKIN.lift(np.stack([ts, ws + d], 1)) for d in (-0.022, -0.012, -0.004, 0.004, 0.012, 0.022)]
 
 
+def turn_rows(t, low, high, count):
+    """`count` rows between two borders (heights w in the unrolled domain), spaced by how far the normal turns."""
+    out = []
+    share = np.linspace(0, 1, count + 2)[1:-1]
+    for ti, a, b in zip(t, low, high):
+        w = np.linspace(a, b, 90)
+        n = SKIN.normal(SKIN.lift(np.stack([np.full_like(w, ti), w], 1)))
+        turn = np.arccos(np.clip(np.sum(n[1:] * n[:-1], 1), -1, 1)) + 1e-5
+        total = np.concatenate([[0], np.cumsum(turn)])
+        out.append(np.interp(share * total[-1], total, w))
+    return [SKIN.lift(np.stack([t, row], 1)) for row in np.array(out).T]
+
+
+def height_w(t, z):
+    """Domain height of the point at true height z."""
+    return SKIN.to_domain(SKIN.ring(t, z))[:, 1]
+
+
+def sill_rows(y0, y1, levels=None):
+    """Rows along the kick above the sill (side_x: 0.225 to 0.275)."""
+    y = np.linspace(y0, y1, 40)
+    return [SKIN.side(y, np.full_like(y, z)) for z in levels or ((0.275, 0.2625, 0.250, 0.2375, 0.225) if Quality.rolled_edges else (0.273, 0.250, 0.227))]
+
+
+def shoulder_rows():
+    """Behind the door: rows over the shoulder up to its flattest point, then through the fillet into the C-pillar."""
+    t = np.linspace(-0.64, -1.95, 45)
+    low = height_w(t, 0.835)
+    crest = []
+    for ti, a in zip(t, low):
+        w = np.linspace(a, a + 0.22, 160)
+        up = SKIN.normal(SKIN.lift(np.stack([np.full_like(w, ti), w], 1)))[:, 2]
+        # the first local maximum of the upward component is the top of the shoulder
+        i = next((i for i in range(1, len(w) - 1) if up[i] >= up[i - 1] and up[i] > up[i + 1] and up[i] > 0.6), len(w) - 1)
+        crest.append(w[i])
+    crest = np.array(crest)
+    fine = Quality.rolled_edges
+    rows = turn_rows(t, low, crest, 4 if fine else 3)
+    rows.append(SKIN.lift(np.stack([t, crest], 1)))
+    m = t < -1.10
+    return rows + turn_rows(t[m], crest[m], crest[m] + 0.11, 5 if fine else 3)
+
+
+def wing_rows(k):
+    """Front wing: rows over the crown between the front stroke and the bonnet line."""
+    y = np.linspace(0.74, 1.80, 40)
+    edge = SKIN.to_domain(k["hood_side"][::-1])
+    return turn_rows(y, height_w(y, STROKE_A(y) + 0.016), np.interp(y, edge[:, 0], edge[:, 1]), 3)
+
+
 def door(k, h):
     ys = np.linspace(0.64, -0.68, 60)
     lines = [SKIN.side(ys, STROKE_A(ys) + d) for d in (0.010, 0.0, -0.010)]
     lines += [SKIN.side(ys, STROKE_B(ys) + d) for d in (0.010, 0.0, -0.010)]
-    return panel(SKIN, [gap(k["door_low"], k["door_belt"])], h, lines, body_uv=uv, flange=0.024)
+    lines += sill_rows(0.62, -0.60, None if Quality.rolled_edges else (0.274,))
+    top_edge = SKIN.to_domain(SKIN.side(ys, belt(ys)))[:, 1]
+    lines += turn_rows(ys, height_w(ys, 0.800), top_edge, 5 if Quality.rolled_edges else 3)
+    return panel(SKIN, [gap(k["door_low"], k["door_belt"])], h, lines, body_uv=uv, flange=0.024, max_error=MAX_ERROR)
 
 
 def hood(k, h):
     outer = [*gap(k["nose"], k["lamp_hi_in"], k["hood_side"], k["hood_rear"]), (HOOD.lift(np.linspace(HOOD.to_domain(k["hood_rear"][-1])[0], HOOD.to_domain(k["nose"][0])[0], 60)), "sym")]
     ys = np.linspace(0.82, 2.0, 50)
     lines = [SKIN.top(dome_x(ys) + d, ys) for d in (-0.022, -0.008, 0.008, 0.022)]
-    return panel(SKIN, [outer], h, lines, HOOD, body_uv=uv, flange=0.022).both()
+    return panel(SKIN, [outer], h, lines, HOOD, body_uv=uv, flange=0.022, max_error=MAX_ERROR).both()
 
 
 def lid(k, h):
@@ -234,7 +288,7 @@ def lid(k, h):
     q = np.stack([x, np.zeros_like(x)], 1)
     tip = LIP(x)
     lines = [LID.lift(q + np.stack([0 * x, tip + d], 1)) for d in (-0.030, -0.018, -0.008, 0.0, 0.008, 0.018, 0.030)]
-    return panel(SKIN, [outer], h, lines, LID, body_uv=uv, flange=0.020).both()
+    return panel(SKIN, [outer], h, lines, LID, body_uv=uv, flange=0.020, max_error=MAX_ERROR).both()
 
 
 def LIP(x):
@@ -246,8 +300,10 @@ def LIP(x):
         ok = ~np.isnan(p[:, 0])
         n = SKIN.normal(p[ok])
         out.append(v[ok][np.argmin(np.abs(n[:, 2] - 0.70) + 10 * (n[:, 1] > 0) + 10 * (p[ok][:, 1] > -2.0))])
-    fit = np.polyfit(np.atleast_1d(x), out, 4)
-    return np.polyval(fit, x)
+    # even powers only: the mirrored halves must meet without a kink
+    x = np.atleast_1d(x)
+    basis = np.stack([np.ones_like(x), x**2, x**4], 1)
+    return basis @ np.linalg.lstsq(basis, np.array(out), rcond=None)[0]
 
 
 INTAKE = [(2.31, 0.205, 0.02), (2.19, 0.455, 0.03)]
@@ -285,7 +341,7 @@ def bumper_front(k, h):
     p = SKIN.ring(t, 0.60)
     zl = 0.612 + 0.030 * (p[:, 0] / 0.6) ** 2
     lines = [SKIN.ring(t, zl + d) for d in (0.010, 0, -0.010)]
-    return panel(SKIN, [outer, hole], h, lines, body_uv=uv, flange=0.030).both()
+    return panel(SKIN, [outer, hole], h, lines, body_uv=uv, flange=0.030, max_error=MAX_ERROR).both()
 
 
 PLATE_Z = (0.455, 0.640)
@@ -330,7 +386,11 @@ def glazing(k, h):
     """Returns black surround, door glass, quarter glass, screen, rear window and their black borders."""
     d, q = glass_outlines(k)
     dl, ql = loop_side(d), loop_side(q)
-    surround = panel(SKIN, [gap(k["dlo_rear_belt"], k["dlo"], rev(k["door_belt"])), gap(dl), gap(ql)], h, offset=-0.003, flange=0.008)
+    # In the game only the folds along the belt and below the screen stay: the driver would see the paint behind them.
+    edge = 0.010 if Quality.rolled_edges else 0.0
+    rim = "gap" if Quality.rolled_edges else "open"
+    belt_line, window = [(k["dlo_rear_belt"], "gap")], [(k["dlo"], rim)]
+    surround = panel(SKIN, [[*belt_line, *window, *gap(rev(k["door_belt"]))], [(dl, rim)], [(ql, rim)]], h, offset=-0.003, flange=0.008 if Quality.rolled_edges else 0.014)
     door_glass = panel(SKIN, [gap(dl)], h * 1.5, offset=-0.008, flange=0.003, gap=-0.003)
     quarter = panel(SKIN, [gap(ql)], h * 1.5, offset=-0.008, flange=0.003, gap=-0.003)
     out = {"surround": surround, "door": door_glass, "quarter": quarter}
@@ -354,8 +414,9 @@ def glazing(k, h):
         a3, s3, b3 = (SKIN.top(r[:, 0], r[:, 1]) for r in (a2, s2, b2))
         inner = [*gap(a3, s3, b3), sym(b3[-1], a3[0])]
         out[name] = panel(SKIN, [inner], h * 1.5, [], dom, gap=-0.002, flange=0.0, offset=-0.004).both()
-        frame = [*gap(a, sides, b), sym(b[-1], b3[-1]), (rev(b3), "raw"), (rev(s3), "raw"), (rev(a3), "raw"), sym(a3[0], a[0])]
-        out[name + "_border"] = panel(SKIN, [frame], h, [], dom, offset=-0.003, flange=0.010).both()
+        base = "gap" if name == "screen" else rim
+        frame = [(a, base), (sides, rim), (b, rim), sym(b[-1], b3[-1]), (rev(b3), "raw"), (rev(s3), "raw"), (rev(a3), "raw"), sym(a3[0], a[0])]
+        out[name + "_border"] = panel(SKIN, [frame], h, [], dom, offset=-0.003, flange=0.010 if base == "gap" else edge).both()
     return out
 
 
@@ -392,7 +453,12 @@ def ring_bar(points, width, thick, inset, sides=4, n=40, mirror=True, taper=Fals
         m = unit(m * [1, 1, 0])
         s = 1.0 if not taper else 0.35 + 0.65 * np.sin(np.pi * min(1, (i + 0.6) / len(p) * 1.0 + 0.0) * 0.5)
         rings.append([c + m * width / 2 + up * thick * 0.25 * s, c - m * width / 2 + up * thick / 2 * s, c - m * width / 2 - up * thick / 2 * s, c + m * width / 2 - up * thick * 0.25 * s])
-    m = loft(rings, True, True, 30)
+    if Quality.rolled_edges:
+        m = loft(rings, True, True, 30)
+    else:  # the back of the blade is never seen
+        m = loft([[r[2], r[3], r[0], r[1]] for r in rings], False, False, 30)
+        if np.sum((m.v - np.array(rings).mean(1).repeat(1, 0)[np.argmin(np.linalg.norm(m.v[:, None] - np.array(rings).mean(1)[None], axis=2), 1)]) * m.n) < 0:
+            m = m.flip()
     return m.both() if mirror else m
 
 

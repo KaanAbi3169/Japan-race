@@ -151,6 +151,13 @@ export type Lane = {
 	links: { number }, -- ways on at its end
 }
 export type Movement = "straight" | "left" | "right" | "turnaround"
+-- Drivable ground beside a road (forecourt, car park, carport), an even rectangle. The town knows them, the road parts
+-- lower the kerb in front of them.
+export type Driveway = {
+	left: vector, -- ends of the front edge, on the surface, as seen from the street
+	right: vector,
+	back: vector, -- from the front edge to the rear edge, along the surface
+}
 export type Link = {
 	index: number,
 	node: number,

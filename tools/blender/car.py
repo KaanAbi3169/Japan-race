@@ -20,7 +20,7 @@ TRUNK_HINGE = np.array([0.0, -1.640, 0.915])  # front edge, x axis
 
 
 # spacing of the skin mesh, roundness, chamfer limit
-LODS = {0: (0.034, 1.0, 0.0), 1: (0.062, 0.46, 0.032), 2: (0.150, 0.22, 1.0)}
+LODS = {0: (0.037, 1.0, 0.0), 1: (0.062, 0.46, 0.032), 2: (0.150, 0.22, 1.0)}
 
 
 FAR_DROP = (
@@ -113,7 +113,7 @@ def build(lod=0):
         add("underbody", "black_trim", d.rbox((1.0, 3.9, 0.02), (0, 0, 0.17)))
         for name in FAR_DROP:
             out.pop(name)
-        return {n: (mat, p, mesh.clean()) for n, (mat, p, mesh) in out.items()}
+        return {n: (mat, p, mesh.clean(n)) for n, (mat, p, mesh) in out.items()}
 
     # structure
     add("arch_liners", "interior_dark", d.wheel_wells())
@@ -136,7 +136,7 @@ def build(lod=0):
     if lod == 1:
         for name in NEAR_DROP:
             out.pop(name)
-    return {n: (mat, p, mesh.clean()) for n, (mat, p, mesh) in out.items()}
+    return {n: (mat, p, mesh.clean(n)) for n, (mat, p, mesh) in out.items()}
 
 
 # Painted panels stay separate so damage can bend them; everything else is merged by material to save draw calls.
@@ -174,4 +174,4 @@ def merged(parts, shared_wheel):
             home = parts[target][1] if keep and target in parts else np.zeros(3)
             groups[target] = [material, home, []]
         groups[target][2].append(mesh)
-    return {n: (mat, pivot, join(ms).clean()) for n, (mat, pivot, ms) in groups.items()}
+    return {n: (mat, pivot, join(ms).clean(n)) for n, (mat, pivot, ms) in groups.items()}

@@ -490,4 +490,25 @@ function Town.generate(net: RoadTypes.Network, height: Plots.Height, seed: numbe
 	return { primitives = out, buildings = buildings, plots = plots }
 end
 
+-- Everything cars may drive onto from the street, for RoadParts.generate: paved ground except the yard of the shrine.
+function Town.driveways(town: Town): { RoadTypes.Driveway }
+	local closed: { [Primitives.Primitive]: boolean } = {}
+	for _, building in town.buildings do
+		if building.use == "shrine" then
+			for i = building.first, building.last do
+				closed[town.primitives[i]] = true
+			end
+		end
+	end
+	local result: { RoadTypes.Driveway } = {}
+	for _, p in town.primitives do
+		if p.group == "surface" and string.find(p.style, "^paving") and not closed[p] then
+			local front = p.position + p.up * (p.size.y / 2) - p.back * (p.size.z / 2)
+			local half = p.right * (p.size.x / 2)
+			table.insert(result, { left = front - half, right = front + half, back = p.back * p.size.z })
+		end
+	end
+	return result
+end
+
 return table.freeze(Town)

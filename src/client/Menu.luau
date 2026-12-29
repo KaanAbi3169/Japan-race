@@ -22,7 +22,7 @@ local OFF, RED = rgb(58, 62, 70), rgb(232, 44, 48)
 local HEADLINE = Font.fromEnum(Enum.Font.Michroma)
 local TEXT = Font.fromEnum(Enum.Font.BuilderSansMedium)
 
-type Send = (remote: "garage" | "race", arguments: { string }) -> ()
+type Send = (remote: "garage" | "race" | "route", arguments: { string }) -> ()
 type Fields = {
 	open: boolean,
 	state: MenuRows.State,
@@ -133,7 +133,7 @@ function Menu.new(
 			_gui = gui,
 			_scale = scale,
 			_content = content,
-			_money = label(content, UDim2.new(1, -330, 0, 8), UDim2.fromOffset(250, 40), "", 20, PAPER),
+			_money = label(content, UDim2.new(1, -320, 0, 8), UDim2.fromOffset(240, 40), "", 20, PAPER),
 			_status = label(content, UDim2.fromOffset(20, 66), UDim2.new(1, -40, 0, 32), "", 18, DIM),
 			_list = list,
 			_tabs = {} :: { [string]: TextButton },
@@ -146,20 +146,21 @@ function Menu.new(
 	)
 	self._money.FontFace = HEADLINE
 	self._money.TextXAlignment = Enum.TextXAlignment.Right
+	local tabs: { MenuRows.Tab } = {}
+	for _, tab in MenuRows.TABS do
+		if tab ~= "map" or state.places then
+			table.insert(tabs, tab)
+		end
+	end
 	local t = text(self)
 	local close = button(content, UDim2.new(1, -66, 0, 8), UDim2.fromOffset(50, 44), "X", OFF)
 	close.Name = "Close"
 	close.Activated:Connect(function()
 		self:toggle()
 	end)
-	for i, tab in MenuRows.TABS do
-		local item = button(
-			content,
-			UDim2.fromOffset(16 + (i - 1) * 108, 8),
-			UDim2.fromOffset(104, 44),
-			t(`menu.tab_{tab}`),
-			OFF
-		)
+	for i, tab in tabs do
+		local item =
+			button(content, UDim2.fromOffset(16 + (i - 1) * 100, 8), UDim2.fromOffset(96, 44), t(`menu.tab_{tab}`), OFF)
 		item.Name = `Tab_{tab}`
 		item.Activated:Connect(function()
 			self._tab = tab

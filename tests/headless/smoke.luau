@@ -273,7 +273,7 @@ local function dryDay(state: any): boolean
 end
 
 -- The district has weather: `wanted` picks a moment, by default a dry day, so that times and distances compare.
-local function start(place: any, world: string?, wanted: ((any) -> boolean)?): any
+local function start(place: any, world: string?, wanted: ((any) -> boolean)?, prepare: ((any) -> ())?): any
 	local rig = Rig.new(place)
 	rig.server.workspace:SetAttribute("World", world or "proving_ground")
 	if world == "district" then
@@ -293,6 +293,9 @@ local function start(place: any, world: string?, wanted: ((any) -> boolean)?): a
 		local client = join(self, ...)
 		table.insert(self.peers, client.peer)
 		return client
+	end
+	if prepare then
+		prepare(rig.server)
 	end
 	rig:startServer()
 	return rig
@@ -1892,7 +1895,7 @@ scenario("district kerb", function(place)
 		return rig:car(client).speed > 8
 	end)
 	release(client, gas)
-	local strip = press(client, nil, 0.5 - 0.42 * 0.4, 0.5) -- traffic keeps left, the kerb is on the left
+	local strip = press(client, nil, 0.5 - 0.42 * 0.5, 0.5) -- traffic keeps left, the kerb is on the left
 	local highest = 0
 	local world = worldOf(client)
 	local surface = client.peer:require(client.peer.game, "@game/ReplicatedStorage/Redline/world/roads/RoadSurface")
@@ -2198,6 +2201,127 @@ scenario("district forecast", function(place)
 		return seen
 	end)
 	check("the driver hears of the rain a minute before", seen)
+	noErrors(rig)
+end)
+
+scenario("district race wiring", function(place)
+	-- What the server hands to the traffic and to the race rules
+	local seen: any = {}
+	local function spy(server: any, module: any, name: string)
+		local copy = table.clone(server:require(server.game, module))
+		local real = copy.new
+		copy.new = function(...)
+			seen[name] = { result = real(...), arguments = { ... } }
+			return seen[name].result
+		end
+		server.modules[module] = { copy }
+	end
+	local rig = start(place, "district", function(state)
+		return state.waterDepth > 0.2 and state.waterDepth < 0.4
+	end, function(server)
+		spy(server, server.game.ServerScriptService.RedlineServer.TrafficHost, "traffic")
+		spy(server, server.game.ReplicatedStorage.Redline.race.Director, "race")
+	end)
+	local host, rules = seen.traffic.result, seen.race.arguments[2]
+	local client = phone(rig, "phone", 101)
+	ready(rig, client)
+	local function closed(): number
+		local count = 0
+		for _, item in host._world.closed do
+			count += if item then 1 else 0
+		end
+		return count
+	end
+	check("no race: all streets are open", closed() == 0, closed())
+	local wet = rules.wetness()
+	check("the race rules know the water on the road", wet > 0.3 and wet < 0.95, wet)
+
+	local Events = client.peer:require(client.peer.game, "@game/ReplicatedStorage/Redline/race/Events")
+	local edges
+	for _, event in Events.list(worldOf(client)) do
+		edges = if event.id == "town_circuit" then event.edges else edges
+	end
+	toGrid(rig, client, "town_circuit")
+	local missing = 0
+	for _, edge in edges do
+		missing += if host._world.closed[edge] then 0 else 1
+	end
+	check(
+		"the streets of the race are closed, no others",
+		missing == 0 and closed() == #edges,
+		`{closed()} of {#edges}`
+	)
+	remotesOf(client).Race:FireServer("leave")
+	rig:run(3)
+	check("and open again when nobody races", closed() == 0, closed())
+	noErrors(rig)
+end)
+
+scenario("district route", function(place)
+	local rig = start(place, "district")
+	local client = phone(rig, "phone", 101)
+	ready(rig, client)
+	rig:run(1)
+	local world = worldOf(client)
+	local map = hudGui(client):FindFirstChild("Map", true)
+	local blue = rig.place.G.Color3.fromRGB(80, 190, 255)
+	local function marked(): number
+		local count = 0
+		for _, item in map:GetChildren() do
+			if item:IsA("Frame") and item.Visible and item.ZIndex == 3 and item.BackgroundColor3 == blue then
+				count += 1
+			end
+		end
+		return count
+	end
+	local function line(name: string): string?
+		for _, item in labels(client) do
+			if string.sub(item.Text, 1, #name) == name and string.find(item.Text, " · ", 1, true) then
+				return item.Text
+			end
+		end
+		return nil
+	end
+	local shrine = text(client, "station.shrine")
+	openTab(rig, client, "map")
+	local rows = 0
+	for _, station in world.stations do
+		rows += if menuRow(client, text(client, `station.{station.id}`)) then 1 else 0
+	end
+	check("all places are on the list", rows == #world.stations, rows)
+	tapRow(rig, client, shrine, text(client, "menu.route"))
+	rig:run(1)
+	check("the menu closes", not menuGui(client).Enabled)
+	check("the way is on the map", marked() >= 1, marked())
+	check("name, distance and turn in one line", line(shrine) ~= nil, line(shrine))
+	local first = line(shrine)
+
+	local distances = {}
+	for _ = 1, 2 do
+		tap(rig, client, "touch.station")
+		rig:run(2)
+		distances[line(shrine) or ""] = true
+	end
+	distances[first or ""] = true
+	local count = 0
+	for item in distances do
+		count += if item == "" then 0 else 1
+	end
+	check("the distance follows the car", count == 3, count)
+	tap(rig, client, "touch.station")
+	rig:run(1.5)
+	check("arrival is told", showsText(client, text(client, "route.arrived")))
+	rig:run(0.5)
+	check("and ends the guidance", line(shrine) == nil and marked() == 0, line(shrine))
+
+	openTab(rig, client, "map")
+	tapRow(rig, client, text(client, "station.garage"), text(client, "menu.route"))
+	rig:run(1)
+	check("the next way", marked() >= 1)
+	openTab(rig, client, "map")
+	tapRow(rig, client, text(client, "station.garage"), text(client, "menu.end_route"))
+	rig:run(1)
+	check("ended by hand", marked() == 0 and line(text(client, "station.garage")) == nil)
 	noErrors(rig)
 end)
 

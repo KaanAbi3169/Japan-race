@@ -93,6 +93,7 @@ def setup(samples=24, width=960, height=540, threads=2):
     s.render.threads_mode, s.render.threads = "FIXED", threads
     s.render.resolution_x, s.render.resolution_y = width, height
     s.render.image_settings.file_format = "PNG"
+    s.render.image_settings.color_mode, s.render.image_settings.compression = "RGB", 100
     s.view_settings.view_transform = "AgX"
     s.view_settings.look = "AgX - Medium High Contrast"
     world = bpy.data.worlds.new("studio")

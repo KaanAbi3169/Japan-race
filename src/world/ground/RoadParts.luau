@@ -27,17 +27,21 @@ local RoadParts = {}
 RoadParts.TOLERANCE = 0.04 -- m
 local SEAM = 0.012 -- m
 local OVERLAP = 0.3 -- m
+local LIP = 0.015 -- m a part may reach over the edge of the pavement
 local JOINT = 0.01 -- m both halves of a road reach over the crown
-local HIDDEN = 0.25 -- m of junction floor below a sidewalk
+local HIDDEN = 0.35 -- m of junction floor below a sidewalk
 local PAVEMENT = 0.45 -- m thick
 local LONGEST = 30 -- m
 local PAINT = 0.015 -- m above the road
 local KERB = 0.15 -- m
+local DROP = 0.02 -- m, kerb in front of a driveway
+local RAMP = 1.2 -- m, from there up to the full kerb
 local SIDEWALK = 2.5 -- m, around junctions in the town
 local VERGE, VERGE_DROP = 3, 1.2 -- m, ends safely below the terrain
 local RAIL_GAP = 0.45 -- m from the paved edge to the guard rail
 local RAIL_NEEDED = 2.4 -- m of drop within RAIL_LOOK that calls for a guard rail
 local RAIL_LOOK = 12 -- m beside the edge
+local BEND = 0.1 -- m the edge of the road may bend within one part of the verge
 local PARAPET = 1.05
 local GALLERY_HEIGHT = 5.4
 local PIER_SPACING = 24
@@ -145,11 +149,40 @@ local function upNormal(a: vector, b: vector, c: vector): vector
 	return if n.y < 0 then -n else n
 end
 
+-- An outer edge of the pavement seen from above: a point on it and the horizontal unit vector away from the road.
+type Rim = { at: vector, outward: vector }
+
+local function newRim(a: vector, b: vector, inside: vector): Rim
+	local d = vector.normalize(vector.create(b.x - a.x, 0, b.z - a.z))
+	local outward = vector.create(-d.z, 0, d.x)
+	return { at = a, outward = if vector.dot(inside - a, outward) > 0 then -outward else outward }
+end
+
+-- Does any of the points stick out of the pavement? Something would stand above the verge there and catch a car.
+local function sticksOut(rims: { Rim }, points: { vector }): boolean
+	for _, rim in rims do
+		for _, p in points do
+			if vector.dot(p - rim.at, rim.outward) > LIP then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 --[[
 	Triangle p, q, corner (nearly a right angle at the corner) as one wedge that covers it and reaches at most OVERLAP
-	past it, in its own plane; two exact wedges where that is not enough.
+	past it, in its own plane and never over a rim; two exact wedges where that is not enough.
 ]]
-local function addTriangle(out: Out, style: string, p: vector, q: vector, corner: vector, thickness: number)
+local function addTriangle(
+	out: Out,
+	style: string,
+	p: vector,
+	q: vector,
+	corner: vector,
+	thickness: number,
+	rims: { Rim }
+)
 	local normal = upNormal(p, q, corner)
 	local best: Primitive? = nil
 	local least = OVERLAP
@@ -173,7 +206,7 @@ local function addTriangle(out: Out, style: string, p: vector, q: vector, corner
 		else
 			continue
 		end
-		if reach < least then
+		if reach < least and not sticksOut(rims, { foot, foot + back * length, foot + up * height }) then
 			least = reach
 			-- Solid at the bottom (the side foot - ends[1]) and at the back; the right angle is at the foot
 			best = (
@@ -217,7 +250,19 @@ local function addPanel(
 		return nil
 	end
 	local face: Face = { point = box.position + box.up * (box.size.y / 2), normal = box.up }
+	local l0, r0 = RoadSurface.widths(road.surface, s0)
+	local rims: { Rim } = {}
+	if ua[1] < 1e-3 - l0 then
+		table.insert(rims, newRim(a0, a1, b0))
+	end
+	if ub[1] > r0 - 1e-3 then
+		table.insert(rims, newRim(b0, b1, a0))
+	end
 	local worst = 0
+	local x, z = box.right * (box.size.x / 2), box.back * (box.size.z / 2)
+	if sticksOut(rims, { face.point - x - z, face.point - x + z, face.point + x - z, face.point + x + z }) then
+		worst = math.huge
+	end
 	for _, p in { a0, a1, b0, b1 } do
 		worst = math.max(worst, math.abs(heightOn(face, p.x, p.z) - p.y))
 		-- A corner outside of the box leaves a crack
@@ -251,8 +296,8 @@ local function addPanel(
 		p, q, left, right = b0, a1, a0, b1
 	end
 	local first = #out + 1
-	addTriangle(out, style, p, q, left, thickness)
-	addTriangle(out, style, p, q, right, thickness)
+	addTriangle(out, style, p, q, left, thickness, rims)
+	addTriangle(out, style, p, q, right, thickness, rims)
 	for i = first, #out do
 		out[i].surface, out[i].smooth = surface, SMOOTH
 	end
@@ -291,7 +336,7 @@ local function addPavement(out: Out, road: RoadTypes.Road, ground: Ground.Ground
 	}
 end
 
--- What lies beside the pavement. side = -1 left, 1 right.
+-- Walls of bridges and galleries, guard rails. side = -1 left, 1 right.
 local function addSide(out: Out, road: RoadTypes.Road, ground: Ground.Ground, s0: number, s1: number, side: number)
 	local middle = (s0 + s1) / 2
 	local structure = structureAt(road, middle)
@@ -330,19 +375,6 @@ local function addSide(out: Out, road: RoadTypes.Road, ground: Ground.Ground, s0
 		return
 	elseif road.class.sidewalk > 0 then
 		start = road.class.sidewalk
-		beside("sidewalk", "surface", 0, start, KERB, KERB + 0.03, 0.5)
-	end
-	local verge = beside(
-		if start > 0 then "sidewalk" else "verge",
-		"surface",
-		start,
-		start + VERGE,
-		if start > 0 then KERB else -0.02,
-		-VERGE_DROP,
-		0.5
-	)
-	if verge then
-		verge.surface = "grass"
 	end
 
 	-- Guard rail where the ground drops
@@ -368,6 +400,256 @@ local function addSide(out: Out, road: RoadTypes.Road, ground: Ground.Ground, s0
 			)
 		)
 	end
+end
+
+-- A lowered stretch of a sidewalk: level with the road from `from` to `to`, ramps outside of that.
+type Drop = { start: number, from: number, to: number, finish: number, deck: RoadTypes.Driveway }
+
+local function deckHeight(deck: RoadTypes.Driveway, p: vector): number
+	local across = deck.right - deck.left
+	local n = vector.cross(across, deck.back)
+	return deck.left.y - (n.x * (p.x - deck.left.x) + n.z * (p.z - deck.left.z)) / n.y
+end
+
+-- Seen from above, with `margin` around it
+local function onDeck(deck: RoadTypes.Driveway, p: vector, margin: number): boolean
+	local function share(axis: vector): (number, number)
+		local size = math.sqrt(axis.x * axis.x + axis.z * axis.z)
+		return ((p.x - deck.left.x) * axis.x + (p.z - deck.left.z) * axis.z) / size, size
+	end
+	local x, width = share(deck.right - deck.left)
+	local z, depth = share(deck.back)
+	return x > -margin and x < width + margin and z > -margin and z < depth + margin
+end
+
+-- Driveways behind the sidewalk of a road, in its direction
+local function dropsOf(road: RoadTypes.Road, side: number, driveways: { RoadTypes.Driveway }): { Drop }
+	local result: { Drop } = {}
+	if road.class.sidewalk == 0 then
+		return result
+	end
+	for _, deck in driveways do
+		local middle = (deck.left + deck.right) / 2
+		local s, distance = Alignment.nearest(road.alignment, middle.x, middle.z)
+		local outward = rightAt(road, s) * side
+		local center = surfaceAt(road, s, 0)
+		local left, right = RoadSurface.widths(road.surface, s)
+		local gap = distance - (if side < 0 then left else right) - road.class.sidewalk
+		if
+			math.abs(gap) < 0.4
+			and vector.dot(middle - center, outward) > 0
+			and vector.dot(vector.normalize(deck.back), outward) > 0.9
+		then
+			local a: number = Alignment.nearest(road.alignment, deck.left.x, deck.left.z)
+			local b: number = Alignment.nearest(road.alignment, deck.right.x, deck.right.z)
+			a, b = math.min(a, b), math.max(a, b)
+			-- A narrow entrance needs its whole width, a wide one has room for the ramps
+			local inside = if b - a > 4 * RAMP then RAMP else 0
+			table.insert(result, {
+				start = a - RAMP + inside,
+				from = a + inside,
+				to = b - inside,
+				finish = b + RAMP - inside,
+				deck = deck,
+			})
+		end
+	end
+	table.sort(result, function(p: Drop, q: Drop): boolean
+		return p.from < q.from
+	end)
+	for i = 2, #result do
+		local p: Drop, q: Drop = result[i - 1], result[i]
+		if q.start < p.finish then
+			local between = (p.to + q.from) / 2
+			p.finish, q.start = between, between
+		end
+	end
+	return result
+end
+
+-- Sidewalk between the kerb a0-a1 and the rear edge b0-b1; a ramp is twisted and gets folded.
+local function addSidewalk(out: Out, a0: vector, a1: vector, b0: vector, b1: vector)
+	local box = strip(out, "surface", "sidewalk", a0, a1, b0, b1, 0.5)
+	if not box then
+		return
+	end
+	local top = box.position + box.up * (box.size.y / 2)
+	local worst = 0
+	for _, p in { a0, a1, b0, b1 } do
+		worst = math.max(worst, math.abs(vector.dot(p - top, box.up)))
+	end
+	if worst > 0.006 then
+		table.remove(out)
+		local rims = { newRim(a0, a1, b0) }
+		-- From the low end at the road to the far end at the back
+		if a0.y > a1.y then
+			addTriangle(out, "sidewalk", a1, b0, a0, 0.5, rims)
+			addTriangle(out, "sidewalk", a1, b0, b1, 0.5, rims)
+		else
+			addTriangle(out, "sidewalk", a0, b1, a1, 0.5, rims)
+			addTriangle(out, "sidewalk", a0, b1, b0, 0.5, rims)
+		end
+	end
+end
+
+--[[
+	Sidewalk and verge along one side of an edge. They follow the edge of the road, not the joints of the pavement, so a
+	straight piece needs one part. In front of a driveway the sidewalk falls from the driveway to a kerb of DROP.
+]]
+local function addBorder(out: Out, road: RoadTypes.Road, list: { number }, side: number, drops: { Drop })
+	local first, last = list[1], list[#list]
+	local function edge(s: number): (vector, vector)
+		local left, right = RoadSurface.widths(road.surface, s)
+		return surfaceAt(road, s, if side < 0 then -left else right), rightAt(road, s) * side
+	end
+	local stops = { first, last }
+	local function stop(s: number)
+		if s > first + 0.05 and s < last - 0.05 then
+			table.insert(stops, s)
+		end
+	end
+	for _, drop in drops do
+		stop(drop.start)
+		stop(drop.from)
+		stop(drop.to)
+		stop(drop.finish)
+	end
+	for _, structure in road.structures do
+		stop(structure.from)
+		stop(structure.to)
+	end
+	table.sort(stops)
+	local walk = road.class.sidewalk
+	-- Can one part follow the edge? Second result: how far the edge bends away from it, towards the road.
+	local function straight(a: number, b: number, bend: number): (boolean, number)
+		local p, q = edge(a), edge(b)
+		local d = q - p
+		local flat = vector.normalize(vector.create(d.x, 0, d.z))
+		local steps = math.max(4, math.ceil((b - a) / 1.5))
+		local inward = 0
+		local outward = 0
+		local away = select(2, edge(a))
+		away = if away.x * -flat.z + away.z * flat.x > 0
+			then vector.create(-flat.z, 0, flat.x)
+			else vector.create(flat.z, 0, -flat.x)
+		for i = 1, steps - 1 do
+			local m = edge(a + (b - a) * i / steps) - p
+			local along = (m.x * flat.x + m.z * flat.z) / math.sqrt(d.x * d.x + d.z * d.z)
+			local aside = m.x * away.x + m.z * away.z
+			inward = math.max(inward, -aside)
+			outward = math.max(outward, aside)
+			local width: number = inward + outward
+			if width > bend or math.abs(m.y - d.y * along) > (if bend > BEND then 0.03 else 0.012) then
+				return false, 0
+			end
+		end
+		return true, inward
+	end
+	local function piece(style: string, a: vector, b: vector, c: vector, d: vector, thickness: number): Primitive?
+		if side < 0 then
+			a, b, c, d = c, d, a, b
+		end
+		return strip(out, "surface", style, a, b, c, d, thickness)
+	end
+	-- Visits pieces of the border that are straight enough, cut at drops and structures
+	local function along(
+		bend: number,
+		visit: (s0: number, s1: number, inward: number, drop: Drop?, open: boolean) -> ()
+	)
+		local i, s1 = 1, first
+		while i < #stops do
+			local s0 = s1
+			local size = math.min(stops[i + 1] - s0, LONGEST)
+			while size > 1 and not straight(s0, s0 + size, bend) do
+				size *= 0.9
+			end
+			s1 = s0 + size
+			if stops[i + 1] - s1 < 0.3 then
+				i += 1
+				s1 = stops[i]
+			end
+			local structure = structureAt(road, (s0 + s1) / 2)
+			if structure or s1 - s0 < 0.02 then
+				continue
+			end
+			local lowered: Drop? = nil
+			local middle = (s0 + s1) / 2
+			for _, drop in drops do
+				if middle > drop.start and middle < drop.finish then
+					lowered = drop
+				end
+			end
+			local _, inward = straight(s0, s1, math.huge)
+			visit(s0, s1, inward, lowered, lowered ~= nil and middle > lowered.from and middle < lowered.to)
+		end
+	end
+	if walk == 0 then
+		along(BEND, function(s0, s1, inward)
+			local p0, o0 = edge(s0)
+			local p1, o1 = edge(s1)
+			-- Begins below the pavement, so that no gap opens in a curve
+			inward += 0.01
+			local verge = piece(
+				"verge",
+				p0 - o0 * inward - Y * 0.02,
+				p1 - o1 * inward - Y * 0.02,
+				p0 + o0 * VERGE - Y * VERGE_DROP,
+				p1 + o1 * VERGE - Y * VERGE_DROP,
+				0.5
+			)
+			if verge then
+				verge.surface = "grass"
+			end
+		end)
+		return
+	end
+	along(0.04, function(s0, s1, _, lowered)
+		local p0, o0 = edge(s0)
+		local p1, o1 = edge(s1)
+		local r0, r1 = p0 + o0 * walk, p1 + o1 * walk
+		-- No gap between road and kerb where the road bends: neither of them follows it exactly. The same everywhere, so
+		-- that the faces of the kerb meet: an end that stands out would stop a car that slides along it.
+		p0, p1 = p0 - o0 * 0.05, p1 - o1 * 0.05
+		if lowered then
+			-- The front edge of the driveway is straight, the road need not be: end below it
+			r0, r1 = r0 + o0 * 0.3, r1 + o1 * 0.3
+			local drop: Drop = lowered
+			local function heights(s: number, p: vector, r: vector): (vector, vector)
+				local share = if s < drop.from
+					then (s - drop.start) / math.max(drop.from - drop.start, 0.01)
+					elseif s > drop.to then (drop.finish - s) / math.max(drop.finish - drop.to, 0.01)
+					else 1
+				share = math.clamp(share, 0, 1)
+				local rear = deckHeight(drop.deck, r) - 0.01 - p.y
+				return p + Y * (KERB + (DROP - KERB) * share), r + Y * (KERB + 0.03 + (rear - KERB - 0.03) * share)
+			end
+			local a0, b0 = heights(s0, p0, r0)
+			local a1, b1 = heights(s1, p1, r1)
+			addSidewalk(out, a0, a1, b0, b1)
+		else
+			piece("sidewalk", p0 + Y * KERB, p1 + Y * KERB, r0 + Y * (KERB + 0.03), r1 + Y * (KERB + 0.03), 0.5)
+		end
+	end)
+	-- Grass bank behind the sidewalk, except where a driveway lies
+	along(3 * BEND, function(s0, s1, inward, _, open)
+		if open then
+			return
+		end
+		local p0, o0 = edge(s0)
+		local p1, o1 = edge(s1)
+		inward += 0.01
+		local bank = piece(
+			"sidewalk",
+			p0 + o0 * (walk - inward) + Y * (KERB - 0.01),
+			p1 + o1 * (walk - inward) + Y * (KERB - 0.01),
+			p0 + o0 * (walk + VERGE) - Y * VERGE_DROP,
+			p1 + o1 * (walk + VERGE) - Y * VERGE_DROP,
+			0.5
+		)
+		if bank then
+			bank.surface = "grass"
+		end
+	end)
 end
 
 local function addBridge(out: Out, road: RoadTypes.Road, ground: Ground.Ground, bridge: RoadTypes.Structure)
@@ -509,8 +791,9 @@ local function within(outline: { vector }, p: vector): boolean
 	return result
 end
 
--- Without every other point of the kerb arcs: the floor then reaches a little below the sidewalk.
-local function coarse(outline: { vector }): { vector }
+-- Without every other point of the kerb arcs: the floor then reaches a little below the sidewalk. Not at driveways,
+-- where the sidewalk is no higher than the floor.
+local function coarse(outline: { vector }, driveways: { RoadTypes.Driveway }): { vector }
 	local result: { vector } = {}
 	local n = #outline
 	local dropped = false
@@ -521,6 +804,9 @@ local function coarse(outline: { vector }): { vector }
 		-- Distance of the point from the straight line between its neighbours, positive if the line lies outside
 		local off = if length > 0 then (d.x * (p.z - before.z) - d.z * (p.x - before.x)) / length else 0
 		dropped = not dropped and i > 1 and off > 0.005 and off < HIDDEN
+		for _, deck in driveways do
+			dropped = dropped and not onDeck(deck, p, SIDEWALK + VERGE)
+		end
 		if not dropped then
 			table.insert(result, p)
 		end
@@ -562,11 +848,12 @@ local function addRoadEnd(out: Out, net: RoadTypes.Network, node: RoadTypes.Node
 			for i = first, #out do
 				out[i].position -= Y * 0.004 -- just below the floor it overlaps
 			end
+			addBorder(out, road, { from, to }, side, {})
 		end
 	end
 end
 
-local function addJunction(out: Out, net: RoadTypes.Network, node: RoadTypes.Node)
+local function addJunction(out: Out, net: RoadTypes.Network, node: RoadTypes.Node, driveways: { RoadTypes.Driveway })
 	local n = #node.outline
 	if n < 3 then
 		return
@@ -583,7 +870,7 @@ local function addJunction(out: Out, net: RoadTypes.Network, node: RoadTypes.Nod
 	for _, arm in node.arms do
 		addRoadEnd(out, net, node, arm)
 	end
-	local floor = if town then coarse(node.outline) else node.outline
+	local floor = if town then coarse(node.outline, driveways) else node.outline
 	for i, a in floor do
 		local b = floor[i % #floor + 1]
 		if
@@ -597,8 +884,16 @@ local function addJunction(out: Out, net: RoadTypes.Network, node: RoadTypes.Nod
 			end
 		end
 	end
+	-- The rim beside the floor, in order
+	type Piece =
+		{ p: vector, q: vector, outward: vector, reach: number, deck: number?, ends: { number? }, arc: boolean }
+	local pieces: { Piece } = {}
 	for i, a in node.outline do
 		local b = node.outline[i % n + 1]
+		local c = node.outline[(i + 1) % n + 1]
+		-- Is the next piece part of the same kerb arc?
+		local bend = vector.cross(vector.normalize(b - a), vector.normalize(c - b)).y
+		local arc = math.abs(bend) > 0.02 and math.abs(bend) < 0.6
 		-- Kerb corners: everything of the outline that is not the mouth of an arm
 		local middle = (a + b) / 2 - node.position
 		local mouth = false
@@ -623,49 +918,148 @@ local function addJunction(out: Out, net: RoadTypes.Network, node: RoadTypes.Nod
 				end
 				return SIDEWALK + VERGE
 			end
-			local pieces = math.max(1, math.ceil(vector.magnitude(d)))
-			local free: { number } = {}
-			local whole = true
-			for k = 0, 2 * pieces do
-				-- Not in the corner itself: the pavement of the next arm begins there
-				free[k] = room(a + d * math.clamp(k / (2 * pieces), 0.02, 0.98))
-				whole = whole and free[k] >= SIDEWALK + VERGE
+			local reaching: { RoadTypes.Driveway } = {}
+			for _, deck in driveways do
+				if vector.magnitude((deck.left + deck.right + deck.back) / 2 - middle - node.position) < 40 then
+					table.insert(reaching, deck)
+				end
 			end
-			if whole then
-				pieces = 1
-			end
-			for k = 0, pieces - 1 do
-				local reach = if whole
-					then SIDEWALK + VERGE
-					else math.min(free[2 * k], free[2 * k + 1], free[2 * k + 2])
-				local p, q = a + d * (k / pieces), a + d * ((k + 1) / pieces)
-				local function ring(kind: string, from: number, to: number, y0: number, y1: number)
-					if to > reach then
-						y1 = y0 + (y1 - y0) * (reach - from) / (to - from)
-						to = reach
-					end
-					if to - from < 0.1 then
-						return
-					end
-					local part = strip(
-						out,
-						"surface",
-						kind,
-						p + outward * from + Y * y0,
-						q + outward * from + Y * y0,
-						p + outward * to + Y * y1,
-						q + outward * to + Y * y1,
-						0.4
-					)
-					if part and kind == "verge" then
-						part.surface = "grass"
+			-- Height over the road of a driveway behind the sidewalk between two points, or below its verge
+			-- lowest, and where it begins
+			local function drivewayAt(p: vector, q: vector): (number?, number?)
+				local lowest: number? = nil
+				local front: number? = nil
+				local nearest = math.huge
+				for _, deck in reaching do
+					local into = vector.normalize(vector.create(deck.back.x, 0, deck.back.z))
+					for k = 0, 4 do
+						local from = p + (q - p) * (k / 4)
+						for distance = 0, SIDEWALK + VERGE, 0.25 do
+							local at = from + outward * distance
+							local ahead = from + into * distance
+							-- The verge soon falls below the driveway
+							local usual = if distance < SIDEWALK
+								then KERB + 0.03
+								else KERB - (distance - SIDEWALK) * (KERB + VERGE_DROP) / VERGE
+							local walk = distance <= SIDEWALK + 0.3
+							if onDeck(deck, at, 0.05) then
+								local y = deckHeight(deck, at) - (p.y + q.y) / 2
+								if walk and distance < nearest then
+									nearest, front = distance, y
+								end
+								if walk or usual > y - 0.01 then
+									lowest = math.min(lowest or y, y)
+								end
+							elseif walk and onDeck(deck, ahead, 0.05) then
+								local y = deckHeight(deck, ahead) - (p.y + q.y) / 2
+								if distance < nearest then
+									nearest, front = distance, y
+								end
+								lowest = math.min(lowest or y, y)
+							end
+						end
 					end
 				end
-				local flat = if town then SIDEWALK else 0
-				ring("sidewalk", 0, flat, KERB, KERB + 0.03)
-				ring("verge", flat, flat + VERGE, if town then KERB else -0.02, -VERGE_DROP)
+				return lowest, front
+			end
+			local crossed = drivewayAt(a, b) ~= nil
+			local count = math.max(1, math.ceil(vector.magnitude(d) / 1.3))
+			local free: { number } = {}
+			local whole = true
+			for k = 0, 2 * count do
+				-- Not in the corner itself: the pavement of the next arm begins there
+				free[k] = room(a + d * math.clamp(k / (2 * count), 0.02, 0.98))
+				whole = whole and free[k] >= SIDEWALK + VERGE
+			end
+			if whole and not crossed then
+				count = 1
+			end
+			for k = 0, count - 1 do
+				local p, q = a + d * (k / count), a + d * ((k + 1) / count)
+				local deck = if crossed and town then drivewayAt(p, q) else nil
+				table.insert(pieces, {
+					p = p,
+					q = q,
+					outward = outward,
+					reach = if whole then SIDEWALK + VERGE else math.min(free[2 * k], free[2 * k + 1], free[2 * k + 2]),
+					deck = deck,
+					-- A driveway may slope along the road
+					ends = if deck
+						then { select(2, drivewayAt(p, p)) or deck, select(2, drivewayAt(q, q)) or deck }
+						else {},
+					arc = arc,
+				})
 			end
 		end
+	end
+	local skipped = false
+	for i, piece in pieces do
+		local p, q, outward, reach = piece.p, piece.q, piece.outward, piece.reach
+		local function ring(kind: string, from: number, to: number, y0: number, y1: number, wider: number)
+			if to > reach then
+				y1 = y0 + (y1 - y0) * (reach - from) / (to - from)
+				to = reach
+			end
+			if to - from < 0.1 then
+				return
+			end
+			local more = (q - p) * wider
+			local part = strip(
+				out,
+				"surface",
+				kind,
+				p - more + outward * from + Y * y0,
+				q + more + outward * from + Y * y0,
+				p - more + outward * to + Y * y1,
+				q + more + outward * to + Y * y1,
+				0.4
+			)
+			if part and kind == "verge" then
+				part.surface = "grass"
+			end
+		end
+		if not town then
+			ring("verge", 0, VERGE, -0.02, -VERGE_DROP, 0)
+			continue
+		end
+		local deck = piece.deck
+		-- A neighbour that is lowered makes this piece a ramp
+		local function neighbour(offset: number, at: vector): number?
+			local other = pieces[(i - 1 + offset) % #pieces + 1]
+			local near = vector.magnitude((if offset < 0 then other.q else other.p) - at) < 0.05
+			return if near then other.ends[if offset < 0 then 2 else 1] else nil
+		end
+		local function heights(level: number?): (number, number)
+			if level then
+				-- No kerb in front of a driveway and nothing on it
+				return if level > 2 * DROP then DROP else -0.005, level - 0.01
+			end
+			return KERB, KERB + 0.03
+		end
+		local wide = math.min(reach, SIDEWALK)
+		if wide > 0.1 then
+			local y0, z0 = heights(piece.ends[1] or neighbour(-1, p))
+			local y1, z1 = heights(piece.ends[2] or neighbour(1, q))
+			local share = wide / SIDEWALK
+			local rear = outward * wide
+			addSidewalk(
+				out,
+				p + Y * y0,
+				q + Y * y1,
+				p + rear + Y * (y0 + (z0 - y0) * share),
+				q + rear + Y * (y1 + (z1 - y1) * share)
+			)
+		end
+		local whole = reach >= SIDEWALK + VERGE and not deck
+		if deck then
+			ring("verge", SIDEWALK, SIDEWALK + VERGE, math.min(deck - 0.03, KERB), -VERGE_DROP, 0)
+		elseif not whole then
+			ring("verge", SIDEWALK, SIDEWALK + VERGE, KERB, -VERGE_DROP, 0)
+		elseif not skipped then
+			-- Behind the sidewalk of a corner the verges of the arc overlap: every other one is enough
+			ring("verge", SIDEWALK, SIDEWALK + VERGE, KERB - 0.03, -VERGE_DROP, if piece.arc then 0.3 else 0)
+		end
+		skipped = whole and piece.arc and not skipped
 	end
 end
 
@@ -767,8 +1161,14 @@ local function addRailway(out: Out, net: RoadTypes.Network, ground: Ground.Groun
 	end
 end
 
-function RoadParts.generate(net: RoadTypes.Network, ground: Ground.Ground): Out
+-- `driveways`: where cars leave the road over the sidewalk, see Town.driveways. Without them every kerb has full height.
+function RoadParts.generate(net: RoadTypes.Network, ground: Ground.Ground, driveways: { RoadTypes.Driveway }?): Out
 	local out: Out = {}
+	local decks: { RoadTypes.Driveway } = driveways or {}
+	local drops: { [string]: { { Drop } } } = {}
+	for _, road in net.roads do
+		drops[road.id] = { dropsOf(road, -1, decks), dropsOf(road, 1, decks) }
+	end
 	for _, edge in net.edges do
 		local road = net.roads[edge.road]
 		local list = stations(road, edge.s0 + edge.trim0, edge.s1 - edge.trim1)
@@ -778,10 +1178,12 @@ function RoadParts.generate(net: RoadTypes.Network, ground: Ground.Ground): Out
 			addSide(out, road, ground, list[i], list[i + 1], -1)
 			addSide(out, road, ground, list[i], list[i + 1], 1)
 		end
+		addBorder(out, road, list, -1, drops[road.id][1])
+		addBorder(out, road, list, 1, drops[road.id][2])
 		addPaint(out, net, edge, list, facets)
 	end
 	for _, node in net.nodes do
-		addJunction(out, net, node)
+		addJunction(out, net, node, decks)
 	end
 	for _, lot in net.plan.lots do
 		addLot(out, net, lot)

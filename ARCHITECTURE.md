@@ -81,6 +81,12 @@ Economy, checkpoints, results, ownership and persistent damage are always decide
 * Poles and housings of signals and crossings are server parts; lenses, barrier arms and the train are local parts that
   follow the shared clock (`src/client/traffic/SignalView.luau`).
 
+### Route guidance
+
+`src/world/Navigator.luau` is pure: one per place, costs worked out once over lanes and links, then asked with position
+and heading. `src/client/RouteGuide.luau` keeps the chosen place on the device; the server does not know it. A race has
+priority on map and text line.
+
 ### Weather
 
 `src/world/Weather.luau` computes hour, light, rain and water film from a seed and the shared time alone. The server names

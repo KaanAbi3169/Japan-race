@@ -2,7 +2,7 @@
 
 <!-- Generated from studio/tasks.json by tools/studio/tasks.py. Do not edit. -->
 
-8 of 86 tasks accepted. Only accepted tasks count as progress: accepted means evidence exists and a role other than the owner confirmed it.
+9 of 86 tasks accepted. Only accepted tasks count as progress: accepted means evidence exists and a role other than the owner confirmed it.
 
 ## Next up
 
@@ -30,14 +30,13 @@
 * **T-03-06** Inspection, repair and replacement (World & Gameplay QA Engineer)
 * **T-05-01** District concept and road graph (Map Connectivity Inspector)
 * **T-05-02** Modular building and street kit (Visual Inspector)
+* **T-05-03** Terrain and landscape around the district (Map Connectivity Inspector)
 * **T-05-04** Day, night and weather with grip effect (World & Gameplay QA Engineer)
 
 ## In progress
 
 * **T-01-05** Roblox boot path and service adapters (Integration Manager)
 * **T-02-09** Vehicle controller and proving ground in Roblox (Integration Manager)
-* **T-04-03** Hero car exterior model (Exterior Modeling Agent)
-* **T-05-03** Terrain and landscape around the district (Terrain & Landscape Engineer)
 * **T-06-03** Traffic with signals and junction rules (Traffic AI Engineer)
 
 ## Blocked
@@ -48,7 +47,7 @@
 
 | Gate | Question | Accepted tasks | State |
 |---|---|---|---|
-| 1 Car | A hero car that convinces from outside, inside and in data. | 1 of 5 | open |
+| 1 Car | A hero car that convinces from outside, inside and in data. | 2 of 5 | open |
 | 2 Physics | Handling proven by independent tests and a measured Studio session. | 1 of 7 | open |
 | 3 Damage | Crashes are deterministic, bounded and repairable. | 1 of 4 | open |
 | 4 World | A connected district that streams at top speed. | 0 of 5 | open |
@@ -115,13 +114,13 @@
 | T-03-07 Damage codec and late-join sync | planned | Damage Synchronization Engineer | Multiplayer QA Engineer | T-01-04, T-03-01 |
 | T-03-08 Crash matrix from 5 to 250 km/h | planned | Collision QA Specialist | Vehicle Physics QA Engineer | T-03-02, T-03-03 |
 
-## Phase 4: Vehicle production (3 of 11 accepted)
+## Phase 4: Vehicle production (4 of 11 accepted)
 
 | Task | Status | Owner | Reviewer | Depends on |
 |---|---|---|---|---|
 | T-04-01 Vehicle data schema and catalog of fictional cars | accepted | Vehicle Dynamics Engineer | Automotive Accuracy Reviewer | T-02-01 |
 | T-04-02 Design sheets for manufacturers and hero car | ready | Automotive Design Director | Creative Director | - |
-| T-04-03 Hero car exterior model | in progress | Exterior Modeling Agent | Asset Topology Inspector | - |
+| T-04-03 Hero car exterior model | accepted | Exterior Modeling Agent | Asset Topology Inspector | - |
 | T-04-04 Hero car interior and cockpit view | planned | Interior Modeling Agent | Visual Inspector | T-04-03 |
 | T-04-05 Hero car mechanical parts and wheels | planned | Mechanical Modeling Agent | Automotive Accuracy Reviewer | T-04-03 |
 | T-04-06 Reproducible Blender export to chunked mesh modules | accepted | Blender Automation Engineer | Asset Topology Inspector | T-00-02 |
@@ -137,7 +136,7 @@
 |---|---|---|---|---|
 | T-05-01 District concept and road graph | in review | Road Network Engineer | Map Connectivity Inspector | T-02-09 |
 | T-05-02 Modular building and street kit | in review | Urban Architecture Designer | Visual Inspector | T-04-08, T-05-01 |
-| T-05-03 Terrain and landscape around the district | in progress | Terrain & Landscape Engineer | Map Connectivity Inspector | T-05-01 |
+| T-05-03 Terrain and landscape around the district | in review | Terrain & Landscape Engineer | Map Connectivity Inspector | T-05-01 |
 | T-05-04 Day, night and weather with grip effect | in review | Weather & Atmosphere Engineer | World & Gameplay QA Engineer | T-05-01, T-02-03 |
 | T-05-05 Streaming at top speed | planned | World Streaming Engineer | Map Connectivity Inspector | T-05-01 |
 | T-05-06 District lighting and ambience | planned | Lighting Artist | Visual Inspector | T-05-02, T-05-04 |

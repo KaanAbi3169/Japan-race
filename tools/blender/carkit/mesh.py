@@ -10,7 +10,7 @@ class Quality:
     round = 1.0  # factor on the segment count of round parts
     bevel_from = 0.0  # boxes whose smallest side is below this lose their chamfer
     far = False  # drop character line rows and small trim
-    rolled_edges = True  # rounded shut line edges (4 instead of 2 triangles per edge)
+    rolled_edges = True  # LOD0 only: rounded shut line edges, extra rows, solid backs of blades and ticks
 
 
 def segments_for(n, low=6):
@@ -69,8 +69,8 @@ class Mesh:
     def both(self):
         return join([self, self.mirror()])
 
-    def clean(self):
-        """Weld identical vertices, drop slivers and unused vertices."""
+    def clean(self, name=""):
+        """Weld identical vertices, drop slivers and unused vertices. Folded triangles are reported, never repaired."""
         uv = self.uv if self.uv is not None else box_uv(self.v)
         # caps of mirrored halves that meet on the centre plane cancel out
         _, ids = np.unique(np.round(self.v, 5), axis=0, return_inverse=True)
@@ -84,13 +84,19 @@ class Mesh:
         area = 0.5 * np.linalg.norm(np.cross(b - a, c - a), axis=1)
         longest = np.maximum.reduce([np.linalg.norm(b - a, axis=1), np.linalg.norm(c - b, axis=1), np.linalg.norm(a - c, axis=1)])
         f = f[(area > 2e-8) & (area > longest * 1.2e-4)]
-        # triangles folded over by a large inward offset follow their vertex normals
-        fold = np.sum(np.cross(self.v[f[:, 1]] - self.v[f[:, 0]], self.v[f[:, 2]] - self.v[f[:, 0]]) * self.n[f].sum(1), 1) < 0
-        f[fold] = f[fold][:, ::-1]
         used = np.unique(f)
         remap = -np.ones(len(self.v), int)
         remap[used] = np.arange(len(used))
-        return Mesh(self.v[used], remap[f], unit(self.n[used]), uv[used])
+        out = Mesh(self.v[used], remap[f], unit(self.n[used]), uv[used])
+        for at in out.folds()[:4]:
+            print(f"WARNING {name or 'mesh'}: triangle folded over at {np.round(at, 3).tolist()}", flush=True)
+        return out
+
+    def folds(self):
+        """Centres of the triangles that face against their vertex normals."""
+        a, b, c = self.v[self.f[:, 0]], self.v[self.f[:, 1]], self.v[self.f[:, 2]]
+        bad = np.sum(np.cross(b - a, c - a) * self.n[self.f].sum(1), 1) < 0
+        return ((a + b + c) / 3)[bad]
 
 
 def join(meshes):
@@ -199,19 +205,109 @@ class TiltDomain:
         return self.skin.cast(o, d, 1.6, 0.2)
 
 
-def panel(skin, loops, h=0.03, lines=(), domain=None, gap=0.0028, flange=0.018, offset=0.0, body_uv=None, normal_flange=True):
+def crossings(line, border):
+    """Where a 2D polyline cuts a closed 2D polygon: [(line segment, border edge, position on the edge, point)]."""
+    out = []
+    p, r = line[:-1], np.diff(line, axis=0)
+    for j in range(len(border)):
+        q, s = border[j], border[(j + 1) % len(border)] - border[j]
+        den = r[:, 0] * s[1] - r[:, 1] * s[0]
+        with np.errstate(divide="ignore", invalid="ignore"):
+            t = ((q[0] - p[:, 0]) * s[1] - (q[1] - p[:, 1]) * s[0]) / den
+            u = ((q[0] - p[:, 0]) * r[:, 1] - (q[1] - p[:, 1]) * r[:, 0]) / den
+        for i in np.nonzero((np.abs(den) > 1e-14) & (t >= 0) & (t < 1) & (u >= 0) & (u < 1))[0]:
+            out.append((int(i), j, float(u[i]), q + s * u[i]))
+    return out
+
+
+def anchor_lines(dom, chain, kinds, lines, h):
+    """Border vertices exactly where the character lines cross the border, so a fold runs up to the shut line."""
+    q = dom.to_domain(chain)
+    e = np.roll(chain, -1, 0) - chain
+    e = unit(e)
+    corner = np.sum(e * np.roll(e, 1, 0), 1) < 0.985
+    new = [[] for _ in chain]
+    for line in lines:
+        for _, j, u, point in crossings(line, q):
+            new[j].append((u, point))
+    points, sorts, fixed = [], [], []
+    for i in range(len(chain)):
+        points.append(chain[i])
+        sorts.append(kinds[i])
+        fixed.append(bool(corner[i]))
+        for _, point in sorted(new[i], key=lambda x: x[0]):
+            points.append(dom.lift(point)[0])
+            sorts.append(kinds[i])
+            fixed.append(None)
+    # an anchor replaces plain neighbours and gives way to corners
+    drop = set()
+    n = len(points)
+    for i in range(n):
+        if fixed[i] is not None:
+            continue
+        for k in (i - 1, (i + 1) % n):
+            k %= n
+            d = np.linalg.norm(points[i] - points[k])
+            if fixed[k] is None:
+                if k > i and d < 0.002:
+                    drop.add(i)
+            elif fixed[k]:
+                if d < 0.004:
+                    drop.add(i)
+            elif d < 0.22 * h and sorts[k] == sorts[k - 1]:
+                drop.add(k)
+    keep = [i for i in range(n) if i not in drop]
+    return np.array([points[i] for i in keep]), [sorts[i] for i in keep]
+
+
+def smooth_along(values, points, kinds, width):
+    """Average of per-vertex directions along a closed chain, not across the ends of a shut line."""
+    n = len(points)
+    step_ = np.linalg.norm(np.roll(points, -1, 0) - points, axis=1)
+    out = values.copy()
+    for i in range(n):
+        total, weight = values[i].copy(), 1.0
+        for sign in (1, -1):
+            j, d = i, 0.0
+            while True:
+                edge = j if sign > 0 else (j - 1) % n
+                d += step_[edge]
+                if kinds[edge] != "gap" or d > 2 * width:
+                    break
+                j = (j + sign) % n
+                if j == i:
+                    break
+                w = np.exp(-((d / width) ** 2))
+                total += w * values[j]
+                weight += w
+        out[i] = total / weight
+    return unit(out)
+
+
+def panel(skin, loops, h=0.03, lines=(), domain=None, gap=0.0028, flange=0.018, offset=0.0, body_uv=None, max_error=None):
     """Triangulated cut-out of the skin.
 
     loops: outer boundary first, then holes. A loop is a list of (points, kind) segments, end to start:
       gap   shut line: pulled back by `gap`, rolled over and folded inwards by `flange`
+      open  shut line without the fold, for edges nobody can look behind
       sym   on the centre plane, left open so the mirrored half joins it
       raw   open edge
-    lines: polylines that must become mesh edges (character lines).
+    lines: polylines that must become mesh edges (character lines). They end on the border where they cross it.
+    max_error: degrees; triangles whose shading normal is further off the skin get extra vertices.
     """
     dom = domain or skin
     pts2, edges, polys = [], [], []
     chains = []
     count = 0
+    rows = []
+    for line in () if Quality.far else lines:
+        q = dom.to_domain(resample(line, h * 0.9))
+        q = q[~np.isnan(q).any(1)]
+        if len(q) < 2:
+            continue
+        # reach for a border just beyond the ends
+        head, tail = (q[0] + unit(q[0] - q[1]) * 0.35 * h)[None], (q[-1] + unit(q[-1] - q[-2]) * 0.35 * h)[None]
+        rows.append(np.concatenate([head, q, tail]))
     for li, loop in enumerate(loops):
         p3, kinds = [], []
         for points, kind in loop:
@@ -219,9 +315,10 @@ def panel(skin, loops, h=0.03, lines=(), domain=None, gap=0.0028, flange=0.018, 
             p3.append(p[:-1])
             kinds += [kind] * (len(p) - 1)
         p3 = np.concatenate(p3)
+        if rows:
+            p3, kinds = anchor_lines(dom, p3, kinds, rows, h)
         n = len(p3)
         q = dom.to_domain(p3)
-        area = 0.5 * np.sum(q[:, 0] * np.roll(q[:, 1], -1) - np.roll(q[:, 0], -1) * q[:, 1])
         normal = skin.normal(p3)
         tangent = unit(np.roll(p3, -1, 0) - p3)
         inward = unit(np.cross(normal, tangent))
@@ -232,7 +329,7 @@ def panel(skin, loops, h=0.03, lines=(), domain=None, gap=0.0028, flange=0.018, 
             sign = -sign
         inward *= sign
         # each vertex is pushed by both adjacent edges (mitre)
-        g = np.array([gap if k == "gap" else 0.0 for k in kinds])
+        g = np.array([gap if k in ("gap", "open") else 0.0 for k in kinds])
         a, b, ga, gb = np.roll(inward, 1, 0), inward, np.roll(g, 1), g
         dot = np.sum(a * b, 1)
         den = np.maximum(1 - dot * dot, 0.05)
@@ -251,24 +348,39 @@ def panel(skin, loops, h=0.03, lines=(), domain=None, gap=0.0028, flange=0.018, 
     lo, hi = polys[0].min(0), polys[0].max(0)
     border_a = np.concatenate(polys)
     border_b = np.concatenate([np.roll(p, -1, 0) for p in polys])
-    border_n = count
-    for line in () if Quality.far else lines:
-        q = dom.to_domain(resample(line, h * 0.9))
-        ok = inside(polys[0], q) & (seg_distance(border_a, border_b, q) > 0.35 * h)
+    edge_a, edge_b = border_a, border_b
+    for q in rows:
+        # rows are tested against the panel border only: neighbouring rows may be much closer than h
+        ok = inside(polys[0], q) & (seg_distance(edge_a, edge_b, q) > 0.10 * h)
         for hole in polys[1:]:
             ok &= ~inside(hole, q)
-        run = []
-        for i in range(len(q)):
-            if ok[i]:
-                run.append(q[i])
-            if (not ok[i] or i == len(q) - 1) and run:
-                r = np.array(run)
-                pts2.append(r)
-                edges += [(count + j, count + j + 1) for j in range(len(r) - 1)]
-                border_a = np.concatenate([border_a, r[:-1]])
-                border_b = np.concatenate([border_b, r[1:]])
-                count += len(r)
-                run = []
+        ok[[0, -1]] = False
+        i = 0
+        while i < len(q):
+            if not ok[i]:
+                i += 1
+                continue
+            j = i
+            while j + 1 < len(q) and ok[j + 1]:
+                j += 1
+            run = q[i : j + 1]
+            ids = list(range(count, count + len(run)))
+            pts2.append(run)
+            count += len(run)
+            for end, beyond, front in ((run[0], q[i - 1], True), (run[-1], q[j + 1], False)):
+                # join the border vertex that anchors this row
+                way = unit(beyond - end)
+                d = edge_a - end
+                along = d @ way
+                off = np.abs(d @ np.array([-way[1], way[0]]))
+                hit = np.nonzero((along > 0) & (along < 1.1 * h) & (off < 0.12 * along + 0.0035))[0]
+                if len(hit):
+                    k = int(hit[np.argmin(along[hit] + 2 * off[hit])])
+                    ids = [k, *ids] if front else [*ids, k]
+            edges += list(zip(ids[:-1], ids[1:]))
+            border_a = np.concatenate([border_a, run[:-1]])
+            border_b = np.concatenate([border_b, run[1:]])
+            i = j + 1
     # staggered interior grid
     row = h * 0.866
     grid = []
@@ -282,22 +394,46 @@ def panel(skin, loops, h=0.03, lines=(), domain=None, gap=0.0028, flange=0.018, 
     grid = grid[ok]
     grid = grid[seg_distance(border_a, border_b, grid) > 0.55 * h]
     pts2.append(grid)
-    q = np.concatenate(pts2)
-    out = delaunay_2d_cdt([tuple(p) for p in q], edges, [], 0, 1e-6)
-    vq = np.array([tuple(p) for p in out[0]])
-    tri = np.array([t for t in out[2] if len(t) == 3], int)
-    origin = [o[0] if o else -1 for o in out[3]]
-    center = vq[tri].mean(1)
-    ok = inside(polys[0], center)
-    for hole in polys[1:]:
-        ok &= ~inside(hole, center)
-    tri = tri[ok]
-    e1, e2 = vq[tri[:, 1]] - vq[tri[:, 0]], vq[tri[:, 2]] - vq[tri[:, 0]]
-    tri = tri[np.abs(e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]) > 1e-9]
-    v = dom.lift(vq)
-    if np.isnan(v).any():
-        bad = np.isnan(v[:, 0])
-        raise ValueError(f"panel leaves the skin near {vq[bad][:3]}")
+
+    def triangulate():
+        q = np.concatenate(pts2)
+        out = delaunay_2d_cdt([tuple(p) for p in q], edges, [], 0, 1e-6)
+        vq = np.array([tuple(p) for p in out[0]])
+        tri = np.array([t for t in out[2] if len(t) == 3], int)
+        center = vq[tri].mean(1)
+        ok = inside(polys[0], center)
+        for hole in polys[1:]:
+            ok &= ~inside(hole, center)
+        tri = tri[ok]
+        e1, e2 = vq[tri[:, 1]] - vq[tri[:, 0]], vq[tri[:, 2]] - vq[tri[:, 0]]
+        tri = tri[np.abs(e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]) > 1e-9]
+        v = dom.lift(vq)
+        if np.isnan(v).any():
+            bad = np.isnan(v[:, 0])
+            raise ValueError(f"panel leaves the skin near {vq[bad][:3]}")
+        return vq, tri, v, [o[0] if o else -1 for o in out[3]]
+
+    vq, tri, v, origin = triangulate()
+    for _ in range(4 if max_error and not Quality.far else 0):
+        n = skin.normal(v)
+        mid = v[tri].mean(1)
+        error = np.degrees(np.arccos(np.clip(np.sum(unit(n[tri].mean(1)) * skin.normal(mid), 1), -1, 1)))
+        bad = np.nonzero(error > max_error)[0]
+        extra = []
+        for t in bad[np.argsort(-error[bad])]:
+            c = vq[tri[t]]
+            length = np.linalg.norm(c - np.roll(c, -1, 0), axis=1)
+            i = int(np.argmax(length))
+            p = (c[i] + c[(i + 1) % 3]) / 2
+            if seg_distance(edge_a, edge_b, p[None])[0] < 0.004:
+                p = c.mean(0)
+            near = [np.linalg.norm(p - o) for o in extra]
+            if min(near, default=1) > 0.15 * h and np.linalg.norm(vq - p, axis=1).min() > 0.004:
+                extra.append(p)
+        if not extra:
+            break
+        pts2.append(np.array(extra))
+        vq, tri, v, origin = triangulate()
     where = {}
     for i, o in enumerate(origin):
         if 0 <= o:
@@ -311,27 +447,36 @@ def panel(skin, loops, h=0.03, lines=(), domain=None, gap=0.0028, flange=0.018, 
                 n[k, 0] = 0.0
     n = unit(n)
     face = np.cross(v[tri[:, 1]] - v[tri[:, 0]], v[tri[:, 2]] - v[tri[:, 0]])
-    wrong = np.sum(face * n[tri[:, 0]], 1) < 0
-    tri[wrong] = tri[wrong][:, ::-1]
+    # the triangulation has one orientation, so a single vote decides; folds stay visible to Mesh.folds()
+    if np.sum(face * n[tri[:, 0]]) < 0:
+        tri = tri[:, ::-1]
     base = Mesh(v + n * offset, tri, n)
+    if offset < -0.02:
+        # deeper than the radius of a crease the surface overlaps itself; the reversed sheet between the crossing ones goes
+        a, b, c = (base.v[base.f[:, i]] for i in range(3))
+        base.f = base.f[np.sum(np.cross(b - a, c - a) * n[base.f].sum(1), 1) > 0]
     parts = [base]
     for start, cnt, kinds, inward, sign in chains:
+        ids = [where[start + i] for i in range(cnt)]
+        # Across a crisp fold the skin normal turns faster than the flange is deep; the smoothed direction keeps its
+        # inner edge from running backwards.
+        depth = smooth_along(n[ids], v[ids], kinds, flange) if flange > 0 else None
         for i in range(cnt):
             if kinds[i] != "gap" or flange <= 0:
                 continue
             j = (i + 1) % cnt
-            ia, ib = where[start + i], where[start + j]
+            ia, ib = ids[i], ids[j]
             pa, pb, na, nb = base.v[ia], base.v[ib], n[ia], n[ib]
             # mitred edge directions keep neighbouring flange strips closed
             ba = unit(inward[i] + (inward[i - 1] if kinds[i - 1] == "gap" and inward[i - 1] @ inward[i] > 0.3 else 0))
             nx = kinds[j] == "gap" and inward[j] @ inward[i] > 0.3
             bb = unit(inward[i] + (inward[j] if nx else 0))
             r = min(0.0022, gap if gap > 0 else 0.0022)
-            rows = []
-            for p, nn, bn in ((pa, na, ba), (pb, nb, bb)):
+            strip = []
+            for p, nn, bn, dn in ((pa, na, ba, depth[i]), (pb, nb, bb, depth[j])):
                 e = p - bn * r * 0.7 - nn * r
-                rows.append([(p, nn), (e, unit(nn - bn)), (e - nn * flange, -bn)])
-            vv = [rows[0][0], rows[1][0], rows[0][1], rows[1][1], rows[0][2], rows[1][2]]
+                strip.append([(p, nn), (e, unit(nn - bn)), (e - dn * flange, -bn)])
+            vv = [strip[0][0], strip[1][0], strip[0][1], strip[1][1], strip[0][2], strip[1][2]]
             fv = np.array([x[0] for x in vv])
             fn = np.array([x[1] for x in vv])
             ff = np.array([[0, 2, 1], [1, 2, 3], [2, 4, 3], [3, 4, 5]])

@@ -114,7 +114,7 @@ def sha(path):
 
 
 PREVIEWS = [f"LOD0_{v}" for v in ("front34", "side", "rear34", "front", "rear", "top", "wheel", "cockpit", "headlight", "taillight")]
-PREVIEWS += [f"LOD1_{v}" for v in ("front34", "side", "rear34", "cockpit")]
+PREVIEWS += [f"LOD1_{v}" for v in ("front34", "side", "rear34", "wheel", "cockpit")]
 
 
 def previews(folder, samples, names=PREVIEWS):
@@ -194,7 +194,7 @@ def main():
         "status": "work in progress, not accepted; NOT RUN IN STUDIO",
         "author": "REDLINE: JAPAN automotive design agent (procedural model, tools/blender)",
         "rights": "Original work generated for this project. Fictional brand and design; no third-party meshes, textures or logos.",
-        "generator": {"script": "tools/blender/build_setsuna.py", "blender": bpy.app.version_string},
+        "generator": {"script": "tools/blender/build_setsuna.py", "blender": bpy.app.version_string, "numpy": np.__version__},
         "frame": "x right, y up, -z forward, metres, origin on the ground midway between the axles",
         "spec": {
             "wheelbase": design.WHEELBASE, "track_front": design.TRACK_F, "track_rear": design.TRACK_R, "tire_radius": design.TIRE_R,

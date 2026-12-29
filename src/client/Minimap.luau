@@ -1,6 +1,6 @@
 --!strict
 --[[
-	Street map in the information panel, driving direction up. Amber = streets of the race, dots = places and players;
+	Street map in the information panel, driving direction up. Amber = streets of the race, blue = way to a chosen place, dots = places and players;
 	what lies beyond the edge stays visible at the rim.
 ]]
 local CollectionService = game:GetService("CollectionService")
@@ -33,6 +33,7 @@ local AHEAD = 0.3 -- share of the radius the centre lies in front of the car
 local rgb = Color3.fromRGB
 local COLORS = { road = rgb(214, 218, 222), rail = rgb(120, 104, 92), river = rgb(74, 130, 176) }
 local AMBER, RED, GREEN, WHITE = rgb(240, 172, 44), rgb(232, 44, 48), rgb(92, 190, 120), rgb(238, 240, 236)
+local BLUE = rgb(80, 190, 255)
 
 local function box(parent: Instance, color: Color3, order: number): Frame
 	local item = Instance.new("Frame")
@@ -101,8 +102,8 @@ function Minimap.place(self: Minimap, position: UDim2, visible: boolean)
 	self._field.Visible = visible
 end
 
--- root: own car. edges: streets of the race, target: its next gate.
-function Minimap.update(self: Minimap, root: BasePart, edges: { number }?, target: vector?, dt: number)
+-- root: own car. edges: streets of the race or of the way (led), target: the next gate or the place.
+function Minimap.update(self: Minimap, root: BasePart, edges: { number }?, target: vector?, led: boolean, dt: number)
 	self._since += dt
 	if self._since < INTERVAL or not self._field.Visible then
 		return
@@ -120,18 +121,19 @@ function Minimap.update(self: Minimap, root: BasePart, edges: { number }?, targe
 	local center = Convert.meters(root.Position) + ahead * (radius * AHEAD)
 
 	local size = self._field.Size.X.Offset
+	local tint = if led then BLUE else AMBER
 	local count = MapView.cut(self._map, center, heading, radius, LIMIT, self._pieces)
 	for i, line in self._lines do
 		local piece = if i <= count then self._pieces[i] else nil
 		line.Visible = piece ~= nil
 		if piece then
 			local wide = math.max(2, piece.width * size / 2)
-			local raced = edges ~= nil and table.find(edges, piece.edge) ~= nil
+			local marked = edges ~= nil and table.find(edges, piece.edge) ~= nil
 			line.Position = UDim2.fromScale(0.5 + piece.x / 2, 0.5 + piece.y / 2)
-			line.Size = UDim2.fromOffset(piece.length * size / 2 + 1, if raced then wide + 1 else wide)
+			line.Size = UDim2.fromOffset(piece.length * size / 2 + 1, if marked then wide + 1 else wide)
 			line.Rotation = piece.angle
-			line.BackgroundColor3 = if raced then AMBER else COLORS[piece.kind]
-			line.ZIndex = if raced then 3 else 2
+			line.BackgroundColor3 = if marked then tint else COLORS[piece.kind]
+			line.ZIndex = if marked then 3 else 2
 		end
 	end
 
@@ -149,8 +151,9 @@ function Minimap.update(self: Minimap, root: BasePart, edges: { number }?, targe
 		item.Visible = true
 	end
 	if target then
-		dot(target, AMBER, true)
-	else
+		dot(target, tint, true)
+	end
+	if led or not target then
 		dot(self._garage, GREEN, true)
 		for _, place in self._starts do
 			dot(place, AMBER, false)

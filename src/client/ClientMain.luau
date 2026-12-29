@@ -32,6 +32,7 @@ local PhysicsTypes = require("@game/ReplicatedStorage/Redline/physics/Types")
 local Players = game:GetService("Players")
 local Protocol = require("@game/ReplicatedStorage/Redline/network/Protocol")
 local RaceGuide = require("./RaceGuide")
+local RouteGuide = require("./RouteGuide")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TestTimers = require("@game/ReplicatedStorage/Redline/world/TestTimers")
@@ -255,6 +256,7 @@ local function run(playerGui: Instance, loading: ScreenGui, progress: Progress)
 	TouchControls.new(hud.touchArea, input, language)
 	local events = Events.list(world)
 	local minimap: Minimap.Minimap? = nil
+	local route: RouteGuide.RouteGuide? = nil
 	if world.network then
 		local starts: { vector } = {}
 		for _, event in events do
@@ -262,21 +264,39 @@ local function run(playerGui: Instance, loading: ScreenGui, progress: Progress)
 		end
 		minimap = Minimap.new(hud.content, world.network, world.stations[1].position, starts, 156)
 		hud.hasMap = true
+		route = RouteGuide.new(world.network, world.stations, t)
 	end
 	local guide = RaceGuide.new(events, t)
-	local menu = Menu.new(playerGui, language, { events = events }, function(remote, arguments)
+	local adapter: ChassisAdapter.ChassisAdapter
+	local menu: Menu.Menu
+	local function showRoute()
+		if route and menu.open then
+			menu.state.places, menu.state.route = route:places(adapter.root), route.chosen
+		end
+	end
+	menu = Menu.new(playerGui, language, {
+		events = events,
+		places = if route then {} else nil,
+	}, function(remote, arguments)
+		if remote == "route" then
+			if route then
+				route:choose(arguments[1])
+				menu:toggle() -- off he goes
+			end
+			return
+		end
 		local target = if remote == "race" then raceRemote else garageRemote
 		target:FireServer(table.unpack(arguments))
 	end, function(open)
 		input:setDriving(not open)
 		if open then
+			showRoute()
 			garageRemote:FireServer("view") -- condition and mileage have changed since
 		end
 	end)
 	local settings = DamageSettings.get("full")
 	local timers = TestTimers.new()
 
-	local adapter: ChassisAdapter.ChassisAdapter
 	local visual: CarModel.CarModel
 	local camera: CameraRig.CameraRig
 	local damage: DamageTypes.DamageState? = nil
@@ -587,8 +607,16 @@ local function run(playerGui: Instance, loading: ScreenGui, progress: Progress)
 		end
 		if minimap then
 			minimap:place(hud.first, not input:isTouch() or hud.panel == 1)
-			minimap:update(adapter.root, guide:edges(), guide.target, dt)
+			if guide.event or not route then
+				minimap:update(adapter.root, guide:edges(), guide.target, false, dt)
+			else
+				if route:update(adapter.root, dt) then
+					hud:toast(t("route.arrived"), 4)
+				end
+				minimap:update(adapter.root, route.edges, route.target, route.chosen ~= nil, dt)
+			end
 		end
+		local raceLine = guide:line()
 		hud:update({
 			telemetry = telemetry,
 			automatic = adapter.sim.assists.autoShift,
@@ -597,7 +625,7 @@ local function run(playerGui: Instance, loading: ScreenGui, progress: Progress)
 			damage = damage,
 			touch = input:isTouch(),
 			menu = menu.open,
-			race = guide:line(),
+			race = if raceLine == "" and route then route:line() else raceLine,
 			diagnostics = diagnostics,
 		}, dt)
 	end)

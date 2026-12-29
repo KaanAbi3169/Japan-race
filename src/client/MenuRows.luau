@@ -8,6 +8,7 @@ local Events = require("@game/ReplicatedStorage/Redline/race/Events")
 local GarageDesk = require("@game/ReplicatedStorage/Redline/profile/GarageDesk")
 local Performance = require("@game/ReplicatedStorage/Redline/vehicles/Performance")
 local Protocol = require("@game/ReplicatedStorage/Redline/network/Protocol")
+local RouteGuide = require("./RouteGuide")
 local SpecAnalysis = require("@game/ReplicatedStorage/Redline/vehicles/SpecAnalysis")
 local Tuning = require("@game/ReplicatedStorage/Redline/vehicles/Tuning")
 local Workshop = require("@game/ReplicatedStorage/Redline/profile/Workshop")
@@ -16,21 +17,23 @@ export type Button = {
 	text: string,
 	enabled: boolean,
 	confirm: boolean, -- asks a second time: the step costs a lot or cannot be undone
-	remote: "garage" | "race",
+	remote: "garage" | "race" | "route", -- "route" stays on this device
 	arguments: { string },
 }
 export type Row = { title: string, note: string, value: string, marked: boolean, buttons: { Button } }
-export type Tab = "races" | "cars" | "dealer" | "parts" | "workshop"
+export type Tab = "races" | "map" | "cars" | "dealer" | "parts" | "workshop"
 export type State = {
 	update: Protocol.GarageUpdate?,
 	events: { Events.Event },
+	places: { RouteGuide.Place }?, -- worlds with streets
+	route: string?, -- place he is led to
 	racingIn: string?, -- event the player waits for or drives in
 }
 type Text = (key: string) -> string
 
 local MenuRows = {}
 
-MenuRows.TABS = { "races", "cars", "dealer", "parts", "workshop" } :: { Tab }
+MenuRows.TABS = { "races", "map", "cars", "dealer", "parts", "workshop" } :: { Tab }
 
 function MenuRows.yen(amount: number): string
 	local digits = string.format("%d", math.abs(amount))
@@ -71,6 +74,29 @@ local function races(state: State, t: Text): { Row }
 					confirm = false,
 					remote = "race" :: "race",
 					arguments = if entered then { "leave" } else { "enter", event.id },
+				},
+			},
+		})
+	end
+	return rows
+end
+
+local function map(state: State, t: Text): { Row }
+	local rows: { Row } = {}
+	for _, place in state.places or {} do
+		local led = state.route == place.id
+		table.insert(rows, {
+			title = t(`station.{place.id}`),
+			note = if led then t("menu.led") else "",
+			value = RouteGuide.distance(place.metres),
+			marked = led,
+			buttons = {
+				{
+					text = t(if led then "menu.end_route" else "menu.route"),
+					enabled = true,
+					confirm = false,
+					remote = "route" :: "route",
+					arguments = { place.id },
 				},
 			},
 		})
@@ -222,6 +248,8 @@ function MenuRows.list(tab: Tab, state: State, t: Text): { Row }
 	local garage = if state.update then state.update.garage else nil
 	if tab == "races" then
 		return races(state, t)
+	elseif tab == "map" then
+		return map(state, t)
 	elseif not garage then
 		return {}
 	elseif tab == "cars" then

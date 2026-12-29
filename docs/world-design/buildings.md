@@ -31,7 +31,8 @@ For the integration:
 Each forecourt is one solid terrace. Its front edge meets the outer edge of the sidewalk or, where there is only a verge,
 the pavement (tolerance 7 cm, streets are curved). Sideways it follows the street; inwards it falls 1 % or rises just
 enough to stay 4 cm above the terrain, at most 6 %. Steepest slope in the town: 2.8 %. Its sides reach into the ground.
-Bay lines lie 1.2 cm above it. The kerb of the sidewalk itself (0.15 m) is not lowered: that belongs to the road parts.
+Bay lines lie 1.2 cm above it. In front of it the road parts lower the kerb to a lip of 2 cm
+(`Town.driveways`).
 
 ## Outside stairs
 
@@ -160,7 +161,6 @@ been done.
 * Fields between the streets are empty: no trees, crops or fences.
 * Side and back walls are plain; the detail is on the street side.
 * No interiors. Open workshop doors are dark panels.
-* Cars cross a 0.15 m kerb to reach forecourts beside a sidewalk.
 * Gaps of 1.0 to 2.4 m remain between some solid parts; a car can get wedged there.
 * With another seed the front edge of a forecourt in a curve can miss the pavement by up to 1 m, and the mix of
   buildings can lack a kind. Only the default seed is checked.
