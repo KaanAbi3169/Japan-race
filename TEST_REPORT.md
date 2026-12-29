@@ -29,8 +29,8 @@ through the touch controls, a crash with traffic seen by two players, the street
 | race | 42 | 0 |
 | traffic view against the stand-in | 5 | 0 |
 | vehicles | 141 | 0 |
-| world (district, traffic, weather, buildings, route guidance) | 219 | 0 |
-| **Total** | **750** | **0** |
+| world (district, traffic, weather, buildings, route guidance) | 226 | 0 |
+| **Total** | **757** | **0** |
 
 ## Simulated performance of the first car
 
@@ -58,7 +58,7 @@ Tsurugane Setsuna RS on the virtual proving ground (`tests/vehicles_performance.
 | Buildings (T-05-02) | accepted in the second review | offline only, for the default seed |
 | Weather (T-05-04) | accepted, follow-ups done | offline only |
 | Traffic wiring, crashes with traffic | accepted in the second review, follow-ups done | stand-in only |
-| Traffic rules (T-06-03) | rejected twice, second rework in, third review running | offline only |
+| Traffic rules (T-06-03) | accepted in the third review, follow-ups accepted | offline only |
 | Route guidance | rejected once for the garage yard, code accepted in the second review | offline only |
 
 ## Not tested

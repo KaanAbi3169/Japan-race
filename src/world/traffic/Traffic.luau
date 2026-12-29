@@ -85,6 +85,7 @@ function Traffic.new(net: RoadTypes.Network, options: Options?): World
 		pace = 1,
 		caution = 1,
 		sole = {},
+		standing = {},
 		closed = {},
 		anyClosed = false,
 		blockedNode = {},
@@ -416,6 +417,26 @@ function Traffic.place(world: World, lane: number, s: number, kind: number, spee
 	return v
 end
 
+-- Remembers for each car with an id how long it has been in the way; whoever moves starts afresh.
+local function watchStanding(world: World, obstacles: { Obstacle })
+	local standing, now = world.standing, world.time
+	for _, o in obstacles do
+		if o.id and Occupancy.valid(o) and vector.magnitude(o.velocity) < 0.5 then
+			local known = standing[o.id]
+			if known and vector.magnitude(known.position - o.position) < 1 then
+				known.seen = now
+			else
+				standing[o.id] = { position = o.position, idle = 0, excused = 0, counted = now, seen = now }
+			end
+		end
+	end
+	for id, known in standing do
+		if known.seen ~= now then
+			standing[id] = nil
+		end
+	end
+end
+
 --[[
 	Advances the world to `time` (shared clock, s). viewers = positions of the players, obstacles = everything solid on
 	the road that is not traffic. Invalid obstacles are ignored.
@@ -447,6 +468,7 @@ function Traffic.step(world: World, time: number, dt: number, viewers: { vector 
 		if part == 1 then
 			Population.fill(world, viewers)
 		end
+		watchStanding(world, obstacles)
 		for _, v in world.vehicles do
 			Driver.drive(world, v, h, obstacles)
 		end

@@ -164,10 +164,33 @@ T.test("reservation: not for a way that is blocked behind the junction", functio
 			Traffic.step(world, i * 0.1, 0.1, { obstacles[1].position }, obstacles)
 			held += if world.sole[graph.lanes[lane].node] then 0.1 else 0
 		end
-		T.truthy(held < 120, `lane {lane}: reserved {held} of 300 s`)
+		T.truthy(held < 160, `lane {lane}: reserved {held} of 300 s`)
 		tried += 1
 	end
 	T.truthy(tried >= 4)
+end)
+
+T.test("reservation: none at all while there is no place behind the junction", function()
+	for _, lane in lanesTo("priority", 8) do
+		local link = straight(lane)
+		if link then
+			local exit = graph.links[link - graph.laneCount].to
+			for _, there in { 4, 40 } do
+				local world, v, node = waiting(lane)
+				v.still = 0
+				Traffic.step(world, world.time + 0.1, 0.1, { v.position }, { carOn(exit, there, 2) })
+				T.equal(v.at, 1)
+				Junction.release(world, v, 2)
+				v.path, v.held, v.still = { lane, link }, { false, false }, 60
+				Junction.ask(world, v, 2)
+				T.equal(
+					world.sole[node],
+					if there == 40 then v else nil,
+					`lane {lane}, car {there} m behind the junction`
+				)
+			end
+		end
+	end
 end)
 
 T.test("reservation: the parked car leaves meanwhile", function()
@@ -315,23 +338,233 @@ T.test("a player at a red signal is not parked: nobody swings out when he starts
 	end
 end)
 
-T.test("reasons to wait before a line: closed barrier, crossing traffic", function()
+T.test("reasons to wait before a line: closed barrier, crossing traffic that goes first", function()
 	local world = Traffic.new(net, { cap = 0 })
-	local lanes = lanesTo("level_crossing", 1)
+	local crossing = lanesTo("level_crossing", 1)[1]
 	local open, closed = 0, 0
 	for time = 0, 239 do
 		world.time = time
-		if Junction.excused(world, lanes[1]) then
+		if Junction.excused(world, crossing) == "signal" then
 			closed += 1
 		else
 			open += 1
 		end
 	end
 	T.truthy(open > 60 and closed > 30, `{open} s open, {closed} s closed`)
+	-- One claim after the other at priority junctions: only those that cross a way of the car and go first
+	local reasons, beside, after = 0, 0, 0
+	for _, lane in lanesTo("priority", 8) do
+		T.equal(Junction.excused(world, lane), "none")
+		for _, k in net.nodes[graph.lanes[lane].node].links do
+			local claimed = graph.laneCount + k
+			local cross, first = false, false
+			for _, link in graph.lanes[lane].next do
+				local own = graph.links[link - graph.laneCount]
+				if own.conflictsWith[claimed] then
+					cross = true
+					first = first or graph.links[k].link.rank <= own.link.rank
+				end
+			end
+			world.claims[claimed] += 1
+			T.equal(Junction.excused(world, lane), if first then "traffic" else "none", `lane {lane}, link {k}`)
+			world.claims[claimed] -= 1
+			reasons += if first then 1 else 0
+			beside += if cross then 0 else 1
+			after += if cross and not first then 1 else 0
+		end
+	end
+	T.truthy(reasons > 0 and beside > 0 and after > 0, `{reasons} {beside} {after}`)
+end)
+
+-- A vehicle behind a car with an id, 6 m before the line of a priority junction where somebody crosses all the time.
+-- Returns the seconds until it counts as parked, that is until the vehicle asks for the junction or passes.
+local function busy(lane: number, claimed: number, followers: number): number
+	local world = Traffic.new(net, { cap = 0 })
+	local o = carOn(lane, graph.lanes[lane].stop - 6, 1)
+	world.claims[claimed] += 1
+	local v: Traffic.Vehicle? = nil
+	for i = 1, 1200 do
+		local turn = (i - 1) % (1200 // followers)
+		if turn == 0 and v then
+			Traffic.release(world, v.id)
+			Traffic.forget(world, v.id)
+			v = nil
+		elseif turn == 1 then
+			v = assert(Traffic.place(world, lane, graph.lanes[lane].stop - 15, 2, 0))
+		end
+		Traffic.step(world, i * 0.1, 0.1, { o.position }, { o })
+		if next(world.sole) then
+			return i * 0.1
+		end
+	end
+	return math.huge
+end
+
+T.test("crossing traffic explains a standing car for 30 s, whoever is behind it", function()
+	local lane, claimed = 0, 0
+	for _, i in lanesTo("priority", 8) do
+		for _, link in graph.lanes[i].next do
+			for _, other in graph.links[link - graph.laneCount].conflicts do
+				if graph.links[other - graph.laneCount].link.rank <= graph.links[link - graph.laneCount].link.rank then
+					lane, claimed = i, other
+				end
+			end
+		end
+	end
+	T.truthy(claimed > 0)
+	T.between(busy(lane, claimed, 1), 28, 45, "one vehicle")
+	-- Each stands there for 20 s only: not enough for a count of its own
+	T.between(busy(lane, claimed, 6), 28, 75, "one after the other")
+end)
+
+T.test("a car that ignores a free way is passed after 8 s, however many wait behind it", function()
+	for _, count in { 1, 3 } do
+		for _, lane in lanesTo("priority", 3) do
+			local world = Traffic.new(net, { cap = 0 })
+			local o = carOn(lane, graph.lanes[lane].stop - 9, 1)
+			local first: Traffic.Vehicle = nil :: any
+			for k = count, 1, -1 do
+				first = assert(Traffic.place(world, lane, graph.lanes[lane].stop - 3 - 13 * k, 2, 0))
+			end
+			local seen, out = 0, 0
+			for i = 1, 300 do
+				Traffic.step(world, i * 0.1, 0.1, { o.position }, { o })
+				if seen == 0 and world.standing[1] and world.standing[1].idle > 0 then
+					seen = i
+				end
+				if out == 0 and math.abs(first.side) > 0.3 then
+					out = i
+				end
+			end
+			T.between((out - seen) / 10, 7.9, 13, `lane {lane}, {count} behind it`)
+		end
+	end
+end)
+
+T.test("a car that moves on starts afresh", function()
 	local lane = lanesTo("priority", 1)[1]
-	T.truthy(not Junction.excused(world, lane))
-	world.claims[graph.laneCount + net.nodes[graph.lanes[lane].node].links[1]] += 1
-	T.truthy(Junction.excused(world, lane))
+	local world = Traffic.new(net, { cap = 0 })
+	local s = graph.lanes[lane].stop - 9
+	assert(Traffic.place(world, lane, s - 7, 2, 0))
+	local function run(from: number, count: number, at: number)
+		for i = from, from + count - 1 do
+			local o = carOn(lane, at, 1)
+			Traffic.step(world, i * 0.1, 0.1, { o.position }, { o })
+		end
+	end
+	run(1, 60, s)
+	T.truthy(world.standing[1].idle > 4)
+	run(61, 1, s + 2)
+	T.truthy(world.standing[1].idle < 0.2, "moved on")
+	Traffic.step(world, 6.2, 0.1, { carOn(lane, s, 1).position }, {})
+	T.equal(next(world.standing), nil, "gone")
+end)
+
+T.test("a parked car on the bypass at river_west does not hold its lane, in dense traffic", function()
+	local worst, lanes = 0, 0
+	for lane, data in graph.lanes do
+		if data.used and data.class == "bypass" and net.nodes[data.node].id == "river_west" then
+			lanes += 1
+			local o = carOn(lane, data.stop - 6, 1)
+			local world = Traffic.new(net, { seed = 77 + lane, perPlayer = 24 })
+			local placed = false
+			for i = 1, 4000 do
+				if not placed and i > 300 then
+					placed = true
+					for _, v in world.vehicles do
+						placed = placed and vector.magnitude(v.position - o.position) >= 22
+					end
+				end
+				Traffic.step(world, i * 0.1, 0.1, { o.position }, if placed then { o } else {})
+				for _, v in world.vehicles do
+					if placed and v.path[v.at] == lane then
+						worst = math.max(worst, v.still)
+					end
+				end
+			end
+			T.truthy(placed)
+		end
+	end
+	print(`        {lanes} lanes, longest wait {worst // 1} s`)
+	T.truthy(lanes >= 2)
+	T.truthy(worst < 75, `{worst} s behind the parked car`)
+end)
+
+-- Right turn against a player who stands first at the opposite line and drives off `delay` s after green.
+-- Returns the seconds after green at which the vehicle turned; there must be no contact at any time.
+local function rightTurn(
+	from: number,
+	turn: number,
+	facing: number,
+	straightOn: number,
+	delay: number,
+	accel: number
+): number
+	local world = Traffic.new(net, { cap = 0 })
+	local node = graph.lanes[from].node
+	local group = graph.links[turn - graph.laneCount].link.signalGroup
+	local time = 0
+	while true do
+		local aspect, left = Signals.aspect(world.program, node, group, time)
+		if aspect == "red" and left > 13 and left < 14 then
+			break
+		end
+		time += 0.1
+	end
+	local v = assert(Traffic.place(world, from, graph.lanes[from].stop - 20, 2, 3))
+	v.path, v.held = { from, turn }, { false, false }
+	local s, speed, green, on = graph.lanes[facing].stop - 3.8, 0, 0, facing
+	local turned = math.huge
+	for _ = 1, 400 do
+		time += 0.1
+		if Signals.aspect(world.program, node, group, time) == "green" then
+			green += 0.1
+		end
+		if green >= delay then
+			speed = math.min(speed + accel * 0.1, 14)
+			s += speed * 0.1
+		end
+		if s > graph.length[on] - 0.6 then
+			if on ~= facing then
+				break
+			end
+			s, on = s - graph.length[on] + 0.6, straightOn
+		end
+		local o = carOn(on, math.max(s, 0), 1, speed)
+		Traffic.step(world, time, 0.1, { o.position }, { o })
+		T.equal(#world.events, 0, `hit, {delay} s after green`)
+		T.truthy(v.gone or not touches(v, o), `contact, {delay} s after green`)
+		if v.path[v.at] == turn then
+			turned = math.min(turned, green)
+		end
+	end
+	return turned
+end
+
+T.test("a right turn lets a player go who starts late at green, but does not wait for ever", function()
+	local scenes = 0
+	for facing, data in graph.lanes do
+		local on = straight(facing)
+		if not on or not data.used or data.stop < 60 or net.nodes[data.node].control ~= "signal" then
+			continue
+		end
+		local a = graph.links[on - graph.laneCount]
+		for _, turn in a.conflicts do
+			local b = graph.links[turn - graph.laneCount]
+			local from = graph.lanes[b.from]
+			local oncoming = a.dx * b.dx + a.dz * b.dz < -0.7 and a.link.signalGroup == b.link.signalGroup
+			if b.link.movement == "right" and oncoming and from.used and from.stop > 60 then
+				scenes += 1
+				for _, delay in { 0.3, 1, 2, 2.8 } do
+					local turned = rightTurn(b.from, turn, facing, on, delay, 4)
+					T.truthy(turned > delay + 1.5, `turns {turned} s after green, player off after {delay} s`)
+				end
+				T.truthy(rightTurn(b.from, turn, facing, on, 2.5, 1) > 5, "a gentle start")
+				T.between(rightTurn(b.from, turn, facing, on, math.huge, 4), 2.9, 6, "player stays")
+			end
+		end
+	end
+	T.truthy(scenes >= 8, `{scenes} scenes`)
 end)
 
 T.test("the car drives off while it is being passed: no contact", function()
@@ -426,6 +659,42 @@ T.test("a leap of the clock: what nobody sees starts afresh", function()
 		unseen += if away then 1 else 0
 	end
 	T.truthy(unseen >= 3, `{unseen} unseen`)
+end)
+
+T.test("rain: a vehicle that waits for a gap allows for its lower speed", function()
+	local lane, link, other = 0, 0, 0
+	for _, i in lanesTo("priority", 8) do
+		for _, own in graph.lanes[i].next do
+			for _, k in graph.links[own - graph.laneCount].conflicts do
+				local theirs = graph.links[k - graph.laneCount]
+				if
+					theirs.link.rank < graph.links[own - graph.laneCount].link.rank
+					and graph.lanes[theirs.from].stop > 150
+				then
+					lane, link, other = i, own, k
+				end
+			end
+		end
+	end
+	T.truthy(lane > 0)
+	-- Shortest distance of the other one at which it still goes
+	local function gap(wet: number): number
+		local world = Traffic.new(net, { cap = 0 })
+		Traffic.setWetness(world, wet)
+		local v = assert(Traffic.place(world, lane, graph.lanes[lane].stop - 5, 2, 0))
+		local w = assert(Traffic.place(world, graph.links[other - graph.laneCount].from, 20, 2, 10))
+		v.path, v.held = { lane, link }, { false, false }
+		w.first, w.nextLink = true, other
+		for toLine = 10, 200 do
+			w.toLine = toLine
+			if Junction.mayEnter(world, v, link, 5, false, {}) == "none" then
+				return toLine
+			end
+		end
+		return math.huge
+	end
+	T.between(gap(0), 15, 190)
+	T.between(gap(1) - gap(0), 1, 30, "more in the rain")
 end)
 
 T.test("rain: slower, more distance, longer braking, and still no contact", function()

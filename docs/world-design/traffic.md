@@ -70,8 +70,11 @@ who comes first, except where two vehicles want the same junction in the same st
   opposite lane if that is free for the whole time. The stretch is booked, so oncoming traffic waits.
   On the bypass it changes lanes, also right before a junction. In an alley there is no room, and it waits.
 * **Parked or waiting?** An obstacle without `id` is a wreck and counts at once. A car with an `id` within 15 m of the
-  stop line counts as parked only after 8 s without a visible reason to wait: red signal, barrier, somebody crossing, a
-  vehicle in front of it.
+  stop line counts as parked only after 8 s without a visible reason to wait: red signal, barrier, a vehicle in front of
+  it, or somebody crossing one of its ways who goes first. Crossing traffic is a reason for 30 s in total. The times are
+  kept per car (`world.standing`) while any vehicle has it ahead, not per vehicle behind it, and start afresh when it moves or disappears.
+* **Right turn against a player.** A player standing first at the opposite line is let go during the first 3 s of
+  green, and until 6 s if he has begun to move.
 * **Standing obstacle right before a junction.** With no room to get back before the stop line, the driver passes it
   straight into the junction. For that he needs the claim and the junction for himself (`Junction.claimAll`), with 5 s
   of green left. After 10 s without a chance he asks for it: nobody else gets a new claim there, and he goes when it is
@@ -162,4 +165,12 @@ to decide which of the two counts for a collision.
 * Right turns wait at the stop line, not in the middle of the junction.
 * A player's way is extended in a straight line. One who comes round a bend is noticed late.
 * Wheels stay on the pavement in the tests. The overhanging corners of the body were not checked against the kerb.
+* Several player cars in a row: only a traffic vehicle in front of a car explains why it stands. Players queueing at green
+  for more than 8 s can be taken as parked, and the vehicle behind then tries to pass them all.
+* Whoever has once counted as parked does so until he moves: after missing a green for 8 s, he may be passed at once at the
+  next one.
+* At a junction without signals nobody knows which way a waiting player wants to go. A vehicle behind him may wait 30 s for
+  no reason, and may pass him after that although he is still waiting for a gap.
+* A player who starts later than 3 s after green can meet a vehicle turning right in front of him. It does not stop
+  in the junction for him.
 * No pedestrians: crosswalks only move the stop line.

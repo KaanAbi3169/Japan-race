@@ -24,6 +24,9 @@ local THROUGH = 5 -- s of green left to start passing an obstacle into the junct
 local ASKING = 10 -- s behind an obstacle before a vehicle asks for the junction
 local ASKED = 20 -- s it waits for the junction to become empty
 local ASK_AGAIN = 20 -- s until it asks again
+local START = 3 -- s of green in which a player standing first at the opposite line is expected to drive off
+local ROLLING = 6 -- s of green in which one who has just begun to move is let through
+local AT_LINE = 8 -- m
 local PLAYER_BRAKE = 5 -- m/s2 expected from a player who has to give way
 
 local NOBODY: { Vehicle } = table.freeze({}) :: any
@@ -172,23 +175,27 @@ function Junction.stopAsking(world: World, v: Vehicle)
 	v.asking = false
 end
 
--- May the driver of a car standing before the line have a reason to wait there?
-function Junction.excused(world: World, lane: number): boolean
+-- Why the driver of a car before the line may have to wait: a signal or barrier, or somebody crossing who goes first.
+-- Nobody knows which way he wants to go, so each of his ways counts.
+function Junction.excused(world: World, lane: number): "none" | "signal" | "traffic"
 	local graph = world.graph
 	local data = graph.lanes[lane]
 	for _, link in data.next do
 		if not Junction.openFor(world, link, 0) then
-			return true
+			return "signal"
 		end
 	end
 	if graph.net.nodes[data.node].control ~= "signal" then
-		for _, link in graph.net.nodes[data.node].links do
-			if world.claims[graph.laneCount + link] > 0 then
-				return true -- somebody is crossing
+		for _, link in data.next do
+			local own = graph.links[link - graph.laneCount]
+			for _, other in own.conflicts do
+				if world.claims[other] > 0 and graph.links[other - graph.laneCount].link.rank <= own.link.rank then
+					return "traffic"
+				end
 			end
 		end
 	end
-	return false
+	return "none"
 end
 
 function Junction.unlock(world: World, v: Vehicle)
@@ -224,6 +231,38 @@ local function goesFirst(a: LaneGraph.LinkData, b: LaneGraph.LinkData, equal: bo
 		end
 	end
 	return nil
+end
+
+-- Does a player wait first at the opposite line who goes before `data` and has just got green, too? Slow ones only: the
+-- others are found by their movement.
+local function playerStarts(world: World, data: LaneGraph.LinkData): boolean
+	local graph, list = world.graph, world.occupancy
+	local junction = world.program.junctions[data.node]
+	local _, left = Signals.aspect(world.program, data.node, data.link.signalGroup, world.time)
+	local green = if junction then junction.greens[data.link.signalGroup] - left else math.huge
+	if green > ROLLING then
+		return false
+	end
+	for _, other in data.conflicts do
+		local theirs = graph.links[other - graph.laneCount]
+		if theirs.link.signalGroup ~= data.link.signalGroup or theirs.link.rank >= data.link.rank then
+			continue
+		end
+		local foremost, player, speed = -math.huge, false, 0
+		local entry = list.head[theirs.from]
+		while entry ~= 0 do
+			if list.low[entry] < 1.1 and list.high[entry] > -1.1 and list.front[entry] > foremost then
+				foremost, player, speed = list.front[entry], list.obstacle[entry] > 0, list.speed[entry]
+			end
+			entry = list.following[entry]
+		end
+		if player and foremost > graph.lanes[theirs.from].stop - AT_LINE and speed > -0.3 then
+			if green < START or speed > 0.3 then
+				return true
+			end
+		end
+	end
+	return false
 end
 
 --[[
@@ -324,6 +363,9 @@ function Junction.mayEnter(
 	end
 
 	local late = data.link.rank == 2 or data.link.rank == 4
+	if signal and late and #obstacles > 0 and playerStarts(world, data) then
+		return "yield"
+	end
 	for _, o in obstacles do
 		local vx, vz = o.velocity.x, o.velocity.z
 		local speed = math.sqrt(vx * vx + vz * vz)

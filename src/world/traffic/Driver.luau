@@ -32,6 +32,7 @@ local BACK_GAP = 3 -- m to an obstacle, needed to change lanes from a standstill
 local CROWD_GAP = 3.5 -- m a vehicle leaves to one ahead that wants to roll back
 local PASS_WAIT = 3 -- s behind a standing obstacle before passing it
 local IDLE = 8 -- s for which a car near a stop line ignores a free way before it counts as parked
+local EXCUSED = 30 -- s after which crossing traffic no longer explains why it stands there
 local NEAR_LINE = 15 -- m
 local PASS_LIMIT = 8 -- s of standing after which a pass is given up
 local REROUTE = 15 -- s of standing before another way is tried
@@ -163,13 +164,14 @@ local function parked(
 	obstacles: { TrafficTypes.Obstacle },
 	dt: number
 ): boolean
-	if not obstacles[index].id then
+	local id = obstacles[index].id
+	if not id then
 		return true
 	end
 	local segment, list = v.path[v.at], world.occupancy
 	local low, high, zone = standingAhead(world, v, segment, v.s + gap)
-	if high < low then
-		v.idle = 0
+	local known = world.standing[id]
+	if high < low or not known then
 		return false
 	end
 	if world.graph.lanes[segment].stop - zone > NEAR_LINE then
@@ -182,10 +184,16 @@ local function parked(
 		end
 		entry = list.following[entry]
 	end
-	if not Junction.excused(world, segment) then
-		v.idle += dt
+	if known.counted ~= world.time then
+		known.counted = world.time
+		local reason = Junction.excused(world, segment)
+		if reason == "none" then
+			known.idle += dt
+		elseif reason == "traffic" then
+			known.excused += dt
+		end
 	end
-	return v.idle > IDLE
+	return known.idle > IDLE or known.idle + known.excused > EXCUSED
 end
 
 -- Steer around standing obstacles, over the opposite lane if it is free for long enough. Returns the gap it needs to
@@ -678,8 +686,6 @@ function Driver.drive(world: World, v: Vehicle, dt: number, obstacles: { Traffic
 	local parkedCar = false
 	if leadObstacle > 0 and math.abs(leadSpeed) < 0.5 and here <= laneCount then
 		parkedCar = parked(world, v, leadGap, leadObstacle, obstacles, dt)
-	elseif leadObstacle > 0 or speed > 1 then
-		v.idle = 0
 	end
 	if leadVehicle and leadObstacle == 0 and speed == 0 and leadGap < CROWD_GAP and leadVehicle.crowded then
 		-- The one ahead stands too close to an obstacle and needs some room

@@ -30,6 +30,16 @@ export type Contact = {
 	seen: boolean, -- in this step
 }
 
+-- A standing car with an id, for as long as it stays where it is. Times count while a vehicle
+-- has it ahead, near enough to react to it.
+export type Standing = {
+	position: vector,
+	idle: number, -- s without a visible reason to wait
+	excused: number, -- s in which only crossing traffic could be the reason
+	counted: number, -- time of the last step that was counted
+	seen: number, -- time of the last step with this obstacle
+}
+
 export type Vehicle = {
 	-- Output, valid after every step
 	id: number, -- 1..255, not reused soon
@@ -65,7 +75,6 @@ export type Vehicle = {
 	-- State
 	nextSpeed: number,
 	crowded: boolean, -- needs room behind it to roll back
-	idle: number, -- s for which the player's car ahead has stood without a visible reason
 	asking: boolean, -- wants the junction for itself in this step
 	backing: boolean, -- rolls back a little to get room for steering around an obstacle; speed stays 0
 	accel: number,
@@ -135,6 +144,7 @@ export type World = {
 	pace: number, -- share of the dry speed
 	caution: number, -- factor on the time headway
 	sole: { [number]: Vehicle }, -- by node: the only vehicle that may enter
+	standing: { [number]: Standing }, -- by id of the obstacle
 	closed: { [number]: boolean }, -- by edge
 	anyClosed: boolean,
 	blockedNode: { [number]: boolean }, -- a closed route passes through

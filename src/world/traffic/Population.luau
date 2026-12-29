@@ -117,7 +117,6 @@ function Population.place(world: World, segment: number, s: number, kind: number
 		patience = rng:range(4, 8),
 		nextSpeed = start,
 		crowded = false,
-		idle = 0,
 		asking = false,
 		backing = false,
 		accel = 0,
