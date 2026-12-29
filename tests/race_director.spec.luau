@@ -345,6 +345,55 @@ T.test("races on public roads name the streets they need", function()
 	end
 end)
 
+T.test("after a finish the streets stay closed while the cars roll out, after giving up they do not", function()
+	local director, p = stage()
+	director:enter("a", "quarter_mile", 0)
+	run(director, p, 0, 9, {})
+	local now = 9
+	while director:isBusy("a") do
+		run(director, p, now, now + 0.5, { a = 40 })
+		now += 0.5
+	end
+	T.equal(p.a.last.status, "finished")
+	run(director, p, now, now + 9, { a = 40 })
+	T.equal(#director:running(), 1)
+	run(director, p, now + 9, now + 11, {})
+	T.equal(#director:running(), 0)
+
+	director:enter("b", "quarter_mile", now + 11)
+	run(director, p, now + 11, now + 20, {})
+	T.equal(#director:running(), 1)
+	director:leave("b", now + 20)
+	run(director, p, now + 20, now + 20.1, {})
+	T.equal(#director:running(), 0)
+end)
+
+T.test("a sprint also keeps the streets behind the finish free, where the cars roll out", function()
+	local world = World.load("district")
+	local net = assert(world.network)
+	for _, event in Events.list(world) do
+		local streets, edges = assert(event.streets), assert(event.edges)
+		for _, edge in streets do
+			T.truthy(table.find(edges, edge), event.id)
+		end
+		if event.course.circuit then
+			T.equal(#edges, #streets, event.id)
+			continue
+		end
+		-- Every street that leaves the junction behind the finish
+		local gates = event.course.gates
+		local finish = gates[#gates].center
+		local last = net.edges[streets[#streets]]
+		local from, to = net.nodes[last.from], net.nodes[last.to]
+		local near = vector.magnitude(from.position - finish) < vector.magnitude(to.position - finish)
+		local node = if near then from else to
+		for _, arm in node.arms do
+			T.truthy(table.find(edges, arm.edge), `{event.id}: street {arm.edge} open at the finish`)
+		end
+		T.truthy(#edges > #streets, event.id)
+	end
+end)
+
 T.test("grid places do not overlap and stand behind the line", function()
 	for _, event in EVENTS do
 		local first = event.course.gates[1]

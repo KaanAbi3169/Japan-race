@@ -67,6 +67,7 @@ type Session = {
 	startsAt: number,
 	quietUntil: number, -- a list that broke up closes no streets again before
 	closes: boolean, -- the waiting list already closes the streets
+	rollOutUntil: number, -- the last cars still roll behind the finish; 0 otherwise
 	heat: Heat?,
 }
 type Fields = {
@@ -85,13 +86,17 @@ local UPDATE_INTERVAL = 0.2 -- s
 local QUIET_TIME = 30 -- s, otherwise coming and going would keep the streets closed for everybody
 local IDLE_TIME = 60 -- s without a race for a driver who kept the streets closed and never started
 local GRACE = 30 -- s after the first finish
+local ROLL_OUT = 10 -- s the streets stay closed after a race somebody finished
 -- A car that does not drive must not keep the event from the others.
 local START_PATIENCE, GATE_PATIENCE = 15, 45 -- s to the start line, to every other gate
 
 function Director.new(events: { Events.Event }, host: Host): Director
 	local sessions: { Session } = {}
 	for _, event in events do
-		table.insert(sessions, { event = event, waiting = {}, startsAt = 0, quietUntil = 0, closes = false })
+		table.insert(
+			sessions,
+			{ event = event, waiting = {}, startsAt = 0, quietUntil = 0, closes = false, rollOutUntil = 0 }
+		)
 	end
 	return setmetatable({ _host = host, _sessions = sessions, _idle = {} } :: Fields, Director)
 end
@@ -127,11 +132,11 @@ function Director.isBusy(self: Director, id: string): boolean
 	return sessionOf(self, id) ~= nil
 end
 
--- Events whose streets are closed: with a waiting list, on the grid or driving
+-- Events whose streets are closed: with a waiting list, on the grid, driving or rolling out
 function Director.running(self: Director): { string }
 	local out: { string } = {}
 	for _, session in self._sessions do
-		if session.heat or (#session.waiting > 0 and session.closes) then
+		if session.heat or session.rollOutUntil > 0 or (#session.waiting > 0 and session.closes) then
 			table.insert(out, session.event.id)
 		end
 	end
@@ -270,11 +275,14 @@ function Director.settle(self: Director, id: string)
 	end
 end
 
-local function finish(self: Director, session: Session, heat: Heat)
+local function finish(self: Director, session: Session, heat: Heat, now: number)
 	session.heat = nil
 	local race = heat.race
 	for _, standing in Race.standings(race) do
 		local id, reward = standing.id, 0
+		if standing.status == "finished" then
+			session.rollOutUntil = now + ROLL_OUT
+		end
 		if Race.takeReward(race, id) then
 			reward = pay(self, session, heat, standing)
 		end
@@ -336,6 +344,9 @@ end
 
 function Director.step(self: Director, now: number)
 	for _, session in self._sessions do
+		if now >= session.rollOutUntil then
+			session.rollOutUntil = 0
+		end
 		local heat = session.heat
 		if heat then
 			for _, entrant in heat.race.entrants do
@@ -344,7 +355,7 @@ function Director.step(self: Director, now: number)
 				end
 			end
 			if Race.step(heat.race, now) then
-				finish(self, session, heat)
+				finish(self, session, heat, now)
 			elseif now >= heat.race.greenAt and now >= heat.nextUpdate then
 				heat.nextUpdate = now + UPDATE_INTERVAL
 				heat.wet += self._host.wetness()

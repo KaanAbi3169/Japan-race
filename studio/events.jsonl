@@ -89,3 +89,6 @@
 {"time": "2026-12-29T13:33:47Z", "agent": "map-connectivity-inspector", "roles": ["RJ-091"], "task": "T-06-02", "event": "rejected", "note": "garage yard snapped to the bypass, tests did not see it; corrected, re-review running"}
 {"time": "2026-12-29T13:35:44Z", "agent": "terrain-reviewer", "roles": ["RJ-091"], "task": "T-05-03", "event": "reviewed", "note": "ACCEPT with five small points; formal acceptance waits for T-05-01"}
 {"time": "2026-12-29T13:41:05Z", "agent": "map-connectivity-inspector", "roles": ["RJ-091"], "task": "T-06-02", "event": "reviewed", "note": "ACCEPT of the route guidance code; one test line and two missing checks corrected afterwards"}
+{"time": "2026-12-29T13:41:25Z", "agent": "world-streaming-engineer", "roles": ["RJ-040"], "task": "T-05-05", "event": "started", "note": "ground ready before release, look-ahead streaming"}
+{"time": "2026-12-29T19:06:36Z", "agent": "racing-ai-engineer", "roles": ["RJ-046"], "task": "T-07-02", "event": "handed_over", "note": "pure core of racing opponents, 126 solo runs without leaving the road, review started"}
+{"time": "2026-12-29T19:11:19Z", "agent": "traffic-ai-engineer", "roles": ["RJ-044"], "task": "T-06-03", "event": "handed_over", "note": "second rework: reservations renewed every step, wedged vehicles roll back, rain; third review started"}

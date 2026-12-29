@@ -69,14 +69,26 @@ who comes first, except where two vehicles want the same junction in the same st
 * **Standing obstacles.** After 3 s behind a parked car the driver looks for a way round: in its lane, or over the
   opposite lane if that is free for the whole time. The stretch is booked, so oncoming traffic waits.
   On the bypass it changes lanes, also right before a junction. In an alley there is no room, and it waits.
+* **Parked or waiting?** An obstacle without `id` is a wreck and counts at once. A car with an `id` within 15 m of the
+  stop line counts as parked only after 8 s without a visible reason to wait: red signal, barrier, somebody crossing, a
+  vehicle in front of it.
 * **Standing obstacle right before a junction.** With no room to get back before the stop line, the driver passes it
   straight into the junction. For that he needs the claim and the junction for himself (`Junction.claimAll`), with 5 s
-  of green left. After 10 s without a chance he asks for it: for up to 20 s nobody else gets a new claim there, and he
-  goes when it is empty. Closer than 3 m to the obstacle he first rolls back a little, if there is room behind him.
+  of green left. After 10 s without a chance he asks for it: nobody else gets a new claim there, and he goes when it is
+  empty. The request must be repeated in every step, ends after 20 s, may come again 20 s later, and is not made if
+  the way behind the junction is blocked; then he takes another way.
+* **Too close.** To steer out a driver needs about 2.3 m. With less he rolls back first, and those behind him make room.
+* **Giving up.** Whoever stands for 8 s during a pass gives it up and hands the junction back. If the car drives off
+  while it is being passed, the driver lets it go and falls in behind.
 * **Steering.** Yaw follows the way sideways, at most one radian per 4 m driven and 3 m/s2 to the side.
 * **Lane change** only on roads with several lanes per direction: past something slower, then back to the left.
 * **Way.** Random at every junction, weighted by road class and direction. Buses stay on bypass, arterials and main
   streets. Lots and dead ends are left out.
+
+## Rain
+
+`Traffic.setWetness(world, 0..1)`, linear in between; change it gradually. On a soaked road: speed 15 % lower (curves
+too), braking 30 % weaker, time headway 40 % longer. These are chosen for the game, not measured.
 
 ## Hits
 

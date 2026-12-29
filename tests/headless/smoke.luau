@@ -2242,6 +2242,13 @@ scenario("district race wiring", function(place)
 	check("no race: all streets are open", closed() == 0, closed())
 	local wet = rules.wetness()
 	check("the race rules know the water on the road", wet > 0.3 and wet < 0.95, wet)
+	rig:run(1.1)
+	local traffic = host._world
+	check(
+		"so does the traffic",
+		math.abs(traffic.wetness - rules.wetness()) < 0.05 and traffic.grip < 0.95,
+		traffic.wetness
+	)
 
 	local Events = client.peer:require(client.peer.game, "@game/ReplicatedStorage/Redline/race/Events")
 	local edges

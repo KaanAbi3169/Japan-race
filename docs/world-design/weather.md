@@ -123,6 +123,5 @@ heaviest rain. Reduced motion: a third of the drops, shorter, vertical.
 * Studio and phone: brightness at night, look of the drops, cost of recolouring some thousand parts during a rain, cost of
   the lamps, whether `Reflectance` shows on asphalt in every quality level.
 * Reference times of races grow with the mean wetness during the race (`Rewards.reference`), estimated with a point mass.
-* Traffic does not slow down in rain.
 * Rain has no sound; tires throw no spray.
 * Ideas: water carried out of galleries, puddles in ruts, ice in the shade of the pass (needs a season first).

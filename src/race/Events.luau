@@ -22,7 +22,8 @@ export type Event = {
 	timeLimit: number, -- s after green
 	grid: { Place },
 	classes: { [string]: Rewards.Event }, -- by rating
-	edges: { number }?, -- streets the race needs for itself
+	streets: { number }?, -- of the course
+	edges: { number }?, -- all the race needs for itself: also where the cars roll out behind the finish
 }
 
 local Events = {}
@@ -44,6 +45,7 @@ local WET_LOSS: { [string]: number } =
 local PURSE = { 60000, 90000, 130000, 180000, 250000, 350000, 500000 } -- yen
 local START_AT = 220 -- m along the oval; the straight is long enough for the grid behind it
 local ROW = 9 -- m
+local RUN_OUT = 250 -- m behind the finish: from 60 m/s to a stop with room to spare
 
 local function classes(times: { number }, share: number, wetLoss: number?): { [string]: Rewards.Event }
 	local out: { [string]: Rewards.Event } = {}
@@ -101,6 +103,20 @@ local function provingGround(layout: Layout.Layout): { Event }
 	}
 end
 
+-- Streets a car may take from a node within `reach` metres, without turning round
+local function runOut(net: RoadTypes.Network, node: number, from: number, reach: number, out: { number })
+	for _, arm in net.nodes[node].arms do
+		if arm.edge == from or reach <= 0 then
+			continue
+		end
+		if not table.find(out, arm.edge) then
+			table.insert(out, arm.edge)
+		end
+		local edge = net.edges[arm.edge]
+		runOut(net, if arm.atStart then edge.to else edge.from, arm.edge, reach - (edge.s1 - edge.s0), out)
+	end
+end
+
 -- Races on public roads. A longer race pays more, so that no route is the only one worth driving.
 local function district(net: RoadTypes.Network): { Event }
 	local events: { Event } = {}
@@ -108,11 +124,18 @@ local function district(net: RoadTypes.Network): { Event }
 		local times = ROUTE_TIME[plan.id]
 		assert(times, `no reference times for {plan.id}`)
 		local route = Routes.build(net, plan)
-		local edges: { number } = {}
+		local streets: { number } = {}
 		for _, leg in route.legs do
-			if not table.find(edges, leg.edge) then
-				table.insert(edges, leg.edge)
+			if not table.find(streets, leg.edge) then
+				table.insert(streets, leg.edge)
 			end
+		end
+		local edges = table.clone(streets)
+		if not route.circuit then
+			local last = route.legs[#route.legs]
+			local edge = net.edges[last.edge]
+			local node = if last.direction > 0 then edge.to else edge.from
+			runOut(net, node, last.edge, RUN_OUT - (last.to - route.finish), edges)
 		end
 		table.insert(events, {
 			id = plan.id,
@@ -121,6 +144,7 @@ local function district(net: RoadTypes.Network): { Event }
 			timeLimit = math.ceil(times[1] * 2.5),
 			grid = route.grid,
 			classes = classes(times, times[3] / LAP_TIME[3], WET_LOSS[plan.id]),
+			streets = streets,
 			edges = edges,
 		})
 	end

@@ -176,6 +176,10 @@ function GameServer.start()
 	local shift = ready.Parent and ready.Parent:GetAttribute(Protocol.ATTRIBUTE_WEATHER_SHIFT)
 	local climate = if type(weatherSeed) == "number" then Weather.new(weatherSeed) else nil
 	local weatherShift = if type(shift) == "number" then shift else 0
+	local function wetness(sharedTime: number): number
+		-- The tires count half a millimetre as soaked, see Tire.gripFactor.
+		return if climate then math.clamp(Weather.at(climate, sharedTime + weatherShift).waterDepth / 0.5, 0, 1) else 0
+	end
 
 	local vehicles = Instance.new("Folder")
 	vehicles.Name = Protocol.VEHICLE_FOLDER
@@ -788,6 +792,7 @@ function GameServer.start()
 		end
 	end
 
+	local nextWetness = 0
 	local function stepTraffic(host: TrafficHost.TrafficHost, now: number, dt: number)
 		local closed: { number } = {}
 		for _, id in director:running() do
@@ -798,7 +803,12 @@ function GameServer.start()
 			end
 		end
 		host:close(closed)
-		host:step(workspace:GetServerTimeNow(), now, dt, trafficDrivers())
+		local sharedTime = workspace:GetServerTimeNow()
+		if now >= nextWetness then
+			nextWetness = now + 1
+			host:setWetness(wetness(sharedTime))
+		end
+		host:step(sharedTime, now, dt, trafficDrivers())
 	end
 
 	-- An error with one car must never stop the others.
@@ -899,10 +909,7 @@ function GameServer.start()
 			return if validator then validator.accepted or validator.expected else nil
 		end,
 		wetness = function()
-			-- The tires count half a millimetre as soaked, see Tire.gripFactor.
-			return if climate
-				then math.clamp(Weather.at(climate, workspace:GetServerTimeNow() + weatherShift).waterDepth / 0.5, 0, 1)
-				else 0
+			return wetness(workspace:GetServerTimeNow())
 		end,
 		send = function(racer, message)
 			local visit = visitOf(racer)

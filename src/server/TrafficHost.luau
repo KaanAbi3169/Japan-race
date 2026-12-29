@@ -344,4 +344,9 @@ function TrafficHost.close(self: TrafficHost, edges: { number })
 	end
 end
 
+-- Water on the road, 0 = dry to 1 = soaked
+function TrafficHost.setWetness(self: TrafficHost, wetness: number)
+	Traffic.setWetness(self._world, wetness)
+end
+
 return table.freeze(TrafficHost)

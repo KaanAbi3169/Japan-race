@@ -116,6 +116,9 @@ function Population.place(world: World, segment: number, s: number, kind: number
 		headway = rng:range(1, 1.8),
 		patience = rng:range(4, 8),
 		nextSpeed = start,
+		crowded = false,
+		idle = 0,
+		asking = false,
 		backing = false,
 		accel = 0,
 		still = 0,
@@ -126,7 +129,7 @@ function Population.place(world: World, segment: number, s: number, kind: number
 		nextLink = 0,
 		blockedLink = 0,
 		tryRoute = 0,
-		contact = nil,
+		contacts = {},
 		waiting = "none",
 		gone = false,
 	}

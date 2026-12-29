@@ -11,7 +11,7 @@ A pass below means the pure Luau code behaves as tested in the plain `luau` CLI,
 |---|---|
 | Types of pure packages, format, lint | passed |
 | Rojo build and type check against the Roblox API definitions | passed |
-| Headless scenarios against a stand-in for the Roblox API | 358 checks passed, 0 failed |
+| Headless scenarios against a stand-in for the Roblox API | 359 checks passed, 0 failed |
 
 The stand-in is our own model of the engine. It finds wrong API use and broken wiring, it does not prove behaviour on Roblox.
 Its scenarios include a new player, buying and tuning a car, repair, a complete quarter mile race with prize, saving, a refused
@@ -26,11 +26,11 @@ through the touch controls, a crash with traffic seen by two players, the street
 | network | 49 | 0 |
 | physics | 69 | 0 |
 | profile | 56 | 0 |
-| race | 40 | 0 |
+| race | 42 | 0 |
 | traffic view against the stand-in | 5 | 0 |
 | vehicles | 141 | 0 |
-| world (district, traffic, weather, buildings, route guidance) | 204 | 0 |
-| **Total** | **733** | **0** |
+| world (district, traffic, weather, buildings, route guidance) | 219 | 0 |
+| **Total** | **750** | **0** |
 
 ## Simulated performance of the first car
 
@@ -58,7 +58,7 @@ Tsurugane Setsuna RS on the virtual proving ground (`tests/vehicles_performance.
 | Buildings (T-05-02) | accepted in the second review | offline only, for the default seed |
 | Weather (T-05-04) | accepted, follow-ups done | offline only |
 | Traffic wiring, crashes with traffic | accepted in the second review, follow-ups done | stand-in only |
-| Traffic rules (T-06-03) | rejected twice, rework running | a reservation that ends can stop all traffic for seconds; a wedged vehicle blocks a junction |
+| Traffic rules (T-06-03) | rejected twice, second rework in, third review running | offline only |
 | Route guidance | rejected once for the garage yard, code accepted in the second review | offline only |
 
 ## Not tested

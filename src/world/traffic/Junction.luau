@@ -23,7 +23,7 @@ local STARVING = 25 -- s of standing after which the others let a vehicle in, wh
 local THROUGH = 5 -- s of green left to start passing an obstacle into the junction
 local ASKING = 10 -- s behind an obstacle before a vehicle asks for the junction
 local ASKED = 20 -- s it waits for the junction to become empty
-local ASK_AGAIN = 8 -- s until it asks again
+local ASK_AGAIN = 20 -- s until it asks again
 local PLAYER_BRAKE = 5 -- m/s2 expected from a player who has to give way
 
 local NOBODY: { Vehicle } = table.freeze({}) :: any
@@ -66,6 +66,40 @@ function Junction.openFor(world: World, link: number, seconds: number): boolean
 	return control ~= "level_crossing" or Signals.barrier(world.program, data.node, world.time) == "open"
 end
 
+-- Is there a place for the whole vehicle on the lane behind the junction, whatever the others do?
+local function room(world: World, v: Vehicle, to: number, own: boolean, crossing: boolean): boolean
+	local list = world.occupancy
+	local limit = world.graph.lanes[to].stop
+	local entry = list.head[to]
+	while entry ~= 0 do
+		if list.obstacle[entry] ~= 0 and list.vehicle[entry] ~= v then
+			local speed = list.speed[entry]
+			if list.low[entry] < 1.1 and list.high[entry] > -1.1 then
+				limit =
+					math.min(limit, list.rear[entry] - STAND_OBSTACLE + (if speed > 2 then speed * speed / 16 else 0))
+			end
+		end
+		entry = list.following[entry]
+	end
+	local free = limit - world.pledged[to]
+	if own then
+		free += v.body.length + QUEUE_GAP
+	end
+	entry = list.head[to]
+	while entry ~= 0 do
+		local other = list.vehicle[entry]
+		if other and other ~= v and list.obstacle[entry] == 0 and list.rear[entry] < limit then
+			free -= other.body.length + QUEUE_GAP
+			-- Nobody may come to a halt on the tracks, not even for a moment
+			if crossing and list.rear[entry] < v.body.length + QUEUE_GAP and other.speed < 3 then
+				return false
+			end
+		end
+		entry = list.following[entry]
+	end
+	return free > v.body.length + 1
+end
+
 --[[
 	Passing an obstacle right before the line leads into the junction beside the usual way, which the conflicts of the
 	link do not cover. So the vehicle gets the claim only together with the whole junction. False: not now.
@@ -99,22 +133,62 @@ function Junction.claimAll(
 	return true
 end
 
+-- Would there be a place behind the junction, or does something stand there?
+function Junction.exitFree(world: World, v: Vehicle, link: number): boolean
+	local list = world.occupancy
+	local data = world.graph.links[link - world.graph.laneCount]
+	local entry = list.head[link]
+	while entry ~= 0 do
+		if list.obstacle[entry] > 0 and list.speed[entry] < 2 then
+			return false
+		end
+		entry = list.following[entry]
+	end
+	return room(world, v, data.to, false, world.graph.net.nodes[data.node].control == "level_crossing")
+end
+
 -- Nobody lets it out by chance: from now on the others wait, until the junction is empty.
 function Junction.ask(world: World, v: Vehicle, k: number)
 	local node = world.graph.links[v.path[k] - world.graph.laneCount].node
+	if v.sole == 0 and not Junction.exitFree(world, v, v.path[k]) then
+		v.waiting = "room"
+		return
+	end
 	if v.still > ASKING and world.time > v.askUntil and not world.sole[node] then
 		if Junction.openFor(world, v.path[k], THROUGH) then
 			world.sole[node], v.sole, v.askUntil = v, node, world.time + ASKED
 		end
 	end
+	-- To be repeated in every step, or the reservation ends
+	v.asking = world.time <= v.askUntil and Junction.openFor(world, v.path[k], 0)
 end
 
--- Gives up waiting for a junction that does not become free, or whose signal has changed.
-function Junction.stopAsking(world: World, v: Vehicle, link: number)
-	if world.time > v.askUntil or not Junction.openFor(world, link, 0) then
+-- End of a step: a reservation nobody has asked for in this step has lost its reason.
+function Junction.stopAsking(world: World, v: Vehicle)
+	if v.sole > 0 and v.passEnd == 0 and not v.asking then
 		Junction.unlock(world, v)
 		v.askUntil = world.time + ASK_AGAIN
 	end
+	v.asking = false
+end
+
+-- May the driver of a car standing before the line have a reason to wait there?
+function Junction.excused(world: World, lane: number): boolean
+	local graph = world.graph
+	local data = graph.lanes[lane]
+	for _, link in data.next do
+		if not Junction.openFor(world, link, 0) then
+			return true
+		end
+	end
+	if graph.net.nodes[data.node].control ~= "signal" then
+		for _, link in graph.net.nodes[data.node].links do
+			if world.claims[graph.laneCount + link] > 0 then
+				return true -- somebody is crossing
+			end
+		end
+	end
+	return false
 end
 
 function Junction.unlock(world: World, v: Vehicle)
@@ -122,40 +196,6 @@ function Junction.unlock(world: World, v: Vehicle)
 		world.sole[v.sole] = nil
 		v.sole = 0
 	end
-end
-
--- Is there a place for the whole vehicle on the lane behind the junction, whatever the others do?
-local function room(world: World, v: Vehicle, to: number, own: boolean, crossing: boolean): boolean
-	local list = world.occupancy
-	local limit = world.graph.lanes[to].stop
-	local entry = list.head[to]
-	while entry ~= 0 do
-		if list.obstacle[entry] ~= 0 and list.vehicle[entry] ~= v then
-			local speed = list.speed[entry]
-			if list.low[entry] < 1.1 and list.high[entry] > -1.1 then
-				limit =
-					math.min(limit, list.rear[entry] - STAND_OBSTACLE + (if speed > 2 then speed * speed / 16 else 0))
-			end
-		end
-		entry = list.following[entry]
-	end
-	local free = limit - world.pledged[to]
-	if own then
-		free += v.body.length + QUEUE_GAP
-	end
-	entry = list.head[to]
-	while entry ~= 0 do
-		local other = list.vehicle[entry]
-		if other and other ~= v and list.obstacle[entry] == 0 and list.rear[entry] < limit then
-			free -= other.body.length + QUEUE_GAP
-			-- Nobody may come to a halt on the tracks, not even for a moment
-			if crossing and list.rear[entry] < v.body.length + QUEUE_GAP and other.speed < 3 then
-				return false
-			end
-		end
-		entry = list.following[entry]
-	end
-	return free > v.body.length + 1
 end
 
 -- Seconds until the tail has left the link.
@@ -236,7 +276,8 @@ function Junction.mayEnter(
 		return "room"
 	end
 
-	local clear = clearTime(v, distance + data.arcs[#data.arcs] + v.body.length, math.max(data.speed, 3)) + MARGIN
+	local clear = clearTime(v, distance + data.arcs[#data.arcs] + v.body.length, math.max(data.speed * world.pace, 3))
+		+ MARGIN
 	local equal = node.control == "equal"
 	-- Whoever holds the claim has been let in: it does not hesitate again because of other traffic
 	for _, other in if own then NOBODY else world.vehicles do

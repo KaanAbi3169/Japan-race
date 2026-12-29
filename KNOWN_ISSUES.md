@@ -96,6 +96,7 @@ stand-in models terrain only as a height per column. The river leaves the map th
   That is one throw: it can still jump once by up to 15 m, and being put back does not undo what it pushed.
 * A client that hides its reports drives through traffic, when it is quick. It hurts nobody else by that.
 * About one in 200 honest crash reports is refused; the vehicle then vanishes instead of becoming a wreck.
-* A car that drives off while a vehicle behind it has reserved the junction can stop all traffic for up to 16 s. Rework
-  is running, as for vehicles that wedge themselves behind a car standing closer than 2 m.
-* Traffic does not yet react to weather.
+* With one car parked in front of a junction and another just behind it, the junction can stay reserved for a good part
+  of the time; other vehicles still get through.
+* Several player cars that wait in a queue at a green light for more than 8 s can be taken for parked cars and passed.
+* How much slower traffic drives in rain is a chosen value, not a measured one.

@@ -119,7 +119,7 @@ end
 -- Streets of the race he waits for or drives in
 function RaceGuide.edges(self: RaceGuide): { number }?
 	local event = if self.event then self._events[self.event] else nil
-	return if event then event.edges else nil
+	return if event then event.streets else nil
 end
 
 local function clock(seconds: number): string

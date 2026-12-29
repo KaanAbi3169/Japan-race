@@ -24,7 +24,6 @@ export type Obstacle = {
 export type Waiting = "none" | "signal" | "room" | "conflict" | "yield" | "closed" | "behind"
 
 export type Contact = {
-	id: number, -- of the obstacle
 	steps: number, -- in a row
 	seconds: number,
 	hard: boolean, -- it moved faster than a touch at some moment
@@ -65,6 +64,9 @@ export type Vehicle = {
 	patience: number, -- s
 	-- State
 	nextSpeed: number,
+	crowded: boolean, -- needs room behind it to roll back
+	idle: number, -- s for which the player's car ahead has stood without a visible reason
+	asking: boolean, -- wants the junction for itself in this step
 	backing: boolean, -- rolls back a little to get room for steering around an obstacle; speed stays 0
 	accel: number,
 	still: number, -- s since it last moved
@@ -75,7 +77,7 @@ export type Vehicle = {
 	nextLink: number, -- link segment behind that line; 0 = none in sight
 	blockedLink: number, -- way it has just given up, or 0
 	tryRoute: number, -- time before which it does not choose another way
-	contact: Contact?, -- overlap with an obstacle that has an id, not reported yet
+	contacts: { [number]: Contact }, -- by id of the obstacle: overlaps not reported yet
 	waiting: Waiting,
 	gone: boolean,
 }
@@ -128,6 +130,10 @@ export type World = {
 	occupancy: Occupancy,
 	claims: { number }, -- by segment: vehicles that may use this link
 	pledged: { number }, -- by lane: metres promised to vehicles on their way in
+	wetness: number, -- 0 dry, 1 soaked, and what follows from it: see Traffic.setWetness
+	grip: number, -- share of the dry braking
+	pace: number, -- share of the dry speed
+	caution: number, -- factor on the time headway
 	sole: { [number]: Vehicle }, -- by node: the only vehicle that may enter
 	closed: { [number]: boolean }, -- by edge
 	anyClosed: boolean,

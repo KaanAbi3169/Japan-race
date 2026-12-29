@@ -391,7 +391,7 @@ T.test("a car with an id: only an overlap of 0.3 s counts, a wreck counts at onc
 		-- A gap starts the count again
 		if not hit then
 			Traffic.step(world, 10, dt, { v.position }, {})
-			T.equal(v.contact, nil)
+			T.equal(next(v.contacts), nil)
 		end
 	end
 end)

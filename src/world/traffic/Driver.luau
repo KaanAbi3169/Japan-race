@@ -28,8 +28,12 @@ local LOOK = 1.4 -- m/s2, deceleration that sets how far a driver looks ahead
 local HOLD = 3 -- m/s2, deceleration a driver accepts to stop for a change of signal
 local LINE_GAP = 0.4 -- m in front of the stop line
 local PASS_SPEED = 5 -- m/s
-local BACK_GAP = 3 -- m to an obstacle, up to which a vehicle rolls back first
+local BACK_GAP = 3 -- m to an obstacle, needed to change lanes from a standstill
+local CROWD_GAP = 3.5 -- m a vehicle leaves to one ahead that wants to roll back
 local PASS_WAIT = 3 -- s behind a standing obstacle before passing it
+local IDLE = 8 -- s for which a car near a stop line ignores a free way before it counts as parked
+local NEAR_LINE = 15 -- m
+local PASS_LIMIT = 8 -- s of standing after which a pass is given up
 local REROUTE = 15 -- s of standing before another way is tried
 local TURN_FACTOR = { straight = 1.4, left = 1, right = 0.8, turnaround = 0 } :: { [string]: number }
 
@@ -149,15 +153,51 @@ local function standingAhead(world: World, v: Vehicle, segment: number, from: nu
 	return low, high, zone
 end
 
--- Steer around standing obstacles, over the opposite lane if it is free for long enough.
-local function tryPass(world: World, v: Vehicle, gap: number, obstacles: { TrafficTypes.Obstacle })
+-- Does the car ahead stand there for good? A driver waits near a stop line for good reasons, and so does whoever has a
+-- queue in front of him. Without an id there is no driver: a wreck.
+local function parked(
+	world: World,
+	v: Vehicle,
+	gap: number,
+	index: number,
+	obstacles: { TrafficTypes.Obstacle },
+	dt: number
+): boolean
+	if not obstacles[index].id then
+		return true
+	end
+	local segment, list = v.path[v.at], world.occupancy
+	local low, high, zone = standingAhead(world, v, segment, v.s + gap)
+	if high < low then
+		v.idle = 0
+		return false
+	end
+	if world.graph.lanes[segment].stop - zone > NEAR_LINE then
+		return true -- a queue between it and the line keeps the others from passing anyway
+	end
+	local entry = list.head[segment]
+	while entry ~= 0 do
+		if list.vehicle[entry] and list.vehicle[entry] ~= v and list.rear[entry] > zone - 1 then
+			return false
+		end
+		entry = list.following[entry]
+	end
+	if not Junction.excused(world, segment) then
+		v.idle += dt
+	end
+	return v.idle > IDLE
+end
+
+-- Steer around standing obstacles, over the opposite lane if it is free for long enough. Returns the gap it needs to
+-- steer out if it stands too close, otherwise 0.
+local function tryPass(world: World, v: Vehicle, gap: number, obstacles: { TrafficTypes.Obstacle }): number
 	local graph, list = world.graph, world.occupancy
 	local segment = v.path[v.at]
 	local lane = graph.lanes[segment]
 	local half, length = v.body.width / 2, v.body.length
 	local low, high, zone = standingAhead(world, v, segment, v.s + gap)
 	if high < low then
-		return
+		return 0
 	end
 	local edge = lane.lane.width / 2 + 0.1
 	local goal: number = low - half - PASS_GAP
@@ -167,13 +207,16 @@ local function tryPass(world: World, v: Vehicle, gap: number, obstacles: { Traff
 		if goal + half > edge then
 			opposite = lane.opposite
 			if opposite == 0 or goal + half > edge + graph.lanes[opposite].lane.width then
-				return
+				return 0
 			end
 		end
 	end
 	local back = zone + length + 1.5
-	if gap < 2 then
-		return
+	-- At most as far sideways as forward, plus what it keeps when it stops
+	local aside = if goal > v.side then goal - v.side else v.side - goal
+	local need = aside - PASS_GAP + SIDE_GAP + 0.3
+	if gap < need then
+		return need
 	end
 	-- No room to get back before the line: straight on into the junction
 	local through = back + 8 > lane.stop
@@ -181,7 +224,7 @@ local function tryPass(world: World, v: Vehicle, gap: number, obstacles: { Traff
 	while entry ~= 0 do
 		local other = list.vehicle[entry]
 		if other and other ~= v and list.rear[entry] > v.s and list.rear[entry] < back + length + 8 then
-			return
+			return 0
 		end
 		entry = list.following[entry]
 	end
@@ -196,12 +239,12 @@ local function tryPass(world: World, v: Vehicle, gap: number, obstacles: { Traff
 		while entry ~= 0 do
 			local front, rear = list.front[entry], list.rear[entry]
 			if list.vehicle[entry] ~= v and rear < to and front + list.speed[entry] * duration + 8 > from then
-				return
+				return 0
 			end
 			entry = list.following[entry]
 		end
 		if world.pledged[opposite] > 0 then
-			return
+			return 0
 		end
 		for _, o in obstacles do
 			local dx, dz = v.position.x - o.position.x, v.position.z - o.position.z
@@ -209,16 +252,17 @@ local function tryPass(world: World, v: Vehicle, gap: number, obstacles: { Traff
 			local toward = dx * o.velocity.x + dz * o.velocity.z
 			local speed = vector.magnitude(o.velocity)
 			if speed > 2 and toward > 0 and distance < 30 + speed * duration then
-				return
+				return 0
 			end
 		end
 	end
 	if through and not Junction.claimAll(world, v, v.at + 1, lane.stop - v.s, obstacles) then
-		return
+		return 0
 	end
 	v.sideGoal = goal
 	v.slope = math.clamp(math.abs(goal - v.side) / math.max(gap - 0.3, 0.5), 0.3, 1)
 	v.passEnd = back
+	v.still = 0
 	if opposite > 0 then
 		-- Book the stretch at once: vehicles later in this step must see it
 		Occupancy.add(
@@ -233,6 +277,7 @@ local function tryPass(world: World, v: Vehicle, gap: number, obstacles: { Traff
 			-1
 		)
 	end
+	return 0
 end
 
 -- Too close behind an obstacle to steer around it: is there room to roll back?
@@ -252,33 +297,66 @@ local function mayBack(world: World, v: Vehicle, gap: number, upTo: number): boo
 	return true
 end
 
-local function watchPass(world: World, v: Vehicle)
+-- Gives a pass up that does not get on, for example because somebody has stopped in the way.
+local function giveUp(world: World, v: Vehicle)
+	v.still = 0
+	Junction.unlock(world, v)
+	if v.path[v.at] > world.graph.laneCount then
+		return -- inside the junction: the claim stays, the others go round it
+	end
+	Junction.release(world, v, v.at + 1)
+	local list = world.occupancy
+	local entry = list.head[v.path[v.at]]
+	while entry ~= 0 do
+		local ahead = list.front[entry] > v.s - v.body.length and list.rear[entry] < v.s
+		if list.obstacle[entry] > 0 and ahead and list.low[entry] < 1.2 and list.high[entry] > -1.2 then
+			return -- beside the obstacle: on this side it stays
+		end
+		entry = list.following[entry]
+	end
+	v.sideGoal, v.passEnd = 0, 0
+end
+
+-- Returns true if it has to wait beside a car that has driven off.
+local function watchPass(world: World, v: Vehicle): boolean
+	if v.still > PASS_LIMIT then
+		giveUp(world, v)
+		if v.passEnd == 0 then
+			return false
+		end
+	end
 	if v.sideGoal == 0 then
 		if math.abs(v.side) < 0.1 then
 			v.passEnd = 0
 			Junction.unlock(world, v)
 		end
-		return
+		return false
 	end
 	local list = world.occupancy
 	local entry = list.head[v.path[v.at]]
 	local needed = v.path[v.at] > world.graph.laneCount -- in the junction: up to the planned end
+	local beside, wait = false, false
 	while entry ~= 0 do
+		local rear, moving = list.rear[entry], list.speed[entry] >= 1
 		if
 			list.obstacle[entry] > 0
 			and list.front[entry] > v.s - v.body.length - 1
-			and list.rear[entry] < v.passEnd
 			and list.low[entry] < 1.2
 			and list.high[entry] > -1.2
 		then
-			needed = true
+			if rear < v.s + 0.5 then
+				-- If it drives off now: let it go, then fall in behind
+				beside, wait = true, wait or moving
+			end
+			needed = needed or (rear < v.passEnd and not moving)
 		end
 		entry = list.following[entry]
 	end
-	if v.s >= v.passEnd or not needed then
+	if not beside and (v.s >= v.passEnd or not needed) then
 		v.sideGoal, v.slope = 0, 0.45
 		v.passEnd = math.min(v.passEnd, v.s)
 	end
+	return wait
 end
 
 -- Distance for the change is there, and nobody has to brake for it.
@@ -366,11 +444,8 @@ function Driver.drive(world: World, v: Vehicle, dt: number, obstacles: { Traffic
 	local half = body.width / 2 + SIDE_GAP
 	local here = path[v.at]
 
-	if v.passEnd > 0 then
-		watchPass(world, v)
-	elseif v.sole > 0 then
-		Junction.stopAsking(world, v, path[v.at + 1])
-	end
+	local wait = v.passEnd > 0 and watchPass(world, v)
+	local brake, pace = body.brake * world.grip, v.pace * world.pace
 
 	-- Speed wanted here
 	local reference
@@ -379,13 +454,13 @@ function Driver.drive(world: World, v: Vehicle, dt: number, obstacles: { Traffic
 		local lane = graph.lanes[here]
 		reference = LaneGraph.laneSpeed(lane, v.s)
 		wanted = if reference < lane.limit * 0.98
-			then math.min(reference * body.corner, lane.limit) * v.pace
-			else lane.limit * v.pace
+			then math.min(reference * body.corner, lane.limit) * pace
+			else lane.limit * pace
 	else
-		wanted = graph.links[here - laneCount].speed * body.corner * v.pace
+		wanted = graph.links[here - laneCount].speed * body.corner * pace
 	end
 	if v.passEnd > 0 then
-		wanted = math.min(wanted, PASS_SPEED)
+		wanted = if wait then 0.1 else math.min(wanted, PASS_SPEED)
 	end
 
 	local cap = math.huge -- from curves and stop lines
@@ -415,7 +490,7 @@ function Driver.drive(world: World, v: Vehicle, dt: number, obstacles: { Traffic
 		local entrySpeed = if segment <= laneCount
 			then graph.lanes[segment].profile[1]
 			else graph.links[segment - laneCount].speed
-		entrySpeed *= math.min(body.corner, 1) * v.pace
+		entrySpeed *= math.min(body.corner, 1) * pace
 		local ahead = math.max(reach - speed * dt, 0)
 		cap = math.min(cap, math.sqrt(entrySpeed * entrySpeed + 2 * LaneGraph.SLOWING * ahead))
 		reach += length[segment]
@@ -508,7 +583,7 @@ function Driver.drive(world: World, v: Vehicle, dt: number, obstacles: { Traffic
 								Junction.release(world, v, k + 1)
 								v.waiting = answer
 							end
-						elseif needs / (body.brake * 0.8) <= toLine then
+						elseif needs / (brake * 0.8) <= toLine then
 							-- Slower than planned: do not roll over the line after the signal has turned red
 							local node = graph.net.nodes[lane.node]
 							local group = graph.links[link - laneCount].link.signalGroup
@@ -533,14 +608,18 @@ function Driver.drive(world: World, v: Vehicle, dt: number, obstacles: { Traffic
 					local answer = Junction.mayEnter(world, v, link, toLine, false, obstacles)
 					v.waiting = answer
 					if answer == "none" then
-						Junction.claim(world, v, k + 1)
+						if v.passEnd + 8 <= lane.stop or not current then
+							Junction.claim(world, v, k + 1)
+						else
+							Junction.claimAll(world, v, k + 1, toLine, obstacles) -- still beside an obstacle
+						end
 					end
 				end
 				if not v.held[k + 1] then
 					local planned = stopSpeed(toLine - LINE_GAP, body.comfort, speed, dt)
 					if planned < speed - body.comfort * 1.5 * dt then
 						-- Lost the claim late: harder, up to the physical limit if need be
-						planned = stopSpeed(toLine - LINE_GAP / 2, body.brake * 0.8, speed, dt)
+						planned = stopSpeed(toLine - LINE_GAP / 2, brake * 0.8, speed, dt)
 						planned = math.max(planned, 0)
 						local steady = speed - speed * speed / (2 * math.max(toLine - LINE_GAP, 0.1)) * dt
 						planned = math.min(planned, math.max(steady, 0))
@@ -582,36 +661,60 @@ function Driver.drive(world: World, v: Vehicle, dt: number, obstacles: { Traffic
 		if v.passEnd > 0 then
 			stand = 1.5
 		end
-		local dynamic = speed * v.headway + speed * (speed - leadSpeed) / (2 * math.sqrt(a * body.comfort))
+		local dynamic = speed * v.headway * world.caution
+			+ speed * (speed - leadSpeed) / (2 * math.sqrt(a * body.comfort))
 		local ratio = (stand + math.max(dynamic, 0)) / math.max(gap, 0.1)
 		accel = math.min(accel, a * (1 - ratio * ratio))
-		result = stopSpeed(gap - 0.5 + leadSpeed * leadSpeed / (2 * LEADER_BRAKE), body.brake * 0.95, speed, dt)
+		result = stopSpeed(gap - 0.5 + leadSpeed * leadSpeed / (2 * LEADER_BRAKE), brake * 0.95, speed, dt)
 		if obstacle and leadGap < 15 then
 			v.blockedBy = leadObstacle
 		end
 	end
 	result = math.min(result, speed + accel * dt, cap)
-	v.nextSpeed = math.max(result, speed - body.brake * dt, 0)
+	v.nextSpeed = math.max(result, speed - brake * dt, 0)
 
 	-- Decisions for the next steps
-	v.backing = false
+	v.backing, v.crowded = false, false
+	local parkedCar = false
+	if leadObstacle > 0 and math.abs(leadSpeed) < 0.5 and here <= laneCount then
+		parkedCar = parked(world, v, leadGap, leadObstacle, obstacles, dt)
+	elseif leadObstacle > 0 or speed > 1 then
+		v.idle = 0
+	end
+	if leadVehicle and leadObstacle == 0 and speed == 0 and leadGap < CROWD_GAP and leadVehicle.crowded then
+		-- The one ahead stands too close to an obstacle and needs some room
+		v.nextSpeed = 0
+		v.backing = here <= laneCount and mayBack(world, v, leadGap, CROWD_GAP)
+		v.crowded = not v.backing
+	end
 	if leadObstacle > 0 and speed == 0 and v.still > PASS_WAIT and v.passEnd == 0 and v.side ~= v.sideGoal then
 		-- Caught at the corner of an obstacle while changing lanes: back, then steer harder
 		v.slope = 1
 		v.backing = here <= laneCount and mayBack(world, v, leadGap, 2 * BACK_GAP)
 	end
 	if here <= laneCount and v.oldLane == 0 then
-		if leadObstacle > 0 and math.abs(leadSpeed) < 0.5 and speed < 0.3 and v.still > PASS_WAIT then
-			if v.passEnd == 0 and leadGap < 10 then
-				tryPass(world, v, leadGap, obstacles)
-				v.backing = v.backing or (v.passEnd == 0 and speed == 0 and mayBack(world, v, leadGap, BACK_GAP))
+		if parkedCar and speed < 0.3 and v.still > PASS_WAIT and v.passEnd == 0 and leadGap < 10 then
+			local need = tryPass(world, v, leadGap, obstacles)
+			if v.passEnd > 0 then
+				v.backing = false
+			elseif speed == 0 then
+				local neighbour = graph.lanes[here].left > 0 or graph.lanes[here].right > 0
+				if neighbour then
+					need = math.max(need, BACK_GAP)
+				end
+				v.backing = v.backing or mayBack(world, v, leadGap, need)
+				v.crowded = leadGap < need and not v.backing
 			end
 		end
 		if v.passEnd == 0 and v.side == 0 then
-			local blocked = leadObstacle > 0 and math.abs(leadSpeed) < 0.5
-			tryChange(world, v, leadGap, leadSpeed, wanted, blocked)
+			tryChange(world, v, leadGap, leadSpeed, wanted, parkedCar)
 		end
-		if v.still > REROUTE and v.first and world.time > v.tryRoute and v.waiting ~= "signal" then
+		if
+			v.still > REROUTE
+			and (v.first or (parkedCar and v.waiting == "room"))
+			and world.time > v.tryRoute
+			and v.waiting ~= "signal"
+		then
 			v.tryRoute = world.time + REROUTE
 			v.blockedLink = v.nextLink
 			Driver.forgetRoute(world, v)
@@ -619,6 +722,7 @@ function Driver.drive(world: World, v: Vehicle, dt: number, obstacles: { Traffic
 			v.blockedLink = 0
 		end
 	end
+	Junction.stopAsking(world, v)
 end
 
 return table.freeze(Driver)

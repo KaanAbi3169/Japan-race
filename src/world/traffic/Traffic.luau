@@ -80,6 +80,10 @@ function Traffic.new(net: RoadTypes.Network, options: Options?): World
 		occupancy = Occupancy.new(graph.count),
 		claims = table.create(graph.count, 0),
 		pledged = table.create(graph.laneCount, 0),
+		wetness = 0,
+		grip = 1,
+		pace = 1,
+		caution = 1,
 		sole = {},
 		closed = {},
 		anyClosed = false,
@@ -159,6 +163,15 @@ function Traffic.setClosed(world: World, edges: { number })
 		Driver.forgetRoute(world, v)
 		Driver.planRoute(world, v)
 	end
+end
+
+-- Rain: 0 = dry, 1 = soaked road. Drivers go slower and keep more distance, and brakes hold less. Change it gradually.
+function Traffic.setWetness(world: World, wetness: number)
+	local w = if wetness == wetness then math.clamp(wetness, 0, 1) else 0
+	world.wetness = w
+	world.grip = 1 - 0.3 * w
+	world.pace = 1 - 0.15 * w
+	world.caution = 1 + 0.4 * w
 end
 
 -- Point `back` metres behind the front bumper on the way it has come.
@@ -306,11 +319,8 @@ end
 -- An obstacle with an id is a car whose own screen reports what it hits; there the traffic is a little behind this
 -- one, and a near miss here may be a clear miss there. So only a lasting overlap counts.
 local function lasting(v: Vehicle, id: number, speed: number, dt: number): boolean
-	local known = v.contact
-	local contact: TrafficTypes.Contact = if known and known.id == id
-		then known
-		else { id = id, steps = 0, seconds = 0, hard = false, seen = true }
-	v.contact = contact
+	local contact = v.contacts[id] or { steps = 0, seconds = 0, hard = false, seen = true }
+	v.contacts[id] = contact
 	contact.steps += 1
 	contact.seconds += dt
 	contact.hard = contact.hard or speed >= HIT_SPEED
@@ -320,8 +330,8 @@ end
 
 local function findHits(world: World, obstacles: { Obstacle }, dt: number)
 	for _, v in world.vehicles do
-		if v.contact then
-			v.contact.seen = false
+		for _, contact in v.contacts do
+			contact.seen = false
 		end
 	end
 	for i, o in obstacles do
@@ -370,8 +380,10 @@ local function findHits(world: World, obstacles: { Obstacle }, dt: number)
 		end
 	end
 	for _, v in world.vehicles do
-		if v.contact and not v.contact.seen then
-			v.contact = nil
+		for id, contact in v.contacts do
+			if not contact.seen then
+				v.contacts[id] = nil
+			end
 		end
 	end
 end
