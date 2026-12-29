@@ -12,7 +12,6 @@ local RouteGuide = {}
 RouteGuide.__index = RouteGuide
 
 local INTERVAL = 0.5 -- s
-local ARRIVED = 25 -- m
 
 export type Place = { id: string, metres: number }
 type Fields = {
@@ -37,7 +36,7 @@ function RouteGuide.new(net: RoadTypes.Network, stations: { World.Station }, tex
 	return setmetatable({ _ways = ways, _since = 0, _text = text } :: Fields, RouteGuide)
 end
 
-local function ask(navigator: Navigator.Navigator, root: BasePart): Navigator.Advice?
+local function ask(navigator: Navigator.Navigator, root: BasePart): Navigator.Advice
 	local forward = root.CFrame.LookVector
 	return navigator:advise(Convert.meters(root.Position), math.atan2(-forward.X, -forward.Z))
 end
@@ -46,10 +45,7 @@ end
 function RouteGuide.places(self: RouteGuide, root: BasePart): { Place }
 	local places: { Place } = {}
 	for _, way in self._ways do
-		local advice = ask(way.navigator, root)
-		if advice then
-			table.insert(places, { id = way.id, metres = advice.remaining })
-		end
+		table.insert(places, { id = way.id, metres = ask(way.navigator, root).remaining })
 	end
 	table.sort(places, function(a: Place, b: Place)
 		return a.metres < b.metres
@@ -73,14 +69,12 @@ function RouteGuide.update(self: RouteGuide, root: BasePart, dt: number): boolea
 	self._since = 0
 	for _, way in self._ways do
 		if way.id == self.chosen then
-			local target = way.navigator.target
-			local advice = ask(way.navigator, root)
-			if vector.magnitude((Convert.meters(root.Position) - target) * vector.create(1, 0, 1)) < ARRIVED then
+			if way.navigator:hasArrived(Convert.meters(root.Position)) then
 				RouteGuide.choose(self, nil)
 				return true
 			end
-			self.target, self._advice = target, advice
-			self.edges = if advice then advice.edges else nil
+			local advice = ask(way.navigator, root)
+			self.target, self.edges, self._advice = way.navigator.target, advice.edges, advice
 		end
 	end
 	return false
@@ -90,22 +84,19 @@ function RouteGuide.distance(metres: number): string
 	return if metres < 950 then `{math.round(metres / 10) * 10} m` else string.format("%.1f km", metres / 1000)
 end
 
-function RouteGuide.line(self: RouteGuide): string
-	local t = self._text
-	if not self.chosen then
-		return ""
-	end
-	local name, advice = t(`station.{self.chosen}`), self._advice
-	if not advice then
-		return name
-	end
+function RouteGuide.describe(name: string, advice: Navigator.Advice, t: (key: string) -> string): string
 	local line = `{name} · {RouteGuide.distance(advice.remaining)}`
-	if advice.turn == "turnaround" and advice.turnIn < 10 then
+	if advice.turn == "turnaround" and advice.turnIn == 0 then
 		return `{line} · {t("route.turnaround")}`
 	elseif advice.turn then
 		return `{line} · {RouteGuide.distance(advice.turnIn)}: {t(`route.{advice.turn}`)}`
 	end
 	return line
+end
+
+function RouteGuide.line(self: RouteGuide): string
+	local chosen, advice = self.chosen, self._advice
+	return if chosen and advice then RouteGuide.describe(self._text(`station.{chosen}`), advice, self._text) else ""
 end
 
 return table.freeze(RouteGuide)

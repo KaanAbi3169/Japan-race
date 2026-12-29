@@ -1250,24 +1250,10 @@ end)
 
 -- Garage, saving and races ------------------------------------------------------------------------
 
-scenario("garage", function(place)
-	local rig = start(place)
-	local client = phone(rig, "phone", 101, { fresh = true })
-	check("a new player gets a car", ready(rig, client))
-	rig:run(1)
-	local car = rig:car(client)
-	check(
-		"the first car",
-		car.model:GetAttribute("VehicleId") == "kobune_sanpo_1600",
-		car.model:GetAttribute("VehicleId")
-	)
-	check("menu closed at first", not menuGui(client).Enabled)
-	-- The menu takes the fingers away from the controls below.
-	openTab(rig, client, "dealer")
-	check("controls hidden while the menu is open", not Services.visible(button(client, "touch.gas")))
-	check("seven cars for sale", #menuGui(client):FindFirstChild("List", true):GetChildren() == 7)
+-- Every tab has rows, buttons inside the screen and big enough for a finger, and no untranslated text
+local function badTabs(rig: any, client: any, tabs: { string }): { string }
 	local bad = {}
-	for _, tab in { "races", "cars", "dealer", "parts", "workshop" } do
+	for _, tab in tabs do
 		openTab(rig, client, tab)
 		local list = menuGui(client):FindFirstChild("List", true)
 		if #list:GetChildren() == 0 then
@@ -1285,6 +1271,26 @@ scenario("garage", function(place)
 			end
 		end
 	end
+	return bad
+end
+
+scenario("garage", function(place)
+	local rig = start(place)
+	local client = phone(rig, "phone", 101, { fresh = true })
+	check("a new player gets a car", ready(rig, client))
+	rig:run(1)
+	local car = rig:car(client)
+	check(
+		"the first car",
+		car.model:GetAttribute("VehicleId") == "kobune_sanpo_1600",
+		car.model:GetAttribute("VehicleId")
+	)
+	check("menu closed at first", not menuGui(client).Enabled)
+	-- The menu takes the fingers away from the controls below.
+	openTab(rig, client, "dealer")
+	check("controls hidden while the menu is open", not Services.visible(button(client, "touch.gas")))
+	check("seven cars for sale", #menuGui(client):FindFirstChild("List", true):GetChildren() == 7)
+	local bad = badTabs(rig, client, { "races", "cars", "dealer", "parts", "workshop" })
 	check("every tab: content, inside the screen, big enough for a finger", #bad == 0, table.concat(bad, "; "))
 
 	-- Money for the test
@@ -2208,7 +2214,8 @@ scenario("district race wiring", function(place)
 	-- What the server hands to the traffic and to the race rules
 	local seen: any = {}
 	local function spy(server: any, module: any, name: string)
-		local copy = table.clone(server:require(server.game, module))
+		local original: any = server:require(server.game, module)
+		local copy = table.clone(original)
 		local real = copy.new
 		copy.new = function(...)
 			seen[name] = { result = real(...), arguments = { ... } }
@@ -2289,11 +2296,54 @@ scenario("district route", function(place)
 		rows += if menuRow(client, text(client, `station.{station.id}`)) then 1 else 0
 	end
 	check("all places are on the list", rows == #world.stations, rows)
+	local last, sorted = -1, true
+	for i = 1, rows do
+		for _, item in menuGui(client):FindFirstChild(`Row_{i}`, true):GetChildren() do
+			local number, unit = string.match(if item:IsA("TextLabel") then item.Text else "", "^([%d%.]+) (k?m)$")
+			if number then
+				local metres = tonumber(number) * (if unit == "km" then 1000 else 1)
+				sorted, last = sorted and metres >= last, metres
+			end
+		end
+	end
+	check("nearest first", sorted and last > 1000, last)
+	local bad = badTabs(rig, client, { "races", "map", "cars", "dealer", "parts", "workshop" })
+	check("six tabs: content, inside the screen, big enough for a finger", #bad == 0, table.concat(bad, "; "))
+	openTab(rig, client, "map")
 	tapRow(rig, client, shrine, text(client, "menu.route"))
 	rig:run(1)
 	check("the menu closes", not menuGui(client).Enabled)
 	check("the way is on the map", marked() >= 1, marked())
-	check("name, distance and turn in one line", line(shrine) ~= nil, line(shrine))
+	local source = client.peer.localPlayer.PlayerScripts.RedlineClient.RouteGuide
+	local guide = client.peer:require(source, source)
+	local function told(turn: string?, turnIn: number): string
+		return guide.describe("P", { edges = {}, remaining = 1234, turn = turn, turnIn = turnIn }, function(key)
+			return key
+		end)
+	end
+	check(
+		"wording",
+		told(nil, 0) == "P · 1.2 km"
+			and told("left", 96) == "P · 1.2 km · 100 m: route.left"
+			and told("turnaround", 0) == "P · 1.2 km · route.turnaround"
+			and told("turnaround", 400) == "P · 1.2 km · 400 m: route.turnaround"
+	)
+	-- The same question asked with the place of the car
+	local function expected(id: string): string
+		local peer = client.peer
+		local Navigator = peer:require(peer.game, "@game/ReplicatedStorage/Redline/world/Navigator")
+		local source = peer.localPlayer.PlayerScripts.RedlineClient.RouteGuide
+		local car, goal = rig:car(client), nil
+		for _, station in world.stations do
+			goal = if station.id == id then station else goal
+		end
+		local look = car.root.CFrame.LookVector
+		local advice = Navigator.new(world.network, goal.position):advise(car.p, math.atan2(-look.X, -look.Z))
+		return peer:require(source, source).describe(text(client, `station.{id}`), advice, function(key)
+			return text(client, key)
+		end)
+	end
+	check("name, distance and turn in one line", line(shrine) == expected("shrine"), line(shrine))
 	local first = line(shrine)
 
 	local distances = {}
@@ -2301,6 +2351,7 @@ scenario("district route", function(place)
 		tap(rig, client, "touch.station")
 		rig:run(2)
 		distances[line(shrine) or ""] = true
+		check("told for the place and heading of the car", line(shrine) == expected("shrine"), line(shrine))
 	end
 	distances[first or ""] = true
 	local count = 0
@@ -2587,7 +2638,7 @@ scenario("traffic host", function(place)
 		return server:require(server.game, `@game/ReplicatedStorage/Redline/{path}`)
 	end
 	local host = server:require(server.game, "@game/ServerScriptService/RedlineServer/TrafficHost")
-	local core, codec = load("world/traffic/Traffic"), load("network/TrafficReport")
+	local codec = load("network/TrafficReport")
 	local net = load("world/World").load("district").network
 	local traffic = host.new(net, 3, { FireClient = function() end }, server.workspace)
 	local world = traffic._world

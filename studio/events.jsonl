@@ -86,3 +86,6 @@
 {"time": "2026-12-29T13:24:13Z", "agent": "main-session", "roles": ["RJ-005"], "task": "T-06-02", "event": "progress", "note": "way to any station for drivers: Navigator, map tab, blue streets, turn line"}
 {"time": "2026-12-29T13:26:10Z", "agent": "traffic-qa-specialist", "roles": ["RJ-090"], "task": "T-06-03", "event": "rejected", "note": "free flow and former findings good; step throws when a reservation ends, wedged vehicle blocks a junction, overtakes players at green"}
 {"time": "2026-12-29T13:26:10Z", "agent": "traffic-ai-engineer", "roles": ["RJ-044"], "task": "T-06-03", "event": "started", "note": "rework after the second review"}
+{"time": "2026-12-29T13:33:47Z", "agent": "map-connectivity-inspector", "roles": ["RJ-091"], "task": "T-06-02", "event": "rejected", "note": "garage yard snapped to the bypass, tests did not see it; corrected, re-review running"}
+{"time": "2026-12-29T13:35:44Z", "agent": "terrain-reviewer", "roles": ["RJ-091"], "task": "T-05-03", "event": "reviewed", "note": "ACCEPT with five small points; formal acceptance waits for T-05-01"}
+{"time": "2026-12-29T13:41:05Z", "agent": "map-connectivity-inspector", "roles": ["RJ-091"], "task": "T-06-02", "event": "reviewed", "note": "ACCEPT of the route guidance code; one test line and two missing checks corrected afterwards"}

@@ -107,6 +107,7 @@ T assists. Gamepad: RT/LT, left stick, A handbrake, RB/LB shift, Y camera, D-pad
 | 9 | Server console: destroy the part `Belly` of a car | The car disappears; a new one appears at the latest 5 s later and the driver can drive it with the same assists |  |  |
 | 10 | Drive fast to the far end of the oval on a poor connection | If the game pauses for streaming, the car waits and continues; no `[movement]` correction |  |  |
 | 11 | Leave and rejoin | Old car disappears, new one on the paddock |  |  |
+| 12 | Mountain pass near the lookout: outer wheels on the verge at about 35 km/h, both sides, several times | The car never stops at a seam; in the offline stand-in it sometimes does |  |  |
 
 ## F. Engine assumptions to confirm first
 

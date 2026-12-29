@@ -1,8 +1,11 @@
 --!strict
 -- The worlds of the game behind one interface, and the races that take place in them.
 local Events = require("../src/race/Events")
+local Ground = require("../src/world/ground/Ground")
 local Localization = require("../src/roblox/Localization")
+local RoadParts = require("../src/world/ground/RoadParts")
 local T = require("./support/T")
+local Town = require("../src/world/buildings/Town")
 local World = require("../src/world/World")
 
 local worlds: { World.World } = { World.load("district"), World.load("proving_ground") }
@@ -43,6 +46,22 @@ T.test("district: no place beside the road", function()
 	local world = worlds[1]
 	local station = world.stations[3]
 	T.equal((World.place(world, station, 60, 0)), nil)
+end)
+
+T.test("district: the kerb is low in front of the driveways the town has", function()
+	local world = worlds[1]
+	local net = assert(world.network)
+	local primitives, ground = World.build(world)
+	local town = Town.generate(net, function(x: number, z: number): number
+		return Ground.height(assert(ground), x, z)
+	end)
+	local driveways = Town.driveways(town)
+	local parts = RoadParts.generate(net, assert(ground), driveways)
+	T.truthy(#driveways > 50 and #parts ~= #RoadParts.generate(net, assert(ground)))
+	for i, part in parts do
+		T.equal(primitives[i].position, part.position, `part {i}`)
+		T.equal(primitives[i].size, part.size, `part {i}`)
+	end
 end)
 
 T.test("exact road surface behind a facet", function()

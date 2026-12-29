@@ -81,6 +81,12 @@ stand-in models terrain only as a height per column. The river leaves the map th
 * Slipstream is not simulated. When it is added, check the speed bounds in `Race.luau` again.
 * Replication, change of network owner and the order of shutdown are not checked in real Roblox.
 
+## Route guidance
+
+* In the turning loop of the lookout car park the text can change between "right" and "please turn round".
+* Distances on the map tab are worked out when the menu opens and do not follow a rolling car.
+* On a phone of 568 x 320 points the tabs are only 27 points high, the buttons of a row 31.
+
 ## Traffic in the engine
 
 * The hand-over from the client's copy to the server's wreck is tested in the stand-in only: ownership, a possible jump
