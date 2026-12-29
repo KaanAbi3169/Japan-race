@@ -45,6 +45,7 @@ export type Host = {
 	ticket: (id: string) -> (Ticket?, string?),
 	grid: (id: string, event: Events.Event, place: Events.Place, greenAt: number) -> (),
 	position: (id: string) -> vector?,
+	wetness: () -> number, -- of the roads now: 0 = dry, 1 = soaked
 	send: (id: string, message: Message) -> (),
 	pay: (id: string, event: Events.Event, standing: Race.Standing, reward: number, field: number) -> (),
 	report: (message: string) -> (),
@@ -57,14 +58,22 @@ type Heat = {
 	progress: { [string]: { passed: number, at: number } }, -- last gate
 	sent: { [string]: string }, -- last state shown to each player
 	nextUpdate: number,
+	wet: number, -- sum of the samples since green
+	samples: number,
 }
 type Session = {
 	event: Events.Event,
 	waiting: { string },
 	startsAt: number,
+	quietUntil: number, -- a list that broke up closes no streets again before
+	closes: boolean, -- the waiting list already closes the streets
 	heat: Heat?,
 }
-type Fields = { _host: Host, _sessions: { Session } }
+type Fields = {
+	_host: Host,
+	_sessions: { Session },
+	_idle: { [string]: number }, -- who never drove off waits until then
+}
 
 local Director = {}
 Director.__index = Director
@@ -73,6 +82,8 @@ export type Director = typeof(setmetatable({} :: Fields, Director))
 Director.LOBBY_TIME = 8 -- s for others to join
 Director.GRID_TIME = 4 -- s on the grid before green
 local UPDATE_INTERVAL = 0.2 -- s
+local QUIET_TIME = 30 -- s, otherwise coming and going would keep the streets closed for everybody
+local IDLE_TIME = 60 -- s without a race for a driver who kept the streets closed and never started
 local GRACE = 30 -- s after the first finish
 -- A car that does not drive must not keep the event from the others.
 local START_PATIENCE, GATE_PATIENCE = 15, 45 -- s to the start line, to every other gate
@@ -80,9 +91,9 @@ local START_PATIENCE, GATE_PATIENCE = 15, 45 -- s to the start line, to every ot
 function Director.new(events: { Events.Event }, host: Host): Director
 	local sessions: { Session } = {}
 	for _, event in events do
-		table.insert(sessions, { event = event, waiting = {}, startsAt = 0 })
+		table.insert(sessions, { event = event, waiting = {}, startsAt = 0, quietUntil = 0, closes = false })
 	end
-	return setmetatable({ _host = host, _sessions = sessions } :: Fields, Director)
+	return setmetatable({ _host = host, _sessions = sessions, _idle = {} } :: Fields, Director)
 end
 
 -- Calls the host; false and the message when it failed.
@@ -116,11 +127,11 @@ function Director.isBusy(self: Director, id: string): boolean
 	return sessionOf(self, id) ~= nil
 end
 
--- Events with players on the waiting list, on the grid or driving
+-- Events whose streets are closed: with a waiting list, on the grid or driving
 function Director.running(self: Director): { string }
 	local out: { string } = {}
 	for _, session in self._sessions do
-		if session.heat or #session.waiting > 0 then
+		if session.heat or (#session.waiting > 0 and session.closes) then
 			table.insert(out, session.event.id)
 		end
 	end
@@ -143,6 +154,11 @@ function Director.enter(self: Director, id: string, eventId: unknown, now: numbe
 	if sessionOf(self, id) then
 		return "already_racing"
 	end
+	local idle = self._idle[id]
+	if idle and now < idle then
+		return "event_pause"
+	end
+	self._idle[id] = nil
 	for _, session in self._sessions do
 		if session.event.id == eventId then
 			if session.heat then
@@ -152,6 +168,7 @@ function Director.enter(self: Director, id: string, eventId: unknown, now: numbe
 			end
 			if #session.waiting == 0 then
 				session.startsAt = now + Director.LOBBY_TIME
+				session.closes = now >= session.quietUntil
 			end
 			table.insert(session.waiting, id)
 			announce(self, session, now)
@@ -170,6 +187,9 @@ function Director.leave(self: Director, id: string, now: number)
 	local index = table.find(session.waiting, id)
 	if index then
 		table.remove(session.waiting, index)
+		if #session.waiting == 0 then
+			session.quietUntil = now + QUIET_TIME
+		end
 		announce(self, session, now)
 	elseif session.heat then
 		Race.retire(session.heat.race, id)
@@ -200,7 +220,8 @@ local function start(self: Director, session: Session, now: number)
 		timeLimit = event.timeLimit,
 		graceAfterFirst = GRACE,
 	})
-	local heat: Heat = { race = race, ratings = {}, gone = {}, progress = {}, sent = {}, nextUpdate = 0 }
+	local heat: Heat =
+		{ race = race, ratings = {}, gone = {}, progress = {}, sent = {}, nextUpdate = 0, wet = 0, samples = 0 }
 	local waiting = session.waiting
 	session.waiting = {}
 	for _, id in waiting do
@@ -228,7 +249,8 @@ end
 
 local function pay(self: Director, session: Session, heat: Heat, standing: Race.Standing): number
 	local id, field = standing.id, Race.competitors(heat.race)
-	local reward = Rewards.amount(session.event.classes[heat.ratings[id]], standing, field)
+	local reward =
+		Rewards.amount(session.event.classes[heat.ratings[id]], standing, field, heat.wet / math.max(heat.samples, 1))
 	ask(self, id, self._host.pay, id, session.event, standing, reward, field)
 	return reward
 end
@@ -306,6 +328,9 @@ local function sample(self: Director, heat: Heat, entrant: Race.Entrant, now: nu
 		progress.passed, progress.at = entrant.passed, now
 	elseif now > progress.at + (if progress.passed == 0 then START_PATIENCE else GATE_PATIENCE) then
 		Race.retire(race, id)
+		if progress.passed == 0 then
+			self._idle[id] = now + IDLE_TIME
+		end
 	end
 end
 
@@ -322,6 +347,8 @@ function Director.step(self: Director, now: number)
 				finish(self, session, heat)
 			elseif now >= heat.race.greenAt and now >= heat.nextUpdate then
 				heat.nextUpdate = now + UPDATE_INTERVAL
+				heat.wet += self._host.wetness()
+				heat.samples += 1
 				update(self, session, heat)
 			end
 		elseif #session.waiting > 0 and (now >= session.startsAt or #session.waiting == #session.event.grid) then

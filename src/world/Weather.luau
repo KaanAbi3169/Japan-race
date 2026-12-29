@@ -29,7 +29,6 @@ export type State = {
 	daylight: number, -- 0 night .. 1 day, dimmed by clouds
 	cloudCover: number, -- 0..1
 	fog: number, -- 0..1
-	visibility: number, -- m
 	rain: number, -- mm/h
 	waterDepth: number, -- mm on a road under open sky
 	airTemperature: number, -- degC
@@ -302,7 +301,6 @@ function Weather.at(model: Model, time: number): State
 		daylight = smooth(-8, 12, degrees) * (1 - 0.45 * cover * cover),
 		cloudCover = cover,
 		fog = fog,
-		visibility = 6000 * (250 / 6000) ^ fog,
 		rain = rain,
 		waterDepth = filmAt(model, slot, at),
 		airTemperature = air,
@@ -313,6 +311,20 @@ function Weather.at(model: Model, time: number): State
 		rainIn = rainIn,
 		rainEnds = rainEnds,
 	}
+end
+
+export type Notice = "rain_soon" | "rain_near" | "rain_ending"
+
+-- What a driver should hear when the weather went from `before` to `now`; each once per rain.
+function Weather.notice(before: State, now: State): Notice?
+	local function passed(old: number, new: number, limit: number): boolean
+		return old > limit and new <= limit and new > 0
+	end
+	return if passed(before.rainIn, now.rainIn, 60)
+		then "rain_near"
+		elseif passed(before.rainIn, now.rainIn, 240) then "rain_soon"
+		elseif passed(before.rainEnds, now.rainEnds, 60) then "rain_ending"
+		else nil
 end
 
 -- Shelter -----------------------------------------------------------------------------------------

@@ -108,11 +108,15 @@ function Population.place(world: World, segment: number, s: number, kind: number
 		sideGoal = 0,
 		slope = 0.3,
 		oldLane = 0,
+		lead = 0,
 		passEnd = 0,
+		sole = 0,
+		askUntil = 0,
 		pace = rng:range(0.86, 1.06),
 		headway = rng:range(1, 1.8),
 		patience = rng:range(4, 8),
 		nextSpeed = start,
+		backing = false,
 		accel = 0,
 		still = 0,
 		blockedBy = 0,
@@ -122,6 +126,7 @@ function Population.place(world: World, segment: number, s: number, kind: number
 		nextLink = 0,
 		blockedLink = 0,
 		tryRoute = 0,
+		contact = nil,
 		waiting = "none",
 		gone = false,
 	}
@@ -137,11 +142,13 @@ function Population.remove(world: World, index: number)
 	for k = #v.path, 1, -1 do
 		Junction.release(world, v, k)
 	end
+	Junction.unlock(world, v)
 	v.gone = true
 	table.remove(world.vehicles, index)
 end
 
-function Population.cull(world: World, viewers: { vector })
+-- jumped: the shared clock has leapt, signals and trains with it. What nobody sees starts afresh.
+function Population.cull(world: World, viewers: { vector }, jumped: boolean)
 	local config = world.config
 	for i = #world.vehicles, 1, -1 do
 		local v = world.vehicles[i]
@@ -149,12 +156,9 @@ function Population.cull(world: World, viewers: { vector })
 		local segment = v.path[v.at]
 		local leave = away > config.despawn or v.gone
 		if not leave and away > config.spawnNear then
-			if v.still > STUCK then
-				world.stats.resolved += 1
-				leave = true
-			elseif segment <= world.graph.laneCount and world.avoid[segment] then
-				leave = true
-			end
+			local stuck = not jumped and v.still > STUCK
+			world.stats.resolved += if stuck then 1 else 0
+			leave = jumped or stuck or (segment <= world.graph.laneCount and world.avoid[segment])
 		end
 		if leave then
 			Population.remove(world, i)

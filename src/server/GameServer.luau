@@ -40,6 +40,7 @@ local TerrainBuilder = require("@game/ReplicatedStorage/Redline/roblox/TerrainBu
 local TrafficHost = require("./TrafficHost")
 local VehicleRecord = require("@game/ReplicatedStorage/Redline/vehicles/VehicleRecord")
 local VehicleSpecs = require("@game/ReplicatedStorage/Redline/roblox/VehicleSpecs")
+local Weather = require("@game/ReplicatedStorage/Redline/world/Weather")
 local World = require("@game/ReplicatedStorage/Redline/world/World")
 local WorldBuilder = require("@game/ReplicatedStorage/Redline/roblox/WorldBuilder")
 
@@ -72,6 +73,7 @@ type Car = {
 	released: boolean,
 	heldUntil: number?,
 	nearCarUntil: number,
+	pushSpeed: number, -- m/s, fastest that was close until then
 	peakSpeed: number, -- m/s since the last validation
 	failures: number,
 }
@@ -170,6 +172,11 @@ function GameServer.start()
 	local raceRemote = remotes[Protocol.RACE] :: RemoteEvent
 	local driverState = remotes[Protocol.STATE] :: UnreliableRemoteEvent
 
+	local weatherSeed = ready.Parent and ready.Parent:GetAttribute(Protocol.ATTRIBUTE_WEATHER)
+	local shift = ready.Parent and ready.Parent:GetAttribute(Protocol.ATTRIBUTE_WEATHER_SHIFT)
+	local climate = if type(weatherSeed) == "number" then Weather.new(weatherSeed) else nil
+	local weatherShift = if type(shift) == "number" then shift else 0
+
 	local vehicles = Instance.new("Folder")
 	vehicles.Name = Protocol.VEHICLE_FOLDER
 	vehicles.Parent = workspace
@@ -221,6 +228,22 @@ function GameServer.start()
 			size = car.size,
 			id = visit.player.UserId,
 		}
+	end
+
+	local function trafficDrivers(): { TrafficHost.Driver }
+		local drivers: { TrafficHost.Driver } = {}
+		for _, visit in visits do
+			local car = visit.car
+			if car and car.released then
+				table.insert(drivers, trafficDriver(visit, car))
+			end
+		end
+		return drivers
+	end
+
+	local function noteNear(car: Car, speed: number, now: number)
+		car.pushSpeed = if now < car.nearCarUntil then math.max(car.pushSpeed, speed) else speed
+		car.nearCarUntil = now + NEAR_TIME
 	end
 
 	local function driver(player: Player): (Visit?, Car?)
@@ -411,6 +434,7 @@ function GameServer.start()
 			damage = CarDamage.new(model, root, spec, "full", owned.damage),
 			released = false,
 			nearCarUntil = 0,
+			pushSpeed = 0,
 			peakSpeed = 0,
 			failures = 0,
 		}
@@ -602,9 +626,9 @@ function GameServer.start()
 		if
 			car.released
 			and not car.heldUntil
-			and traffic:report(payload, trafficDriver(visit, car), car.damage.recentSpeed, now)
+			and traffic:report(payload, trafficDriver(visit, car), car.damage.recentSpeed, trafficDrivers(), now)
 		then
-			car.nearCarUntil = now + NEAR_TIME
+			noteNear(car, traffic:near(Convert.meters(car.root.Position), NEAR_CAR) or 0, now)
 		end
 	end)
 
@@ -638,6 +662,7 @@ function GameServer.start()
 			peakSpeed = car.peakSpeed,
 			spin = root.AssemblyAngularVelocity.Magnitude,
 			nearCar = now < car.nearCarUntil,
+			pushSpeed = car.pushSpeed,
 		}
 		car.peakSpeed = 0
 		if not (vector.dot(position, position) < 1e8) then
@@ -751,24 +776,19 @@ function GameServer.start()
 			for j = i + 1, #cars do
 				local b = cars[j]
 				if vector.magnitude(Convert.meters(a.root.Position - b.root.Position)) < NEAR_CAR then
-					a.nearCarUntil, b.nearCarUntil = now + NEAR_TIME, now + NEAR_TIME
+					noteNear(a, b.damage.recentSpeed, now)
+					noteNear(b, a.damage.recentSpeed, now)
 				end
 			end
 			local others = traffic
-			if others and others:near(Convert.meters(a.root.Position), NEAR_CAR) then
-				a.nearCarUntil = now + NEAR_TIME
+			local speed = if others then others:near(Convert.meters(a.root.Position), NEAR_CAR) else nil
+			if speed then
+				noteNear(a, speed, now)
 			end
 		end
 	end
 
 	local function stepTraffic(host: TrafficHost.TrafficHost, now: number, dt: number)
-		local drivers: { TrafficHost.Driver } = {}
-		for _, visit in visits do
-			local car = visit.car
-			if car and car.released then
-				table.insert(drivers, trafficDriver(visit, car))
-			end
-		end
 		local closed: { number } = {}
 		for _, id in director:running() do
 			for _, event in events do
@@ -778,7 +798,7 @@ function GameServer.start()
 			end
 		end
 		host:close(closed)
-		host:step(workspace:GetServerTimeNow(), now, dt, drivers)
+		host:step(workspace:GetServerTimeNow(), now, dt, trafficDrivers())
 	end
 
 	-- An error with one car must never stop the others.
@@ -877,6 +897,12 @@ function GameServer.start()
 			local validator = visit.validator
 			-- Right after a placement that is the place the server chose, so a gate just ahead still counts.
 			return if validator then validator.accepted or validator.expected else nil
+		end,
+		wetness = function()
+			-- The tires count half a millimetre as soaked, see Tire.gripFactor.
+			return if climate
+				then math.clamp(Weather.at(climate, workspace:GetServerTimeNow() + weatherShift).waterDepth / 0.5, 0, 1)
+				else 0
 		end,
 		send = function(racer, message)
 			local visit = visitOf(racer)

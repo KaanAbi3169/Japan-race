@@ -61,16 +61,29 @@ who comes first, except where two vehicles want the same junction in the same st
   the speed from which the vehicle still stops behind its leader if that one brakes with 8.5 m/s2.
 * **Junctions.** A vehicle needs a claim on its link before the stop line and keeps it until its tail has left the
   link. Conflicting links (paths closer than 2.6 m) are never claimed together. Who gets the claim: signal or
-  barrier, then `Link.rank`, then left before right at equal junctions, then who has waited longer. A vehicle that
-  has to give way enters only if it is through 1.5 s before the other one arrives.
+  barrier, then whoever has to leave the closed road of a race, then `Link.rank`, then left before right at equal
+  junctions, then who has waited longer. A vehicle that has to give way enters only if it is through 1.5 s before the
+  other one arrives.
 * **Players at junctions.** Somebody who has to give way waits for every player who is on the way there. Somebody with
   priority goes, unless the player can no longer stop with 5 m/s2.
 * **Standing obstacles.** After 3 s behind a parked car the driver looks for a way round: in its lane, or over the
   opposite lane if that is free for the whole time. The stretch is booked, so oncoming traffic waits.
-  On the bypass it changes lanes. In an alley there is no room, and it waits.
+  On the bypass it changes lanes, also right before a junction. In an alley there is no room, and it waits.
+* **Standing obstacle right before a junction.** With no room to get back before the stop line, the driver passes it
+  straight into the junction. For that he needs the claim and the junction for himself (`Junction.claimAll`), with 5 s
+  of green left. After 10 s without a chance he asks for it: for up to 20 s nobody else gets a new claim there, and he
+  goes when it is empty. Closer than 3 m to the obstacle he first rolls back a little, if there is room behind him.
+* **Steering.** Yaw follows the way sideways, at most one radian per 4 m driven and 3 m/s2 to the side.
 * **Lane change** only on roads with several lanes per direction: past something slower, then back to the left.
 * **Way.** Random at every junction, weighted by road class and direction. Buses stay on bypass, arterials and main
   streets. Lots and dead ends are left out.
+
+## Hits
+
+* Obstacle without `id` (wrecks): a hit as soon as the boxes overlap, wherever the centres are, or come within 0.1 m
+  while approaching, from 1 m/s relative speed. Long steps are sampled every 2 m of relative motion.
+* Obstacle with `id` (cars of players): their own screen reports hits, and it shows the traffic a little later than the
+  server has it. So here only an overlap in at least 3 steps in a row and 0.3 s counts, as a fallback.
 
 ## No gridlock
 
@@ -87,7 +100,31 @@ A player who parks in a junction or in an alley blocks it for as long as he stay
 
 Cycle 60 s, one green phase per signal group, amber 3 s, all red 2 s. The offset is the travel time along the main road.
 Crossings: bell 25 s before the train, closed 5 s later, open 3 s after the last axle. One train per direction every
-4 minutes, 22 m/s, 54 m long, 1.9 m left of the axis of the corridor.
+4 minutes, 22 m/s, 54 m long, on the single track in the middle of the corridor.
+
+## What the player sees
+
+![Station junction, bypass junction, crossing with train, vehicle kinds](traffic-signals.png)
+
+Drawn by `tools/world/render_traffic.sh` from the same data as the game, without its materials and light.
+NOT RUN IN STUDIO.
+
+| Module | Side | Task |
+|---|---|---|
+| `world/traffic/SignalParts` | both | `generate(net) -> { primitives, heads, crossings }` and `STYLES`: 117 static parts for the server, records of all lamps and arms for the client |
+| `world/traffic/Train` | pure | pose and pieces of the three cars |
+| `client/traffic/SignalView` | client | lenses, crossing lamps, arms, train; `update(time, camera)` with the shared time |
+| `world/traffic/VehicleShapes` | pure | pieces of each vehicle kind |
+| `roblox/TrafficBody` | both | model of a vehicle: `new`, `frame`, `set`, `release` |
+
+Signal heads: one for each approach, beyond the junction on the left, 5.35 m above the road (free height 5.12 m), green
+on the left, turned towards the stop line. Where the approach ends in a T, the pole stands opposite. Poles stand
+0.55 m behind the paved edge. Crossing: post with crossed boards, two lamps in turn (1 Hz), an arm over the lane that
+enters; the lane that leaves stays free. The lamps flash for 5 s before the crossing
+counts as closed; then the arm comes down within 4 s.
+
+The client keeps signals and crossings within 250 m of the camera in the world and the train within 700 m. The arms and
+the train do not collide. Indicators flash with 1.4 Hz.
 
 ## Population
 
@@ -108,7 +145,7 @@ to decide which of the two counts for a collision.
 
 ## Known limits
 
-* Vehicles are moved along lanes. They do not evade sideways, sound the horn or drive backwards. Head to head with a
+* Vehicles are moved along lanes. They do not evade sideways or sound the horn, and roll back only a metre or two. Head to head with a
   player on the wrong side of the road, both stand until the player leaves.
 * Right turns wait at the stop line, not in the middle of the junction.
 * A player's way is extended in a straight line. One who comes round a bend is noticed late.

@@ -22,7 +22,7 @@ The same `State` table goes to `Weather.apply` (tires, air, wind) and to `Weathe
 | Field | Unit | Remark |
 |---|---|---|
 | `hour`, `sunElevation`, `daylight` | h, rad, 0..1 | sun of an equinox at 35.4 degrees north, up from 6 to 18 |
-| `cloudCover`, `fog`, `visibility` | 0..1, 0..1, m | visibility never below 250 m |
+| `cloudCover`, `fog` | 0..1 | the picture turns fog into haze; how far one sees then has to be measured in Studio |
 | `rain`, `waterDepth` | mm/h, mm | film on a road under open sky, unit of `Environment.waterDepth` |
 | `airTemperature`, `roadTemperature` | degC | about 7 to 25 and 5 to 45; no ice |
 | `wind` | m/s | the way the air moves, 0 to 9; gusts of 15 % |
@@ -85,11 +85,16 @@ Grip comes from `Tire.gripFactor` alone. Hero car, 100 km/h to 0, simulated: 39.
 
 * The road shows `film * exposure`, the tires feel `film * exposure`. The look has steps of 0.05 mm, rounded up: a road that
   is wet for the tires never looks dry.
-* `Weather.exposure` is 1 under open sky and falls to 0 within 8 m behind the portal of a gallery. A road facet has one
-  look, that of its middle; only on these 8 m can the two differ by more than a step.
+* `Weather.exposure` is 1 under open sky and falls to 0 within 8 m behind the portal of a gallery: for the tires the road is
+  dry from there on. A road facet has one look, that of its wettest corner. So a gallery can look wet where it already
+  is dry, never the other way round. The facets at the two ends of the gallery on the pass are 30 and 10 m long: 40 of its
+  70 m look wet, the 30 m between them dry.
 * A new step runs outwards from the camera, 80 parts per frame, up to 600 m. Near the car it is there within a few frames.
+  When the camera has moved 64 m, or jumped, the wave starts again at the new place.
+* A part that streams out and back is painted again from its colour as built.
 * Parts with their own `WaterDepth` (wet strip of the proving ground) keep it: physics takes the larger of the two.
-* Terrain, paint and buildings do not get wet yet. Ground under roofs of buildings counts as open sky for the film, in
+* Not true beside the road: grass and gravel of the terrain have less grip in rain and look dry. Paint and buildings do not
+  look wet either. Ground under roofs of buildings counts as open sky for the film, in
   the picture and in physics alike.
 
 ## Rain and roofs
@@ -109,16 +114,15 @@ heaviest rain. Reduced motion: a third of the drops, shorter, vertical.
   name on the workspace give any world a chosen moment.
 * Client (`ClientMain`): one state per physics step, for `ChassisAdapter.weather` and `exposure`, for `WeatherView` and for
   the lamps of the traffic. Head lamps follow `carLamps` until the driver presses the button.
-* Headless scenario "district weather" compares a dry day with rain at night; all other district scenarios run on a dry
-  day.
+* Headless scenario "district weather" compares a dry day with rain at night. It also compares the part under the car with
+  the film of the tires, on the open road, while the film changes and in the gallery, and the weather of two players, one
+  of whom joins late. All other district scenarios run on a dry day.
 
 ## Open
 
 * Studio and phone: brightness at night, look of the drops, cost of recolouring some thousand parts during a rain, cost of
   the lamps, whether `Reflectance` shows on asphalt in every quality level.
-* Reference times and prizes of races were computed dry. Either races get a factor for the wet or the times are compared
-  only within the same weather. Decision of the game director.
+* Reference times of races grow with the mean wetness during the race (`Rewards.reference`), estimated with a point mass.
 * Traffic does not slow down in rain.
-* The HUD does not show the forecast. `rainIn` below 240 s is the moment for a line of text.
 * Rain has no sound; tires throw no spray.
 * Ideas: water carried out of galleries, puddles in ruts, ice in the shade of the pass (needs a season first).

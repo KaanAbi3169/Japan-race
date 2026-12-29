@@ -38,14 +38,17 @@ local ROUTE_TIME: { [string]: { number } } = {
 	ring_circuit = { 147, 133, 121, 110, 100, 91, 83 },
 	river_sprint = { 114, 106, 98, 91, 84, 78, 72 },
 }
+-- Share of time a soaked road costs a typical car, from the same tool
+local WET_LOSS: { [string]: number } =
+	{ town_circuit = 0.077, pass_run = 0.115, ring_circuit = 0.074, river_sprint = 0.105 }
 local PURSE = { 60000, 90000, 130000, 180000, 250000, 350000, 500000 } -- yen
 local START_AT = 220 -- m along the oval; the straight is long enough for the grid behind it
 local ROW = 9 -- m
 
-local function classes(times: { number }, share: number): { [string]: Rewards.Event }
+local function classes(times: { number }, share: number, wetLoss: number?): { [string]: Rewards.Event }
 	local out: { [string]: Rewards.Event } = {}
 	for i, rating in RATINGS do
-		out[rating] = { purse = PURSE[i] * share, referenceTime = times[i] }
+		out[rating] = { purse = PURSE[i] * share, referenceTime = times[i], wetLoss = wetLoss }
 	end
 	return out
 end
@@ -117,7 +120,7 @@ local function district(net: RoadTypes.Network): { Event }
 			laps = 1,
 			timeLimit = math.ceil(times[1] * 2.5),
 			grid = route.grid,
-			classes = classes(times, times[3] / LAP_TIME[3]),
+			classes = classes(times, times[3] / LAP_TIME[3], WET_LOSS[plan.id]),
 			edges = edges,
 		})
 	end

@@ -156,7 +156,7 @@ function Check.step(
 				if ahead > -3 and ahead < Signals.TRAIN_LENGTH + 3 then
 					for _, v in world.vehicles do
 						local d = v.position - net.nodes[index].position
-						-- 1.9 m to the track, 1.5 m half a train, half a vehicle
+						-- Half a train (1.4 m), some air, half a vehicle
 						if vector.magnitude(d) < 3.4 + v.body.length / 2 then
 							r.onTracks += 1
 							note("on the tracks", v)

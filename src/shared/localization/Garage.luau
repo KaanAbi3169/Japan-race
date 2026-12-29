@@ -303,6 +303,11 @@ local Garage: { [string]: { [string]: string } } = {
 		de = "Du kannst eine richtige Reparatur bezahlen",
 		ja = "通常の修理を支払えます",
 	},
+	["refusal.event_pause"] = {
+		en = "You did not start last time. Try again in a minute.",
+		de = "Du bist zuletzt nicht losgefahren. Versuch es in einer Minute wieder.",
+		ja = "前回スタートしませんでした。1分後にもう一度お試しください。",
+	},
 	["refusal.event_running"] = {
 		en = "This race is running, try again soon",
 		de = "Das Rennen läuft gerade, versuche es gleich noch einmal",

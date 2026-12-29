@@ -22,6 +22,7 @@ type Fields = {
 	_shown: { [number]: Shown },
 	_struck: { [number]: Struck },
 	_wrecks: { [number]: boolean }, -- ids whose wreck has arrived
+	_arriving: { [number]: Model }, -- wrecks whose parts are still on their way
 	_clearUntil: number,
 	_clearance: number, -- m around the own car without copies until then
 	_pool: { [number]: { Model } }, -- by kind and colour
@@ -32,8 +33,9 @@ TrafficLoop.__index = TrafficLoop
 export type TrafficLoop = typeof(setmetatable({} :: Fields, TrafficLoop))
 
 local ANSWER = 2.5 -- s until a struck copy without a wreck is given back to the snapshots
-local AHEAD = 0.05 -- s
+local AHEAD = 0.05 -- s, longer when frames are
 local MARGIN = 0.1 -- m
+local CONTACT_SPEED = 0.5 -- m/s of one against the other
 local CLEAR_TIME = 0.8 -- s: snapshots from before the server made room are still on their way
 local POOL = 4 -- spare models of one look
 
@@ -58,6 +60,27 @@ local function hide(self: TrafficLoop, id: number)
 	end
 end
 
+-- The wreck takes the place of the struck copy as soon as it can carry its motion.
+local function takeOver(self: TrafficLoop, id: number, wreck: Model)
+	local struck, root = self._struck[id], wreck.PrimaryPart
+	if struck and not root then
+		self._arriving[id] = wreck
+		return
+	end
+	self._arriving[id] = nil
+	if not struck then
+		return
+	end
+	self._struck[id] = nil
+	local mine = struck.model.PrimaryPart
+	if mine and root then
+		wreck:PivotTo(struck.model:GetPivot())
+		root.AssemblyLinearVelocity = mine.AssemblyLinearVelocity
+		root.AssemblyAngularVelocity = mine.AssemblyAngularVelocity
+	end
+	struck.model:Destroy()
+end
+
 local function wreckArrived(self: TrafficLoop, wreck: Instance)
 	local id = wreck:GetAttribute(Protocol.ATTRIBUTE_TRAFFIC)
 	if type(id) ~= "number" or not wreck:IsA("Model") then
@@ -65,18 +88,7 @@ local function wreckArrived(self: TrafficLoop, wreck: Instance)
 	end
 	self._wrecks[id] = true
 	hide(self, id)
-	local struck = self._struck[id]
-	if not struck then
-		return
-	end
-	self._struck[id] = nil
-	local mine, root = struck.model.PrimaryPart, wreck.PrimaryPart
-	if mine and root then
-		wreck:PivotTo(struck.model:GetPivot())
-		root.AssemblyLinearVelocity = mine.AssemblyLinearVelocity
-		root.AssemblyAngularVelocity = mine.AssemblyAngularVelocity
-	end
-	struck.model:Destroy()
+	takeOver(self, id, wreck)
 end
 
 function TrafficLoop.new(snapshots: UnreliableRemoteEvent, report: RemoteEvent): TrafficLoop
@@ -91,6 +103,7 @@ function TrafficLoop.new(snapshots: UnreliableRemoteEvent, report: RemoteEvent):
 			_shown = {},
 			_struck = {},
 			_wrecks = {},
+			_arriving = {},
 			_clearUntil = 0,
 			_clearance = 0,
 			_pool = {},
@@ -109,6 +122,7 @@ function TrafficLoop.new(snapshots: UnreliableRemoteEvent, report: RemoteEvent):
 			local id = wreck:GetAttribute(Protocol.ATTRIBUTE_TRAFFIC)
 			if type(id) == "number" then
 				self._wrecks[id] = nil
+				self._arriving[id] = nil
 			end
 		end)
 		for _, wreck in wrecks:GetChildren() do
@@ -134,6 +148,23 @@ function TrafficLoop.clear(self: TrafficLoop, radius: number)
 	end
 end
 
+-- Bodies the own car can crash into, for the damage of the crash.
+function TrafficLoop.loose(self: TrafficLoop): { BasePart }
+	local out: { BasePart } = {}
+	for _, struck in self._struck do
+		if struck.model.PrimaryPart then
+			table.insert(out, struck.model.PrimaryPart)
+		end
+	end
+	local wrecks = workspace:FindFirstChild(Protocol.TRAFFIC_FOLDER)
+	for _, wreck in if wrecks then wrecks:GetChildren() else {} do
+		if wreck:IsA("Model") and wreck.PrimaryPart then
+			table.insert(out, wreck.PrimaryPart)
+		end
+	end
+	return out
+end
+
 --[[
 	Every frame before the physics step. root, size: the own car (width, height, length in m), nil while it is held.
 ]]
@@ -150,6 +181,9 @@ function TrafficLoop.update(
 	for _, id in view.removed do
 		hide(self, id)
 	end
+	for id, wreck in self._arriving do
+		takeOver(self, id, wreck)
+	end
 	for id, struck in self._struck do
 		if now - struck.since > ANSWER then
 			struck.model:Destroy()
@@ -157,6 +191,7 @@ function TrafficLoop.update(
 		end
 	end
 
+	local soonest = math.max(AHEAD, 1.5 * dt)
 	local mine: Footprint.Footprint? = nil
 	local velocity = vector.zero
 	if root and not root.Anchored then
@@ -206,10 +241,10 @@ function TrafficLoop.update(
 			local kind = VehicleKinds.KINDS[item.kind]
 			local gap = item.position - mine.position
 			local relative = velocity - Footprint.axes(item.heading) * item.speed
-			local reach = kind.length + size.z + vector.magnitude(relative) * AHEAD
-			if vector.magnitude(gap) < reach and vector.dot(gap, relative) > 0 then
+			local reach = kind.length + size.z + vector.magnitude(relative) * soonest
+			if vector.magnitude(gap) < reach and vector.magnitude(relative) > CONTACT_SPEED then
 				local soon = table.clone(mine)
-				soon.position += relative * AHEAD
+				soon.position += relative * soonest
 				local theirs: Footprint.Footprint = {
 					position = item.position,
 					heading = item.heading,

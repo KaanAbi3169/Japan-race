@@ -19,6 +19,7 @@ local UNRELIABLE_LIMIT = 1000 -- bytes, engine reference
 function Network.new(clock: any, server: any): any
 	local self = setmetatable({
 		latency = 0.05, -- s each way
+		lateParts = nil, -- s the parts of a wreck come after its model, as streaming may do
 		clock = clock,
 		server = server,
 		clients = {},
@@ -27,7 +28,16 @@ function Network.new(clock: any, server: any): any
 	}, Network)
 	server.entered = function(_, instance)
 		if self:replicates(instance) then
-			self:broadcast(self:snapshot(instance))
+			local whole = self:snapshot(instance)
+			if self.lateParts and instance._i.parent._i.props.Name == "TrafficWrecks" then
+				local parts = table.move(whole.list, 2, #whole.list, 1, {})
+				self:broadcast({ kind = "create", list = { whole.list[1] } })
+				for _, client in self.clients do
+					self:send(client, { kind = "create", list = table.clone(parts) }, false, self.lateParts)
+				end
+				return
+			end
+			self:broadcast(whole)
 		end
 	end
 	server.leaving = function(_, instance)

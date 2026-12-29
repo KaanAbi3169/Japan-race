@@ -92,7 +92,7 @@ function Occupancy.addVehicle(graph: LaneGraph.LaneGraph, list: List, v: Vehicle
 	if v.passEnd > 0 then
 		-- On the wrong side of the road: the whole stretch is taken for oncoming traffic
 		local lane = v.path[v.at]
-		local opposite = graph.lanes[lane].opposite
+		local opposite = if lane <= graph.laneCount then graph.lanes[lane].opposite else 0
 		if opposite > 0 then
 			local length = graph.length[lane]
 			add(list, opposite, length - v.passEnd - 8, length - v.s + v.body.length, -2, 2, 0, v, -1)

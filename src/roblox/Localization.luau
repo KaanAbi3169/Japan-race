@@ -57,6 +57,13 @@ local STRINGS: { [string]: { [string]: string } } = {
 		de = "Position vom Server korrigiert",
 		ja = "サーバーが位置を補正しました",
 	},
+	["weather.rain_soon"] = { en = "Rain in 4 minutes", de = "Regen in 4 Minuten", ja = "4分後に雨" },
+	["weather.rain_near"] = { en = "Rain in 1 minute", de = "Regen in 1 Minute", ja = "1分後に雨" },
+	["weather.rain_ending"] = {
+		en = "Rain ends in 1 minute, the road stays wet",
+		de = "Regen endet in 1 Minute, Straße bleibt nass",
+		ja = "あと1分で雨が止みます。路面は濡れたままです",
+	},
 	["toast.assists"] = { en = "Assists", de = "Fahrhilfen", ja = "アシスト" },
 	["toast.assists_full"] = { en = "full", de = "voll", ja = "フル" },
 	["toast.assists_sport"] = { en = "sport", de = "Sport", ja = "スポーツ" },

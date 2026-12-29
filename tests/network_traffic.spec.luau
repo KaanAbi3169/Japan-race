@@ -24,18 +24,39 @@ T.test("a report survives the wire, anything else is refused", function()
 	end
 end)
 
-T.test("only a car that can have been there may hit a vehicle", function()
+local EAST = vector.create(1, 0, 0)
+local NORTH = vector.create(0, 0, -1)
+
+local function body(position: vector, heading: number, speed: number): TrafficReport.Body
+	return {
+		shape = { position = position, heading = heading, halfWidth = 0.9, halfLength = 2.2 },
+		velocity = Footprint.axes(heading) * speed,
+	}
+end
+
+T.test("only a car that touches the vehicle where it can be may hit it", function()
 	local report = { id = 1, position = HERE, heading = 0 }
-	local function ok(vehicle: vector, speed: number, car: vector, carSpeed: number): boolean
-		return TrafficReport.isPlausible(report, vehicle, speed, 4.6, car, carSpeed)
+	local west = -math.pi / 2 -- drives to +X
+	local function ok(vehicle: TrafficReport.Body, car: TrafficReport.Body, others: { Footprint.Footprint }?): boolean
+		return TrafficReport.isPlausible(report, vehicle, car, others or {})
 	end
-	local east = vector.create(1, 0, 0)
-	T.equal(ok(HERE, 0, HERE + east * 4, 0), true)
-	T.equal(ok(HERE + east * 8, 14, HERE + east * 4, 0), true, "it drove on meanwhile")
-	T.equal(ok(HERE + east * 8, 0, HERE + east * 4, 0), false, "a parked one did not")
-	T.equal(ok(HERE, 0, HERE + east * 20, 30), true, "a fast car")
-	T.equal(ok(HERE, 0, HERE + east * 20, 0), false, "a car far away")
-	T.equal(ok(HERE, 0, HERE + east * 300, 80), false)
+	T.equal(ok(body(HERE, 0, 0), body(HERE - NORTH * 6, 0, 10)), true, "from behind into a standing one")
+	T.equal(ok(body(HERE, 0, 10), body(HERE + NORTH * 4.6, 0, 0)), true, "it drives into a standing car")
+	T.equal(ok(body(HERE + NORTH * 7, 0, 14), body(HERE - EAST * 8, west, 20)), true, "it drove on meanwhile")
+	T.equal(ok(body(HERE + EAST * 3, 0, 9), body(HERE + EAST * 1.7, 0.1, 14)), false, "beside its lane")
+	T.equal(ok(body(HERE, 0, 12), body(HERE + EAST * 1.9, 0.15, 15)), true, "side by side")
+	T.equal(ok(body(HERE, 0, 0), body(HERE - EAST * 25, west, 30)), false, "still too far to be there")
+	T.equal(ok(body(HERE, 0, 0), body(HERE - EAST * 14, west, 30)), true, "a fast car")
+	-- What a manipulated client would like
+	T.equal(ok(body(HERE, 0, 10), body(HERE + EAST * 3.5, 0, 0)), false, "it only passes by")
+	T.equal(ok(body(HERE, 0, 0), body(HERE + EAST * 1.8, 0, 0)), false, "nothing moves")
+	T.equal(ok(body(HERE + NORTH * 8, 0, 0), body(HERE - NORTH * 5, 0, 10)), false, "a parked one did not move")
+	T.equal(ok(body(HERE, 1.2, 0), body(HERE - NORTH * 6, 0, 10)), false, "turned across")
+	T.equal(ok(body(HERE + vector.create(0, 6, 0), 0, 5), body(HERE - NORTH * 6, 0, 10)), false, "on the bridge above")
+	local victim = body(HERE + NORTH * 2 + EAST, 0, 0).shape
+	T.equal(ok(body(HERE, 0, 0), body(HERE - NORTH * 6, 0, 10), { victim }), false, "somebody else stands there")
+	victim.position = HERE + NORTH * 6
+	T.equal(ok(body(HERE, 0, 0), body(HERE - NORTH * 6, 0, 10), { victim }), true, "somebody else is close")
 end)
 
 T.test("rectangles touch exactly when they overlap", function()

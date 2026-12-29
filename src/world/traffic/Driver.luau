@@ -28,6 +28,7 @@ local LOOK = 1.4 -- m/s2, deceleration that sets how far a driver looks ahead
 local HOLD = 3 -- m/s2, deceleration a driver accepts to stop for a change of signal
 local LINE_GAP = 0.4 -- m in front of the stop line
 local PASS_SPEED = 5 -- m/s
+local BACK_GAP = 3 -- m to an obstacle, up to which a vehicle rolls back first
 local PASS_WAIT = 3 -- s behind a standing obstacle before passing it
 local REROUTE = 15 -- s of standing before another way is tried
 local TURN_FACTOR = { straight = 1.4, left = 1, right = 0.8, turnaround = 0 } :: { [string]: number }
@@ -171,9 +172,11 @@ local function tryPass(world: World, v: Vehicle, gap: number, obstacles: { Traff
 		end
 	end
 	local back = zone + length + 1.5
-	if gap < 2 or back + 8 > lane.stop then
+	if gap < 2 then
 		return
 	end
+	-- No room to get back before the line: straight on into the junction
+	local through = back + 8 > lane.stop
 	local entry = list.head[segment]
 	while entry ~= 0 do
 		local other = list.vehicle[entry]
@@ -181,6 +184,9 @@ local function tryPass(world: World, v: Vehicle, gap: number, obstacles: { Traff
 			return
 		end
 		entry = list.following[entry]
+	end
+	if through then
+		Junction.ask(world, v, v.at + 1)
 	end
 	if opposite > 0 then
 		local duration = (back - v.s) / (PASS_SPEED * 0.6) + 3
@@ -207,6 +213,9 @@ local function tryPass(world: World, v: Vehicle, gap: number, obstacles: { Traff
 			end
 		end
 	end
+	if through and not Junction.claimAll(world, v, v.at + 1, lane.stop - v.s, obstacles) then
+		return
+	end
 	v.sideGoal = goal
 	v.slope = math.clamp(math.abs(goal - v.side) / math.max(gap - 0.3, 0.5), 0.3, 1)
 	v.passEnd = back
@@ -226,16 +235,34 @@ local function tryPass(world: World, v: Vehicle, gap: number, obstacles: { Traff
 	end
 end
 
+-- Too close behind an obstacle to steer around it: is there room to roll back?
+local function mayBack(world: World, v: Vehicle, gap: number, upTo: number): boolean
+	local rear = v.s - v.body.length
+	if gap > upTo or rear < 1 then
+		return false
+	end
+	local list = world.occupancy
+	local entry = list.head[v.path[v.at]]
+	while entry ~= 0 do
+		if list.vehicle[entry] ~= v and list.rear[entry] < rear and list.front[entry] > rear - 0.8 then
+			return false
+		end
+		entry = list.following[entry]
+	end
+	return true
+end
+
 local function watchPass(world: World, v: Vehicle)
 	if v.sideGoal == 0 then
 		if math.abs(v.side) < 0.1 then
 			v.passEnd = 0
+			Junction.unlock(world, v)
 		end
 		return
 	end
 	local list = world.occupancy
 	local entry = list.head[v.path[v.at]]
-	local needed = false
+	local needed = v.path[v.at] > world.graph.laneCount -- in the junction: up to the planned end
 	while entry ~= 0 do
 		if
 			list.obstacle[entry] > 0
@@ -259,7 +286,10 @@ local function laneFree(world: World, v: Vehicle, target: number): boolean
 	local list = world.occupancy
 	local entry = list.head[target]
 	while entry ~= 0 do
-		if list.vehicle[entry] ~= v then
+		-- What stands at the edge of that lane is no obstacle in it
+		local half = v.body.width / 2 + SIDE_GAP
+		local beside = list.obstacle[entry] > 0 and (list.low[entry] > half or list.high[entry] < -half)
+		if list.vehicle[entry] ~= v and not beside then
 			local speed = list.speed[entry]
 			if list.front[entry] > v.s - v.body.length / 2 then
 				if list.rear[entry] - v.s < 6 + v.speed + math.max(v.speed - speed, 0) * 3 then
@@ -274,20 +304,29 @@ local function laneFree(world: World, v: Vehicle, target: number): boolean
 	return true
 end
 
-local function tryChange(world: World, v: Vehicle, leadGap: number, leadSpeed: number, wanted: number)
+local function tryChange(world: World, v: Vehicle, leadGap: number, leadSpeed: number, wanted: number, blocked: boolean)
 	local graph = world.graph
 	local segment = v.path[v.at]
 	local lane = graph.lanes[segment]
 	if (lane.left == 0 and lane.right == 0) or v.held[v.at + 1] or v.passEnd > 0 then
 		return
 	end
-	if lane.stop - v.s < 45 + 5 * v.speed or v.s < v.body.length + 5 then
+	if v.s < v.body.length + 5 then
+		return
+	end
+	if
+		lane.stop - v.s < 45 + 5 * v.speed
+		and not (blocked and v.speed < 3 and lane.stop - v.s > 6 and leadGap > BACK_GAP)
+	then
 		return
 	end
 	local slow = leadGap < 50 and leadSpeed < wanted - 2.5
 	local target = if slow then (if lane.right > 0 then lane.right else lane.left) else lane.left
 	if target == 0 or (not slow and world.time < v.changeAfter + 8) then
 		return
+	end
+	if world.pledged[target] > 0 and v.s < v.body.length + 60 then
+		return -- somebody is about to come out of the junction onto that lane
 	end
 	if not laneFree(world, v, target) then
 		return
@@ -311,7 +350,7 @@ local function tryChange(world: World, v: Vehicle, leadGap: number, leadSpeed: n
 	v.side, v.sideGoal = shift, 0
 	v.slope = math.clamp(1 / math.max(v.speed, 0.1), 0.06, 0.5)
 	if slow and leadSpeed < 1 then
-		v.slope = math.clamp(math.abs(shift) / math.max(leadGap - 1, 1), v.slope, 0.8)
+		v.slope = math.clamp(math.abs(shift) / math.max(leadGap - 1, 1), v.slope, 1)
 	end
 	v.changeAfter = world.time + 6
 	Driver.planRoute(world, v)
@@ -329,6 +368,8 @@ function Driver.drive(world: World, v: Vehicle, dt: number, obstacles: { Traffic
 
 	if v.passEnd > 0 then
 		watchPass(world, v)
+	elseif v.sole > 0 then
+		Junction.stopAsking(world, v, path[v.at + 1])
 	end
 
 	-- Speed wanted here
@@ -364,17 +405,25 @@ function Driver.drive(world: World, v: Vehicle, dt: number, obstacles: { Traffic
 		end
 	end
 
+	-- Curves on the whole way in sight, whoever drives ahead: it may be gone when they come
+	local reach = length[here] - v.s
+	for k = v.at + 1, #path do
+		if reach > horizon then
+			break
+		end
+		local segment = path[k]
+		local entrySpeed = if segment <= laneCount
+			then graph.lanes[segment].profile[1]
+			else graph.links[segment - laneCount].speed
+		entrySpeed *= math.min(body.corner, 1) * v.pace
+		local ahead = math.max(reach - speed * dt, 0)
+		cap = math.min(cap, math.sqrt(entrySpeed * entrySpeed + 2 * LaneGraph.SLOWING * ahead))
+		reach += length[segment]
+	end
+
 	for k = v.at, #path do
 		local segment = path[k]
 		local current = k == v.at
-		if not current then
-			local entrySpeed = if segment <= laneCount
-				then graph.lanes[segment].profile[1]
-				else graph.links[segment - laneCount].speed
-			entrySpeed *= math.min(body.corner, 1) * v.pace
-			local ahead = math.max(distance - speed * dt, 0)
-			cap = math.min(cap, math.sqrt(entrySpeed * entrySpeed + 2 * LaneGraph.SLOWING * ahead))
-		end
 		local entry = list.head[segment]
 		while entry ~= 0 do
 			if list.vehicle[entry] ~= v and (not current or list.front[entry] > v.s) then
@@ -447,32 +496,35 @@ function Driver.drive(world: World, v: Vehicle, dt: number, obstacles: { Traffic
 				end
 				v.first, v.nextLink, v.toLine = first, link, toLine
 				if v.held[k + 1] then
-					local needs = speed * speed / 2
-					if needs / HOLD <= toLine then
-						-- With somebody in front who does not go, the claim would only keep others out
-						local answer: TrafficTypes.Waiting = if first
-							then Junction.mayEnter(world, v, link, toLine, true, obstacles)
-							else "behind"
-						if answer ~= "none" then
-							Junction.release(world, v, k + 1)
-							v.waiting = answer
-						end
-					elseif needs / (body.brake * 0.8) <= toLine then
-						-- Slower than planned: do not roll over the line after the signal has turned red
-						local node = graph.net.nodes[lane.node]
-						local group = graph.links[link - laneCount].link.signalGroup
-						if
-							(
-								node.control == "signal"
-								and Signals.aspect(world.program, lane.node, group, world.time) == "red"
-							)
-							or (
-								node.control == "level_crossing"
-								and Signals.barrier(world.program, lane.node, world.time) == "closed"
-							)
-						then
-							Junction.release(world, v, k + 1)
-							v.waiting = "signal"
+					-- Passing into a junction it has for itself, it is on the wrong side: on, whatever changes
+					if v.sole == 0 then
+						local needs = speed * speed / 2
+						if needs / HOLD <= toLine then
+							-- With somebody in front who does not go, the claim would only keep others out
+							local answer: TrafficTypes.Waiting = if first
+								then Junction.mayEnter(world, v, link, toLine, true, obstacles)
+								else "behind"
+							if answer ~= "none" then
+								Junction.release(world, v, k + 1)
+								v.waiting = answer
+							end
+						elseif needs / (body.brake * 0.8) <= toLine then
+							-- Slower than planned: do not roll over the line after the signal has turned red
+							local node = graph.net.nodes[lane.node]
+							local group = graph.links[link - laneCount].link.signalGroup
+							if
+								(
+									node.control == "signal"
+									and Signals.aspect(world.program, lane.node, group, world.time) == "red"
+								)
+								or (
+									node.control == "level_crossing"
+									and Signals.barrier(world.program, lane.node, world.time) == "closed"
+								)
+							then
+								Junction.release(world, v, k + 1)
+								v.waiting = "signal"
+							end
 						end
 					end
 				elseif not first then
@@ -542,14 +594,22 @@ function Driver.drive(world: World, v: Vehicle, dt: number, obstacles: { Traffic
 	v.nextSpeed = math.max(result, speed - body.brake * dt, 0)
 
 	-- Decisions for the next steps
+	v.backing = false
+	if leadObstacle > 0 and speed == 0 and v.still > PASS_WAIT and v.passEnd == 0 and v.side ~= v.sideGoal then
+		-- Caught at the corner of an obstacle while changing lanes: back, then steer harder
+		v.slope = 1
+		v.backing = here <= laneCount and mayBack(world, v, leadGap, 2 * BACK_GAP)
+	end
 	if here <= laneCount and v.oldLane == 0 then
 		if leadObstacle > 0 and math.abs(leadSpeed) < 0.5 and speed < 0.3 and v.still > PASS_WAIT then
 			if v.passEnd == 0 and leadGap < 10 then
 				tryPass(world, v, leadGap, obstacles)
+				v.backing = v.backing or (v.passEnd == 0 and speed == 0 and mayBack(world, v, leadGap, BACK_GAP))
 			end
 		end
 		if v.passEnd == 0 and v.side == 0 then
-			tryChange(world, v, leadGap, leadSpeed, wanted)
+			local blocked = leadObstacle > 0 and math.abs(leadSpeed) < 0.5
+			tryChange(world, v, leadGap, leadSpeed, wanted, blocked)
 		end
 		if v.still > REROUTE and v.first and world.time > v.tryRoute and v.waiting ~= "signal" then
 			v.tryRoute = world.time + REROUTE

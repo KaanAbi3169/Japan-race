@@ -41,8 +41,13 @@ it by 0.36 m (hero car) or 0.90 m (bus): a player has to swing out.
 
 * How night, rain and wet roads look, and what recolouring some thousand parts costs on a phone, is unknown.
   **NOT RUN IN STUDIO.**
-* Reference times and prizes of races were computed for a dry road; a race in the rain is harder for the same prize.
-* Terrain, paint and buildings do not look wet. Rain has no sound and tires throw no spray.
+* The reference times of races grow with the water on the road (7 to 12 %), estimated with a point mass, not with drivers.
+  The menu shows the time for a dry road.
+* The terrain beside the road feels wet and does not look wet: in rain grass and gravel lose grip without a sign. Paint and
+  buildings do not look wet either.
+* A gallery looks wet up to the end of its first road facet (30 and 10 m on the pass), although it is dry for the tires
+  after 8 m. Shorter facets at the portals would fix it.
+* Rain has no sound and tires throw no spray.
 * The train and the barriers of the crossings cannot be hit.
 
 ## The district is untested in the engine
@@ -80,6 +85,11 @@ stand-in models terrain only as a height per column. The river leaves the map th
 
 * The hand-over from the client's copy to the server's wreck is tested in the stand-in only: ownership, a possible jump
   of the wreck and the feel of the crash need Roblox Studio with network delay. **NOT RUN IN STUDIO.**
-* A manipulated client can wreck vehicles close to its own car without touching them (at most four per second, eight
-  wrecks in total). It gains nothing by that.
+* A manipulated client can throw a wreck it really hit, for 5 s and about as fast as its own car drove. That is as much
+  harm as ramming with the car itself.
+  That is one throw: it can still jump once by up to 15 m, and being put back does not undo what it pushed.
+* A client that hides its reports drives through traffic, when it is quick. It hurts nobody else by that.
+* About one in 200 honest crash reports is refused; the vehicle then vanishes instead of becoming a wreck.
+* No test shows that the server really passes the wetness to the prizes.
+* No test shows that the server really closes the streets of a race; only the closing itself is tested.
 * Traffic does not yet react to weather.

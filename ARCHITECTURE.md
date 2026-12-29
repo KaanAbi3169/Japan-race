@@ -69,10 +69,15 @@ Economy, checkpoints, results, ownership and persistent damage are always decide
 * Untouched vehicles are not in the server's workspace. `src/client/TrafficLoop.luau` moves solid, anchored copies 0.2 s
   behind the server.
 * **What the driver sees decides.** Just before the own car touches a copy, the copy becomes a loose body with mass, and
-  the client reports id and pose. The server checks distance and speed (`src/network/TrafficReport.luau`), takes the
-  vehicle out of the simulation and spawns a wreck owned by that driver, which replaces the copy. A vehicle the server
-  itself sees touching something becomes a wreck in the same way.
-* Streets of an event are closed from the first entry on its waiting list until the race is over.
+  the client reports id and pose. The server checks that the car touches the vehicle there while one moves against the other and
+  that nobody else stands in it (`src/network/TrafficReport.luau`), takes the vehicle out of the simulation and spawns a
+  wreck, which replaces the copy as soon as its parts have arrived. A vehicle the server itself sees overlapping a car for
+  0.3 s becomes a wreck in the same way: the fallback for a client that reports nothing.
+* The driver's machine moves his wreck for 5 s at most, and only while nobody else is within 8 m. Until then
+  `src/network/WreckGuard.luau` pays its motion from a credit; what no push explains puts the wreck back and gives it to
+  the server.
+* Streets of an event are closed from the first entry on its waiting list until the race is over. For 30 s after a list
+  broke up a new one closes them only from the grid on, so nobody can keep them closed.
 * Poles and housings of signals and crossings are server parts; lenses, barrier arms and the train are local parts that
   follow the shared clock (`src/client/traffic/SignalView.luau`).
 

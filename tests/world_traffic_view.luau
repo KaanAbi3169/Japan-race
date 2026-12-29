@@ -16,7 +16,7 @@ return function(place: any)
 	local function own(name: string): any
 		return client:require(client.game, `@game/StarterPlayer/StarterPlayerScripts/RedlineClient/traffic/{name}`)
 	end
-	local color, material = place.G.Color3, place.G.Enum.Material
+	local material = place.G.Enum.Material
 	local net = load(client, "world/roads/RoadNetwork").build(load(client, "world/roads/FirstDistrict"))
 	local Signals = load(client, "world/traffic/Signals")
 	local Kinds = load(client, "world/traffic/VehicleKinds")

@@ -5,6 +5,7 @@
 	becomes a physical wreck in the workspace that everybody sees, until nobody is near any more.
 ]]
 local Convert = require("@game/ReplicatedStorage/Redline/roblox/Convert")
+local Footprint = require("@game/ReplicatedStorage/Redline/shared/Footprint")
 local Protocol = require("@game/ReplicatedStorage/Redline/network/Protocol")
 local RoadTypes = require("@game/ReplicatedStorage/Redline/world/roads/RoadTypes")
 local Traffic = require("@game/ReplicatedStorage/Redline/world/traffic/Traffic")
@@ -12,9 +13,19 @@ local TrafficBody = require("@game/ReplicatedStorage/Redline/roblox/TrafficBody"
 local TrafficCodec = require("@game/ReplicatedStorage/Redline/world/traffic/TrafficCodec")
 local TrafficReport = require("@game/ReplicatedStorage/Redline/network/TrafficReport")
 local TrafficTypes = require("@game/ReplicatedStorage/Redline/world/traffic/TrafficTypes")
+local WreckGuard = require("@game/ReplicatedStorage/Redline/network/WreckGuard")
 
 export type Driver = { player: Player, root: BasePart, size: vector, id: number }
-type Wreck = { model: Model, root: BasePart, id: number, since: number, size: vector }
+type Wreck = {
+	model: Model,
+	root: BasePart,
+	id: number,
+	since: number,
+	size: vector,
+	owner: Player?, -- whose machine moves it
+	guard: WreckGuard.State,
+	frame: CFrame, -- last pose without objection
+}
 type Fields = {
 	_world: TrafficTypes.World,
 	_remote: UnreliableRemoteEvent,
@@ -33,7 +44,8 @@ local REACH = 420 -- m around a player that he hears of; beyond the despawn dist
 local WRECK_TIME, WRECK_CLEAR = 45, 40 -- s a wreck stays; m without players that let it vanish
 local WRECK_LIMIT = 180 -- s, then it goes in any case
 local WRECK_MAX = 8
-local WRECK_SPEED = 70 -- m/s, faster only a manipulated client moves it
+local OWNER_TIME = 5 -- s the driver who hit it moves the wreck, then the server
+local OWNER_CLEAR = 8 -- m to the car of anybody else; closer the server moves it
 
 function TrafficHost.new(
 	net: RoadTypes.Network,
@@ -63,17 +75,71 @@ local function remove(self: TrafficHost, index: number)
 	wreck.model:Destroy()
 end
 
+local function distance(root: BasePart, position: vector): number
+	return vector.magnitude(Convert.meters(root.Position) - position)
+end
+
+-- The one that is farthest from everybody
+local function makeRoom(self: TrafficHost, drivers: { Driver })
+	local index, most = 1, -1
+	for i, item in self._wrecks do
+		local nearest = math.huge
+		for _, driver in drivers do
+			nearest = math.min(nearest, distance(driver.root, Convert.meters(item.root.Position)))
+		end
+		if nearest > most then
+			index, most = i, nearest
+		end
+	end
+	remove(self, index)
+end
+
+-- A wreck that two drivers can touch, or that moves like none, belongs to the server.
+local function watch(self: TrafficHost, item: Wreck, drivers: { Driver }, now: number, dt: number)
+	local position = Convert.meters(item.root.Position)
+	local pusher, crowded = 0, false
+	for _, driver in drivers do
+		local gap = distance(driver.root, position)
+		if gap < OWNER_CLEAR + item.size.z / 2 then
+			pusher = math.max(pusher, vector.magnitude(Convert.meters(driver.root.AssemblyLinearVelocity)))
+			crowded = crowded or driver.player ~= item.owner
+		end
+	end
+	for _, other in self._wrecks do
+		if other ~= item and distance(other.root, position) < (other.size.z + item.size.z) / 2 + 2 then
+			local passed = WreckGuard.passedOn(vector.magnitude(Convert.meters(other.root.AssemblyLinearVelocity)))
+			pusher = math.max(pusher, passed)
+		end
+	end
+	local speed = vector.magnitude(Convert.meters(item.root.AssemblyLinearVelocity))
+	local fine = WreckGuard.step(item.guard, position, speed, pusher, dt)
+	if item.owner and (not fine or crowded or now - item.since > OWNER_TIME) then
+		item.owner = nil
+		item.root:SetNetworkOwner(nil)
+	end
+	if fine then
+		item.frame = item.model:GetPivot()
+	else
+		item.model:PivotTo(item.frame)
+		item.root.AssemblyLinearVelocity = Vector3.zero
+		item.root.AssemblyAngularVelocity = Vector3.zero
+		item.guard = WreckGuard.new(Convert.meters(item.root.Position), pusher)
+	end
+end
+
 local function wreck(
 	self: TrafficHost,
 	v: TrafficTypes.Vehicle,
 	position: vector,
 	heading: number,
 	velocity: vector,
+	speed: number, -- of the fastest of those that met
 	owner: Player?,
+	drivers: { Driver },
 	now: number
 )
 	if #self._wrecks >= WRECK_MAX then
-		remove(self, 1)
+		makeRoom(self, drivers)
 	end
 	local model = TrafficBody.new(v.kind, v.colour)
 	model:SetAttribute(Protocol.ATTRIBUTE_TRAFFIC, v.id)
@@ -92,10 +158,13 @@ local function wreck(
 		id = v.id,
 		since = now,
 		size = vector.create(body.width, body.height, body.length),
+		owner = owner,
+		guard = WreckGuard.new(Convert.meters(root.Position), speed),
+		frame = model:GetPivot(),
 	})
 end
 
-local function clean(self: TrafficHost, drivers: { Driver }, now: number)
+local function clean(self: TrafficHost, drivers: { Driver }, now: number, dt: number)
 	for i = #self._wrecks, 1, -1 do
 		local item = self._wrecks[i]
 		local root, age = item.root, now - item.since
@@ -103,15 +172,15 @@ local function clean(self: TrafficHost, drivers: { Driver }, now: number)
 			remove(self, i) -- fell out of the world
 			continue
 		end
-		local p, v = root.Position, root.AssemblyLinearVelocity
+		watch(self, item, drivers, now, dt)
+		local p = root.Position
 		local alone = true
 		for _, driver in drivers do
 			if vector.magnitude(Convert.meters(driver.root.Position - p)) < WRECK_CLEAR then
 				alone = false
 			end
 		end
-		local sane = vector.magnitude(Convert.meters(v)) < WRECK_SPEED
-		if not sane or age > WRECK_LIMIT or (age > WRECK_TIME and alone) then
+		if age > WRECK_LIMIT or (age > WRECK_TIME and alone) then
 			remove(self, i)
 		end
 	end
@@ -125,9 +194,9 @@ function TrafficHost.step(self: TrafficHost, sharedTime: number, now: number, dt
 	end
 	local elapsed = self._since
 	self._since = 0
-	clean(self, drivers, now)
+	clean(self, drivers, now, elapsed)
 	local viewers: { vector }, obstacles: { TrafficTypes.Obstacle } = {}, {}
-	local byId: { [number]: Player } = {}
+	local byId: { [number]: Driver } = {}
 	local function add(root: BasePart, size: vector, id: number?)
 		local look = root.CFrame.LookVector
 		table.insert(obstacles, {
@@ -141,7 +210,7 @@ function TrafficHost.step(self: TrafficHost, sharedTime: number, now: number, dt
 	end
 	for _, driver in drivers do
 		table.insert(viewers, Convert.meters(driver.root.Position))
-		byId[driver.id] = driver.player
+		byId[driver.id] = driver
 		add(driver.root, driver.size, driver.id)
 	end
 	for _, item in self._wrecks do
@@ -150,29 +219,84 @@ function TrafficHost.step(self: TrafficHost, sharedTime: number, now: number, dt
 	Traffic.step(self._world, sharedTime, elapsed, viewers, obstacles)
 	for _, event in self._world.events do
 		local v = event.vehicle
-		local owner = if event.obstacleId then byId[event.obstacleId] else nil
-		wreck(self, v, v.position, v.heading, event.velocity, owner, now)
+		local driver = if event.obstacleId then byId[event.obstacleId] else nil
+		local own = if driver then vector.magnitude(Convert.meters(driver.root.AssemblyLinearVelocity)) else 0
+		local speed = math.max(own, v.speed, vector.magnitude(event.velocity))
+		wreck(
+			self,
+			v,
+			v.position,
+			v.heading,
+			event.velocity,
+			speed,
+			if driver then driver.player else nil,
+			drivers,
+			now
+		)
 	end
 	for i, driver in drivers do
 		self._remote:FireClient(driver.player, TrafficCodec.encode(sharedTime, self._world.vehicles, viewers[i], REACH))
 	end
 end
 
+local function shapeOf(driver: Driver): Footprint.Footprint
+	local look = driver.root.CFrame.LookVector
+	return {
+		position = Convert.meters(driver.root.Position),
+		heading = math.atan2(-look.X, -look.Z),
+		halfWidth = driver.size.x / 2,
+		halfLength = driver.size.z / 2,
+	}
+end
+
 -- The driver's screen shows a collision. True when the vehicle is a wreck now.
-function TrafficHost.report(self: TrafficHost, payload: unknown, driver: Driver, carSpeed: number, now: number): boolean
+function TrafficHost.report(
+	self: TrafficHost,
+	payload: unknown,
+	driver: Driver,
+	carSpeed: number, -- highest of the last moment
+	drivers: { Driver },
+	now: number
+): boolean
 	local report = TrafficReport.decode(payload)
 	if not report then
 		return false
 	end
 	for _, v in self._world.vehicles do
 		if v.id == report.id then
-			local car = Convert.meters(driver.root.Position)
-			if not TrafficReport.isPlausible(report, v.position, v.speed, v.body.length, car, carSpeed) then
+			local vehicle: TrafficReport.Body = {
+				shape = {
+					position = v.position,
+					heading = v.heading,
+					halfWidth = v.body.width / 2,
+					halfLength = v.body.length / 2,
+				},
+				velocity = Footprint.axes(v.heading) * v.speed,
+			}
+			local others: { Footprint.Footprint } = {}
+			for _, other in drivers do
+				if other.player ~= driver.player then
+					table.insert(others, shapeOf(other))
+				end
+			end
+			local car: TrafficReport.Body =
+				{ shape = shapeOf(driver), velocity = Convert.meters(driver.root.AssemblyLinearVelocity) }
+			if not TrafficReport.isPlausible(report, vehicle, car, others) then
 				return false
 			end
-			local forward = vector.create(-math.sin(report.heading), 0, -math.cos(report.heading))
+			local forward = Footprint.axes(report.heading)
 			Traffic.release(self._world, v.id)
-			wreck(self, v, report.position, report.heading, forward * v.speed, driver.player, now)
+			wreck(
+				self,
+				v,
+				report.position,
+				report.heading,
+				forward * v.speed,
+				math.max(carSpeed, v.speed),
+				driver.player,
+				drivers,
+				now
+			)
 			return true
 		end
 	end

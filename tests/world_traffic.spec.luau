@@ -4,6 +4,7 @@
 -- world_traffic_events.spec. Wire format: world_traffic_codec.spec.
 local Check = require("./world_traffic_check")
 local FirstDistrict = require("../src/world/roads/FirstDistrict")
+local Junction = require("../src/world/traffic/Junction")
 local LaneGraph = require("../src/world/traffic/LaneGraph")
 local RoadClasses = require("../src/world/roads/RoadClasses")
 local RoadNetwork = require("../src/world/roads/RoadNetwork")
@@ -352,6 +353,243 @@ T.test("an equal junction lets the vehicle from the left go first", function()
 		end
 	end
 	T.truthy(checked >= 4)
+end)
+
+local function send(graph: LaneGraph.LaneGraph, v: Traffic.Vehicle, movement: string): number
+	local lane = v.path[v.at]
+	for _, link in graph.lanes[lane].next do
+		if graph.links[link - graph.laneCount].link.movement == movement then
+			v.path, v.held = { lane, link }, { false, false }
+			return link
+		end
+	end
+	error(`no way {movement}`)
+end
+
+T.test("priority junction: the side road waits, the main road does not slow down for it", function()
+	local graph = LaneGraph.new(net)
+	local tried, waited = 0, 0
+	for _, node in net.nodes do
+		if node.control ~= "priority" then
+			continue
+		end
+		for mainLane, a in graph.lanes do
+			for sideLane, b in graph.lanes do
+				if a.node ~= node.index or b.node ~= node.index or not a.used or not b.used then
+					continue
+				end
+				local mainLink, sideLink = 0, 0
+				for _, m in a.next do
+					for _, s in b.next do
+						local x, y = graph.links[m - graph.laneCount], graph.links[s - graph.laneCount]
+						if x.link.rank < y.link.rank and x.link.movement == "straight" and x.conflictsWith[s] then
+							mainLink, sideLink = m, s
+						end
+					end
+				end
+				if mainLink == 0 or a.stop < 60 or b.stop < 60 then
+					continue
+				end
+				for shift = 0, 1 do
+					local world = Traffic.new(net, { cap = 0, seed = node.index + shift })
+					-- First in the list and in reach of the line first: only the signs are against it
+					local side = assert(Traffic.place(world, sideLane, b.stop - 26, 1, 5))
+					local main = assert(Traffic.place(world, mainLane, a.stop - 46 - 6 * shift, 1, 9))
+					side.path, side.held = { sideLane, sideLink }, { false, false }
+					main.path, main.held = { mainLane, mainLink }, { false, false }
+					local first: Traffic.Vehicle? = nil
+					for i = 1, 300 do
+						Traffic.step(world, i * 0.1, 0.1, { node.position }, {})
+						T.truthy(first or main.waiting ~= "yield", `{node.id}: the main road gives way`)
+						if not first then
+							first = if main.path[main.at] ~= mainLane
+								then main
+								elseif side.path[side.at] ~= sideLane then side
+								else nil
+							waited += if side.waiting == "yield" then 1 else 0
+						end
+					end
+					T.truthy(first == main, `{node.id}: the side road goes first`)
+					T.truthy(side.path[side.at] ~= sideLane, `{node.id}: the side road goes afterwards`)
+					tried += 1
+				end
+			end
+		end
+	end
+	print(`        {tried} pairs`)
+	T.truthy(tried > 20 and waited > tried)
+end)
+
+T.test("green signal: whoever turns right lets the oncoming traffic pass", function()
+	local graph = LaneGraph.new(net)
+	local program = Signals.new(net)
+	local node = net.nodeById.shrine
+	local tried = 0
+	for rightLane, a in graph.lanes do
+		for onLane, b in graph.lanes do
+			if a.node ~= node.index or b.node ~= node.index or not a.used or not b.used or a == b then
+				continue
+			end
+			local turn, on = 0, 0
+			for _, link in a.next do
+				turn = if graph.links[link - graph.laneCount].link.movement == "right" then link else turn
+			end
+			for _, link in b.next do
+				on = if graph.links[link - graph.laneCount].link.movement == "straight" then link else on
+			end
+			if turn == 0 or on == 0 then
+				continue
+			end
+			local x, y = graph.links[turn - graph.laneCount], graph.links[on - graph.laneCount]
+			if x.link.signalGroup ~= y.link.signalGroup or not x.conflictsWith[on] then
+				continue
+			end
+			local start = 0
+			while true do
+				local aspect, left = Signals.aspect(program, node.index, x.link.signalGroup, start)
+				if aspect == "green" and left > 16 then
+					break
+				end
+				start += 0.5
+			end
+			local world = Traffic.new(net, { cap = 0 })
+			local turning = assert(Traffic.place(world, rightLane, a.stop - 26, 1, 5))
+			local oncoming = assert(Traffic.place(world, onLane, b.stop - 46, 1, 8))
+			T.equal(send(graph, turning, "right"), turn)
+			T.equal(send(graph, oncoming, "straight"), on)
+			local gone = false
+			for i = 1, 300 do
+				Traffic.step(world, start + i * 0.1, 0.1, { node.position }, {})
+				gone = gone or oncoming.path[oncoming.at] ~= onLane
+				T.truthy(gone or turning.path[turning.at] == rightLane, "it turns in front of the oncoming vehicle")
+				T.truthy(gone or oncoming.waiting ~= "yield", "the oncoming vehicle gives way")
+			end
+			T.truthy(gone)
+			tried += 1
+		end
+	end
+	T.truthy(tried >= 2, `{tried} pairs`)
+end)
+
+T.test("patience: it does not wait forever for somebody who has priority but does not go", function()
+	local graph = LaneGraph.new(net)
+	local node = net.nodeById.street_middle
+	local tried = 0
+	for i, lane in graph.lanes do
+		for k, other in graph.lanes do
+			if lane.node ~= node.index or other.node ~= node.index or not lane.used or not other.used or i == k then
+				continue
+			end
+			local world = Traffic.new(net, { cap = 0 })
+			local v = assert(Traffic.place(world, i, lane.stop - 1, 1, 0))
+			local w = assert(Traffic.place(world, k, other.stop - 1, 1, 0))
+			local link, way = send(graph, v, "straight"), send(graph, w, "straight")
+			-- w stands first in line and waits for a third one
+			w.first, w.nextLink, w.toLine, w.waiting = true, way, 1, "yield"
+			local function answer(still: number): string
+				v.still, w.still = still, still + 1
+				return Junction.mayEnter(world, v, link, 1, false, {})
+			end
+			if answer(0) == "yield" then
+				T.equal(answer(v.patience - 0.1), "yield")
+				T.equal(answer(v.patience + 0.1), "none")
+				tried += 1
+			end
+		end
+	end
+	T.truthy(tried >= 4, `{tried} pairs`)
+end)
+
+T.test("a vehicle that slows down for its turn does not roll over the line at red", function()
+	local graph = LaneGraph.new(net)
+	local crossed, stopped = 0, 0
+	for i, lane in graph.lanes do
+		if net.nodes[lane.node].control ~= "signal" or not lane.used or lane.stop < 200 then
+			continue
+		end
+		for _, link in lane.next do
+			local data = graph.links[link - graph.laneCount]
+			if data.link.movement == "straight" then
+				continue
+			end
+			for offset = 0, 7.75, 0.25 do
+				local world = Traffic.new(net, { cap = 0, seed = 2 })
+				local v = assert(Traffic.place(world, i, lane.stop - 110, 2))
+				v.path, v.held = { i, link }, { false, false }
+				-- The signal changes while it comes near
+				local start = 0
+				while Signals.aspect(world.program, lane.node, data.link.signalGroup, start) ~= "amber" do
+					start += 0.1
+				end
+				start -= offset + 2
+				for n = 1, 160 do
+					local time = start + n * 0.1
+					Traffic.step(world, time, 0.1, { v.position }, {})
+					if v.path[v.at] == i and v.s < lane.stop then
+						continue
+					end
+					T.truthy(
+						Signals.aspect(world.program, lane.node, data.link.signalGroup, time) ~= "red",
+						`{net.nodes[lane.node].id}: over the line at red`
+					)
+					crossed += 1
+					break
+				end
+				stopped += if v.path[v.at] == i and v.s < lane.stop then 1 else 0
+			end
+		end
+	end
+	print(`        {crossed} crossed, {stopped} stopped`)
+	T.truthy(crossed > 20 and stopped > 20)
+end)
+
+T.test("a claim from the green phase is worth nothing at red, as long as the brakes can still stop it", function()
+	local graph = LaneGraph.new(net)
+	local tried = 0
+	for i, lane in graph.lanes do
+		if net.nodes[lane.node].control ~= "signal" or not lane.used or lane.stop < 100 then
+			continue
+		end
+		local world = Traffic.new(net, { cap = 0 })
+		local v = assert(Traffic.place(world, i, lane.stop - 12, 2))
+		local link = v.path[2]
+		local group = graph.links[link - graph.laneCount].link.signalGroup
+		local start = 0
+		for _, aspect in { "amber", "red" } do
+			while Signals.aspect(world.program, lane.node, group, start) ~= aspect do
+				start += 0.1
+			end
+		end
+		-- 10 m/s, 12 m before the line: too late for 3 m/s2, early enough for its brakes (4.2 m/s2)
+		v.speed = 10
+		Junction.claim(world, v, 2)
+		for n = 1, 60 do
+			Traffic.step(world, start + n * 0.1, 0.1, { v.position }, {})
+			T.truthy(v.path[v.at] == i and v.s < lane.stop, `{net.nodes[lane.node].id}: over the line at red`)
+		end
+		T.equal(world.claims[link], 0)
+		tried += 1
+	end
+	T.truthy(tried >= 20, `{tried} lanes`)
+end)
+
+T.test("nobody brakes hard without a reason: curves are seen behind the vehicle ahead", function()
+	for _, place in { TOWN, FOOTHILL } do
+		local world = Traffic.new(net, { seed = 1, cap = 24, perPlayer = 24 })
+		local hard = 0
+		local before: { [Traffic.Vehicle]: number } = {}
+		for i = 1, 18000 do
+			Traffic.step(world, 1000 + i * 0.1, 0.1, { place }, {})
+			for _, v in world.vehicles do
+				-- The signal may turn red for somebody slower than planned
+				if v.accel < -4 and (before[v] or 0) >= -4 and v.waiting ~= "signal" then
+					hard += 1
+				end
+				before[v] = v.accel
+			end
+		end
+		T.truthy(hard <= 2, `{hard} times harder than 4 m/s2 in 12 vehicle hours`)
+	end
 end)
 
 T.test("same seed, same traffic; another seed, other traffic", function()

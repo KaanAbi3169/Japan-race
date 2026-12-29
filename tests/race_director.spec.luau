@@ -2,6 +2,7 @@
 local Director = require("../src/race/Director")
 local Events = require("../src/race/Events")
 local Race = require("../src/race/Race")
+local Rewards = require("../src/race/Rewards")
 local T = require("./support/T")
 local World = require("../src/world/World")
 local Track = require("../src/world/Track")
@@ -20,6 +21,7 @@ type Player = {
 	fails: string?,
 	heard: number,
 }
+local wetness = 0
 local function stage(): (Director.Director, { [string]: Player }, { string })
 	local reports: { string } = {}
 	local players: { [string]: Player } = {}
@@ -44,6 +46,9 @@ local function stage(): (Director.Director, { [string]: Player }, { string })
 				error("grid")
 			end
 			players[id].position, players[id].held = place.position, greenAt
+		end,
+		wetness = function()
+			return wetness
 		end,
 		position = function(id)
 			return players[id].position
@@ -101,6 +106,65 @@ T.test("alone: waiting list, grid, race, prize", function()
 	T.truthy(p.a.paid > 15000 and p.a.paid < 30000, `{p.a.paid}`)
 	T.equal(director:isBusy("a"), false)
 	T.equal(director:enter("a", "quarter_mile", 41), nil)
+end)
+
+T.test("coming and going does not keep the streets closed", function()
+	local director = stage()
+	local closed, total = 0, 0
+	for i = 0, 600 do
+		if i % 7 == 0 then
+			director:leave("a", i)
+			T.equal(director:enter("a", "quarter_mile", i), nil)
+		end
+		director:step(i)
+		closed += #director:running()
+		total += 1
+	end
+	T.truthy(closed < total * 0.3, `{closed} of {total}`)
+	-- Who stays gets the race, with closed streets from the grid on
+	for i = 1, 10 do
+		director:step(600 + i)
+	end
+	T.equal(#director:running(), 1)
+end)
+
+T.test("who never drives off cannot keep the streets closed", function()
+	local director = stage()
+	local closed, total, refused = 0, 0, 0
+	for i = 0, 6000 do
+		local now = i / 10
+		if not director:isBusy("a") and director:enter("a", "quarter_mile", now) == "event_pause" then
+			refused += 1
+		end
+		director:step(now)
+		closed += #director:running()
+		total += 1
+	end
+	T.truthy(refused > 0 and closed < total * 0.35, `{closed} of {total}`)
+end)
+
+T.test("rain: the reference time follows the water on the road during the race", function()
+	local world = World.load("district")
+	for _, event in Events.list(world) do
+		local class = event.classes.C
+		local dry, soaked = Rewards.reference(class, 0), Rewards.reference(class, 1)
+		T.truthy(soaked > dry * 1.05 and soaked < dry * 1.15, event.id)
+	end
+	local event = EVENTS[1]
+	local class = event.classes.E
+	local function prize(level: number): number
+		wetness = level
+		class.wetLoss = 0.1
+		local director, p = stage()
+		director:enter("a", event.id, 0)
+		run(director, p, 0, 9, {})
+		run(director, p, 9, 40, { a = 21 })
+		wetness, class.wetLoss = 0, nil
+		T.equal(p.a.last.status, "finished")
+		return p.a.paid
+	end
+	local dry, half, soaked = prize(0), prize(0.5), prize(1)
+	T.truthy(dry > 0 and half > dry and soaked > half, `{dry} {half} {soaked}`)
 end)
 
 T.test("a field: places, latecomers and different lanes", function()

@@ -44,7 +44,13 @@ local Traffic = {}
 local MAX_STEP = 0.1 -- s, longer steps are divided
 local MAX_TIME = 0.5 -- s, simulated at most per call
 local TOUCH = 0.1 -- m, boxes this close count as touching
+local SWEEP = 2 -- m of relative motion between two samples of the hit test
+local CONTACT_STEPS, CONTACT_TIME = 3, 0.29 -- overlap with a car that has an id: steps in a row, s
 local HIT_SPEED = 1 -- m/s, closing speed below which contact is no hit
+local BACK_SPEED = 0.6 -- m/s
+local TURN_RADIUS = 4 -- m, tightest turn while steering around something
+local SIDE_ACCEL = 3 -- m/s2 while changing lanes
+local JUMP = 5 -- s, leap of the shared clock from which on unseen vehicles start afresh
 local BLOCKING_ARMS = 2 -- closed arms from which on a race passes through a junction
 
 function Traffic.new(net: RoadTypes.Network, options: Options?): World
@@ -74,6 +80,7 @@ function Traffic.new(net: RoadTypes.Network, options: Options?): World
 		occupancy = Occupancy.new(graph.count),
 		claims = table.create(graph.count, 0),
 		pledged = table.create(graph.laneCount, 0),
+		sole = {},
 		closed = {},
 		anyClosed = false,
 		blockedNode = {},
@@ -167,11 +174,7 @@ end
 local function setPose(graph: LaneGraph.LaneGraph, v: Vehicle)
 	local body = v.body
 	local overhang = (body.length - body.wheelbase) / 2
-	local lead = 0
-	if v.side ~= v.sideGoal then
-		-- While steering sideways the front axle is ahead of the rear one
-		lead = math.sign(v.sideGoal - v.side) * math.min(v.slope * body.wheelbase / 2, math.abs(v.sideGoal - v.side))
-	end
+	local lead = v.lead
 	local front, up = axle(graph, v, overhang, v.side + lead)
 	local rear = axle(graph, v, overhang + body.wheelbase, v.side - lead)
 	local d = front - rear
@@ -191,13 +194,16 @@ local function move(world: World, v: Vehicle, dt: number)
 	v.accel = (v.nextSpeed - before) / dt
 	v.speed = v.nextSpeed
 	v.still = if v.speed > 0.6 then 0 else v.still + dt
-	v.s += way
+	v.s += if v.backing and way == 0 then -BACK_SPEED * dt else way
 	while v.s > length[v.path[v.at]] do
 		if v.at + 1 > #v.path then
 			v.s = length[v.path[v.at]]
 			break
 		end
 		v.s -= length[v.path[v.at]]
+		if v.passEnd > 0 then
+			v.passEnd = math.max(v.passEnd - length[v.path[v.at]], 0.01) -- on into the junction
+		end
 		if v.held[v.at] and v.path[v.at] > graph.laneCount then
 			Junction.entered(world, v, v.at)
 		end
@@ -217,6 +223,12 @@ local function move(world: World, v: Vehicle, dt: number)
 		table.remove(v.held, 1)
 		v.at -= 1
 	end
+	-- Sideways: the front axle goes first. A vehicle turns no faster than its steering and its tires allow.
+	local wheelbase = v.body.wheelbase
+	local rest = v.sideGoal - v.side
+	local lead = math.sign(rest) * math.min(v.slope * wheelbase / 2, math.abs(rest))
+	local turn = math.min(way / TURN_RADIUS, SIDE_ACCEL * dt / math.max(v.speed, 1)) * wheelbase / 2
+	v.lead = math.clamp(lead, v.lead - turn, v.lead + turn)
 	if v.side ~= v.sideGoal then
 		local change = v.slope * way
 		v.side = if v.side < v.sideGoal
@@ -291,7 +303,27 @@ local function release(world: World, index: number, obstacle: number, o: Obstacl
 	})
 end
 
+-- An obstacle with an id is a car whose own screen reports what it hits; there the traffic is a little behind this
+-- one, and a near miss here may be a clear miss there. So only a lasting overlap counts.
+local function lasting(v: Vehicle, id: number, speed: number, dt: number): boolean
+	local known = v.contact
+	local contact: TrafficTypes.Contact = if known and known.id == id
+		then known
+		else { id = id, steps = 0, seconds = 0, hard = false, seen = true }
+	v.contact = contact
+	contact.steps += 1
+	contact.seconds += dt
+	contact.hard = contact.hard or speed >= HIT_SPEED
+	contact.seen = true
+	return contact.hard and contact.steps >= CONTACT_STEPS and contact.seconds > CONTACT_TIME
+end
+
 local function findHits(world: World, obstacles: { Obstacle }, dt: number)
+	for _, v in world.vehicles do
+		if v.contact then
+			v.contact.seen = false
+		end
+	end
 	for i, o in obstacles do
 		if not Occupancy.valid(o) then
 			continue
@@ -301,25 +333,45 @@ local function findHits(world: World, obstacles: { Obstacle }, dt: number)
 			local v = world.vehicles[n]
 			local body = v.body
 			local d = o.position - v.position
-			local reach = length + width + body.length
+			local reach = length + width + body.length + vector.magnitude(o.velocity) * dt
 			if d.x * d.x + d.z * d.z > (reach + 6) * (reach + 6) or math.abs(d.y) > 2.5 then
 				continue
 			end
 			local fx, fz = -math.sin(v.heading), -math.cos(v.heading)
 			local rx, rz = o.velocity.x - fx * v.speed, o.velocity.z - fz * v.speed
-			-- Only what approaches is a hit, and what will touch before the next step already counts
-			local closing = -(d.x * rx + d.z * rz) / math.max(math.sqrt(d.x * d.x + d.z * d.z), 0.1)
-			if closing < HIT_SPEED then
+			local speed = math.sqrt(rx * rx + rz * rz)
+			local aw, al = body.width / 2, body.length / 2
+			if o.id then
+				if touching(v.position, fx, fz, aw, al, o.position, ox, oz, width, length) then
+					if lasting(v, o.id, speed, dt) then
+						release(world, n, i, o)
+					end
+				end
 				continue
 			end
-			local soon = o.position + vector.create(rx, 0, rz) * (dt * 0.5)
-			local aw, al = body.width / 2 + TOUCH, body.length / 2 + TOUCH
-			if
-				touching(v.position, fx, fz, aw, al, o.position, ox, oz, width, length)
-				or touching(v.position, fx, fz, aw, al, soon, ox, oz, width, length)
-			then
-				release(world, n, i, o)
+			if speed < HIT_SPEED then
+				continue
 			end
+			-- What will touch before the next step already counts. With long steps it may have passed right through.
+			local travel = speed * dt
+			local from = if travel > SWEEP then -1 else 0
+			local samples = math.ceil((0.5 - from) * travel / SWEEP) + 1
+			for k = 0, samples do
+				local shift = dt * (from + (0.5 - from) * k / samples)
+				local x, z = d.x + rx * shift, d.z + rz * shift
+				local at = v.position + vector.create(x, 0, z)
+				-- Overlap is contact wherever the centres are; beside each other only what approaches is
+				local margin = if x * rx + z * rz < 0 then TOUCH else 0
+				if touching(v.position, fx, fz, aw + margin, al + margin, at, ox, oz, width, length) then
+					release(world, n, i, o)
+					break
+				end
+			end
+		end
+	end
+	for _, v in world.vehicles do
+		if v.contact and not v.contact.seen then
+			v.contact = nil
 		end
 	end
 end
@@ -365,10 +417,11 @@ function Traffic.step(world: World, time: number, dt: number, viewers: { vector 
 	local parts = math.ceil(dt / MAX_STEP - 1e-9)
 	local h = dt / parts
 	local list, graph = world.occupancy, world.graph
+	local jumped = world.time > 0 and math.abs(time - dt - world.time) > JUMP
 	for part = 1, parts do
 		world.time = time - dt + part * h
 		if part == 1 then
-			Population.cull(world, viewers)
+			Population.cull(world, viewers, jumped)
 		end
 		Occupancy.clear(list)
 		for _, v in world.vehicles do

@@ -90,6 +90,76 @@ T.test("a parked car is passed on a two-lane road, on the bypass and in a street
 	end
 end)
 
+T.test("a car parked right before the stop line is passed as well, alone and in traffic", function()
+	local runs, longestWait = 0, 0
+	for _, road in { "riverside", "bypass", "station_street", "station_avenue", "west_street" } do
+		local lane = longest(road)
+		for _, before in { 4, 5, 10, 16, 20, 30 } do
+			local s = graph.lanes[lane].stop - before
+			local o = carOn(lane, s, 0)
+			-- Alone
+			local world = Traffic.new(net, { cap = 0, seed = before })
+			local v = assert(Traffic.place(world, lane, s - 45, 2, 8))
+			local r = Check.new()
+			local seconds = 0
+			while v.path[v.at] == lane and v.s < s + 3 and seconds < 120 do
+				seconds += 0.1
+				Check.step(r, world, seconds, 0.1, { o.position }, { o })
+				noContact(world, { o })
+			end
+			T.truthy(seconds < 120, `{road}: stuck behind a car {before} m before the line`)
+			local back = false
+			for i = 1, 100 do
+				Check.step(r, world, seconds + i * 0.1, 0.1, { o.position }, { o })
+				noContact(world, { o })
+				back = back or (v.side == 0 and v.passEnd == 0)
+			end
+			T.truthy(back, `{road}: back in its lane`)
+			T.equal(next(world.sole), nil, "the junction is open to others again")
+			clean(r, `{road} {before} m`)
+			runs += 1
+		end
+		-- In traffic: whoever comes to it gets away again
+		local o = carOn(lane, graph.lanes[lane].stop - 6, 0)
+		local world = Traffic.new(net, { seed = 3 })
+		local r = Check.new()
+		local gone = 0
+		local on: { [Traffic.Vehicle]: boolean } = {}
+		for i = 1, 6000 do
+			Check.step(r, world, i * 0.1, 0.1, { o.position }, if i > 1 then { o } else {})
+			for _, v in world.vehicles do
+				local here = v.path[v.at] == lane
+				if here and v.blockedBy > 0 then
+					longestWait = math.max(longestWait, v.still)
+				end
+				gone += if on[v] and not here then 1 else 0
+				on[v] = here
+			end
+		end
+		T.truthy(gone > 2, `{road}: only {gone} got past in ten minutes`)
+		clean(r, `{road} in traffic`)
+	end
+	print(`        {runs} places, longest wait behind the car in traffic {longestWait // 1} s`)
+	T.truthy(longestWait < 120, `{longestWait} s behind the parked car`)
+end)
+
+T.test("steering out turns the vehicle smoothly", function()
+	for _, road in { "riverside", "west_street", "bypass" } do
+		local lane = longest(road)
+		local s = graph.length[lane] / 2
+		local o = carOn(lane, s, 0)
+		local world = Traffic.new(net, { cap = 0 })
+		local v = assert(Traffic.place(world, lane, s - 45, 2, 8))
+		for i = 1, 400 do
+			local before = v.heading
+			Traffic.step(world, i * 0.1, 0.1, { o.position }, { o })
+			local turned = math.abs((v.heading - before + math.pi) % (2 * math.pi) - math.pi)
+			T.truthy(turned <= math.rad(1) + v.speed * 0.1 / 3.5, `{road}: {math.deg(turned)} deg at {v.speed} m/s`)
+		end
+		T.truthy(v.path[v.at] ~= lane or v.s > s, "it has passed")
+	end
+end)
+
 T.test("no passing where the road is too narrow; the queue dissolves when the car leaves", function()
 	local lane = longest("alley_west")
 	local s = graph.length[lane] / 2
@@ -202,6 +272,7 @@ T.test("an obstacle appears: full braking within the limit, or a hit where physi
 			local v = assert(Traffic.place(world, lane, 300, kind, 11))
 			T.near(v.speed, 11, 0.01)
 			local o = carOn(lane, 300 + room + 2.3, 0)
+			o.id = nil -- counts at once
 			local r = Check.new()
 			local hit, hardest = nil :: Traffic.HitEvent?, 0
 			for i = 1, 200 do
@@ -223,7 +294,6 @@ T.test("an obstacle appears: full braking within the limit, or a hit where physi
 				T.truthy(hardest > 0.85 * v.body.brake, "brakes with everything it has")
 				assert(hit, `{v.body.id} cannot stop in 6 m`)
 				T.equal(hit.id, v.id)
-				T.equal(hit.obstacleId, 77)
 				local rest = math.sqrt(11 * 11 - 2 * v.body.brake * room)
 				T.near(vector.magnitude(hit.velocity), rest, 1.8, "speed at the impact")
 				T.near(vector.magnitude(hit.closing), vector.magnitude(hit.velocity), 1e-3)
@@ -244,6 +314,7 @@ T.test("a player rams a waiting car: one event, the place counts until the body 
 		events += #world.events
 		if #world.events > 0 then
 			T.equal(world.events[1].id, v.id)
+			T.equal(world.events[1].obstacleId, 77)
 			T.truthy(vector.magnitude(world.events[1].closing) > 15)
 		end
 	end
@@ -260,6 +331,69 @@ T.test("a player rams a waiting car: one event, the place counts until the body 
 	T.truthy(Traffic.release(world, world.vehicles[1].id))
 	T.equal(#world.vehicles, 0)
 	T.truthy(not Traffic.release(world, 200))
+end)
+
+T.test("sideswipe: the side of a bus counts although the centre of the faster car is already past", function()
+	local lane = longest("riverside")
+	local world = Traffic.new(net, { cap = 0 })
+	local bus = assert(Traffic.place(world, lane, 300, 5, 10))
+	Traffic.step(world, 0.1, 0.1, { bus.position }, {})
+	local forward = vector.create(-math.sin(bus.heading), 0, -math.cos(bus.heading))
+	local right = vector.create(-forward.z, 0, forward.x)
+	-- 1.2 m ahead of the middle of the bus after the step, 0.15 m into its side, pulling away at 5 m/s
+	local o: Traffic.Obstacle = {
+		position = bus.position + forward * (1 + 1.2) + right * (bus.body.width / 2 + CAR.x / 2 - 0.15),
+		velocity = forward * 15,
+		size = CAR,
+		heading = bus.heading,
+	}
+	Traffic.step(world, 0.2, 0.1, { bus.position }, { o })
+	T.equal(#world.events, 1)
+	T.equal(world.events[1].id, bus.id)
+	-- The same beside it, with 0.2 m between them, is none
+	world = Traffic.new(net, { cap = 0 })
+	bus = assert(Traffic.place(world, lane, 300, 5, 10))
+	Traffic.step(world, 0.1, 0.1, { bus.position }, {})
+	o.position += right * 0.35
+	Traffic.step(world, 0.2, 0.1, { bus.position }, { o })
+	T.equal(#world.events, 0)
+end)
+
+T.test("a car with an id: only an overlap of 0.3 s counts, a wreck counts at once", function()
+	local lane = longest("riverside")
+	-- Steps of overlap, step length, does it have an id -> hit?
+	for _, case in
+		{
+			{ 2, 0.1, true, false },
+			{ 3, 0.1, true, true },
+			{ 4, 0.05, true, false },
+			{ 6, 0.05, true, true },
+			{ 1, 0.1, false, true },
+		} :: { { any } }
+	do
+		local steps: number, dt: number, named: boolean, hit: boolean = case[1], case[2], case[3], case[4]
+		local world = Traffic.new(net, { cap = 0 })
+		local v = assert(Traffic.place(world, lane, 300, 2, 10))
+		local events = 0
+		for i = 1, steps do
+			local forward = vector.create(-math.sin(v.heading), 0, -math.cos(v.heading))
+			local o: Traffic.Obstacle = {
+				id = if named then 5 else nil,
+				position = v.position + forward * 3,
+				velocity = forward * 4,
+				size = CAR,
+				heading = v.heading,
+			}
+			Traffic.step(world, i * dt, dt, { v.position }, { o })
+			events += #world.events
+		end
+		T.equal(events > 0, hit, `{steps} steps of {dt} s, id {named}`)
+		-- A gap starts the count again
+		if not hit then
+			Traffic.step(world, 10, dt, { v.position }, {})
+			T.equal(v.contact, nil)
+		end
+	end
 end)
 
 T.test("nobody pulls out in front of a fast player on the main road", function()
@@ -407,7 +541,15 @@ T.test("players drive through the town at speed: the others stay in order", func
 end)
 
 T.test("closed roads drain, stay empty and fill again", function()
+	-- The long bypass of the river sprint empties through a junction where it has to give way: several seeds
+	local runs: { { any } } = {}
 	for _, plan in net.plan.routes do
+		for _, seed in if plan.id == "river_sprint" then { 7, 26, 28, 29, 31 } else { 7 } do
+			table.insert(runs, { plan, seed })
+		end
+	end
+	for _, run in runs do
+		local plan, seed = run[1], run[2]
 		local route = Routes.build(net, plan)
 		local edges, closed = {}, {}
 		for i, leg in route.legs do
@@ -419,7 +561,7 @@ T.test("closed roads drain, stay empty and fill again", function()
 			arms[net.edges[edge].from] += 1
 			arms[net.edges[edge].to] += 1
 		end
-		local world = Traffic.new(net, { seed = 7, cap = 40, perPlayer = 40 })
+		local world = Traffic.new(net, { seed = seed, cap = 40, perPlayer = 40 })
 		local viewer = route.grid[1].position
 		local r = Check.new()
 		local time = 0
@@ -453,8 +595,8 @@ T.test("closed roads drain, stay empty and fill again", function()
 			go(1)
 			seconds += 1
 		end
-		print(`        {plan.id}: empty after {seconds} s`)
-		T.truthy(seconds < 200, `{plan.id} does not drain`)
+		print(`        {plan.id}, seed {seed}: empty after {seconds} s`)
+		T.truthy(seconds < 120, `{plan.id} does not drain`)
 		T.equal(go(400), 0, `{plan.id}: somebody drove onto the closed road`)
 		Traffic.setClosed(world, {})
 		T.truthy(go(240) > 0, `{plan.id}: traffic returns`)

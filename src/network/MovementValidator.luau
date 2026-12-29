@@ -31,6 +31,7 @@ export type View = {
 	airborne: boolean?, -- nothing solid below the car
 	blocked: boolean?, -- a barrier lies between the previous and this position
 	nearCar: boolean?, -- another car was close in the last seconds
+	pushSpeed: number?, -- m/s, fastest car that was close
 }
 
 export type Action = "none" | "watch" | "correct" | "hold"
@@ -80,6 +81,7 @@ local MAX_SPIN = 25 -- rad/s, tumbling cars reach about 10
 local AIR_TIME = 3 -- s; from any honest jump a car falls at more than 15 m/s by then
 local AIR_WINDOW = 0.5 -- s
 local MIN_DESCENT = 8 -- m/s
+local PUSH = 1.3 -- a light car hit by a heavy one leaves faster than the heavy one came
 
 function MovementValidator.defaultLimits(topSpeed: number, low: vector, high: vector): Limits
 	return { topSpeed = topSpeed, maxGain = 16, latency = 0.8, low = low, high = high }
@@ -254,9 +256,10 @@ function MovementValidator.sample(state: State, position: vector, velocity: vect
 		state.gainCredit = math.min(state.gainCredit + limits.maxGain * dt, limits.maxGain * limits.latency + 2)
 		local gain = speed - state.speed
 		if seen.nearCar then
-			-- Collisions with other cars may push it to any speed; the ceiling below still applies.
-			state.gainCredit = limits.maxGain * limits.latency
-		elseif gain > state.gainCredit then
+			-- A collision can explain the speed of what hit it.
+			gain = speed - math.max(state.speed, (seen.pushSpeed or 0) * PUSH)
+		end
+		if gain > state.gainCredit then
 			violate(math.min((gain - state.gainCredit) / 10, 1.2), "speed gain")
 			state.gainCredit = 0
 		elseif gain > 0 then

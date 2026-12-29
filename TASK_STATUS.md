@@ -29,7 +29,7 @@
 * **T-02-08** Virtual proving ground (Vehicle Physics QA Engineer)
 * **T-03-06** Inspection, repair and replacement (World & Gameplay QA Engineer)
 * **T-05-01** District concept and road graph (Map Connectivity Inspector)
-* **T-05-03** Terrain and landscape around the district (Map Connectivity Inspector)
+* **T-05-02** Modular building and street kit (Visual Inspector)
 * **T-05-04** Day, night and weather with grip effect (World & Gameplay QA Engineer)
 
 ## In progress
@@ -37,7 +37,7 @@
 * **T-01-05** Roblox boot path and service adapters (Integration Manager)
 * **T-02-09** Vehicle controller and proving ground in Roblox (Integration Manager)
 * **T-04-03** Hero car exterior model (Exterior Modeling Agent)
-* **T-05-02** Modular building and street kit (Urban Architecture Designer)
+* **T-05-03** Terrain and landscape around the district (Terrain & Landscape Engineer)
 * **T-06-03** Traffic with signals and junction rules (Traffic AI Engineer)
 
 ## Blocked
@@ -136,8 +136,8 @@
 | Task | Status | Owner | Reviewer | Depends on |
 |---|---|---|---|---|
 | T-05-01 District concept and road graph | in review | Road Network Engineer | Map Connectivity Inspector | T-02-09 |
-| T-05-02 Modular building and street kit | in progress | Urban Architecture Designer | Visual Inspector | T-04-08, T-05-01 |
-| T-05-03 Terrain and landscape around the district | in review | Terrain & Landscape Engineer | Map Connectivity Inspector | T-05-01 |
+| T-05-02 Modular building and street kit | in review | Urban Architecture Designer | Visual Inspector | T-04-08, T-05-01 |
+| T-05-03 Terrain and landscape around the district | in progress | Terrain & Landscape Engineer | Map Connectivity Inspector | T-05-01 |
 | T-05-04 Day, night and weather with grip effect | in review | Weather & Atmosphere Engineer | World & Gameplay QA Engineer | T-05-01, T-02-03 |
 | T-05-05 Streaming at top speed | planned | World Streaming Engineer | Map Connectivity Inspector | T-05-01 |
 | T-05-06 District lighting and ambience | planned | Lighting Artist | Visual Inspector | T-05-02, T-05-04 |

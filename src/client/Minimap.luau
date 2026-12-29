@@ -26,7 +26,7 @@ Minimap.__index = Minimap
 export type Minimap = typeof(setmetatable({} :: Fields, Minimap))
 
 local INTERVAL = 1 / 30 -- s
-local LIMIT, DOTS = 72, 24
+local LIMIT, DOTS = 96, 24
 local NEAR, FAR, FAR_SPEED = 160, 340, 50 -- m of radius when standing and at m/s: fast drivers look further ahead
 local AHEAD = 0.3 -- share of the radius the centre lies in front of the car
 

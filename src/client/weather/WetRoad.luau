@@ -1,8 +1,9 @@
 --!strict
 --[[
 	Shows the water film of the simulation on the ground parts of the world. Every part gets the look of
-	film * exposure, the same product the tires feel. The look has steps of 0.05 mm; a change runs outwards from the
-	camera with a fixed number of parts per frame, so that rain never costs a long frame.
+	film * exposure, the same product the tires feel. A part has one look, so the wettest place on it counts: a road that
+	is wet for the tires never looks dry. The look has steps of 0.05 mm; a change runs outwards from the camera with a
+	fixed number of parts per frame, so that rain never costs a long frame.
 	Parts with their own water (attribute WaterDepth) already look wet and are left alone.
 ]]
 local Convert = require("@game/ReplicatedStorage/Redline/roblox/Convert")
@@ -23,30 +24,53 @@ local SHINY = {
 	[Enum.Material.DiamondPlate] = true,
 } :: { [Enum.Material]: boolean }
 
-type Entry = { part: BasePart, color: Color3, reflectance: number, exposure: number, shiny: boolean, level: number }
+type Dry = { color: Color3, reflectance: number }
+type Entry = { part: BasePart, dry: Dry, exposure: number, shiny: boolean, level: number } -- level -1 = unknown
 type Cell = { center: vector, entries: { Entry }, distance: number }
 type Fields = {
 	_cells: { [string]: Cell },
-	_known: { [Instance]: boolean },
+	_known: { [Instance]: Entry },
+	_dry: { [Instance]: Dry }, -- as built; a part that streams back in may still have its wet look
 	_order: { Cell },
 	_cell: number, -- place in the running sweep
 	_entry: number,
 	_exposure: (vector) -> number,
 	_connections: { RBXScriptConnection },
 	_done: number?, -- level of the last complete sweep
-	_from: vector, -- camera at its start
+	_from: vector, -- camera at the start of the last sweep
 }
 export type WetRoad = typeof(setmetatable({} :: Fields, WetRoad))
 
+-- Highest exposure on the top of a part. A road facet ends across the road, so its wettest place is a corner.
+local function wettest(part: BasePart, exposure: (vector) -> number): number
+	local frame, half = part.CFrame, part.Size / 2
+	local highest = 0
+	for _, x in { -half.X, half.X } do
+		for _, z in { -half.Z, half.Z } do
+			highest = math.max(highest, exposure(Convert.meters(frame * Vector3.new(x, half.Y, z))))
+		end
+	end
+	return highest
+end
+
 local function add(self: WetRoad, item: Instance)
-	if self._known[item] or not item:IsA("BasePart") then
+	if not item:IsA("BasePart") then
+		return
+	end
+	local known = self._known[item]
+	if known then
+		-- Back before a sweep missed it: write its look again.
+		known.level = -1
+		self._done = nil
 		return
 	end
 	local kind = item:GetAttribute(SurfaceTags.DAMAGE)
 	if type(kind) ~= "string" or not GROUND[kind] or item:GetAttribute(SurfaceTags.WATER) then
 		return
 	end
-	self._known[item] = true
+	local seen = self._dry[item]
+	local dry = seen or { color = item.Color, reflectance = item.Reflectance }
+	self._dry[item] = dry
 	local position = Convert.meters(item.Position)
 	local x, z = position.x // CELL, position.z // CELL
 	local key = `{x}:{z}`
@@ -55,14 +79,15 @@ local function add(self: WetRoad, item: Instance)
 		cell = { center = vector.create((x + 0.5) * CELL, 0, (z + 0.5) * CELL), entries = {}, distance = 0 }
 		self._cells[key] = cell
 	end
-	table.insert(cell.entries, {
+	local entry: Entry = {
 		part = item,
-		color = item.Color,
-		reflectance = item.Reflectance,
-		exposure = self._exposure(position),
+		dry = dry,
+		exposure = wettest(item, self._exposure),
 		shiny = SHINY[item.Material] == true,
-		level = 0,
-	})
+		level = if seen then -1 else 0,
+	}
+	self._known[item] = entry
+	table.insert(cell.entries, entry)
 	self._done = nil
 end
 
@@ -71,7 +96,8 @@ function WetRoad.new(world: Instance, exposure: (vector) -> number): WetRoad
 	local self: WetRoad = setmetatable(
 		{
 			_cells = {},
-			_known = setmetatable({}, { __mode = "k" }) :: any,
+			_known = {},
+			_dry = setmetatable({}, { __mode = "k" }) :: any,
 			_order = {},
 			_cell = 1,
 			_entry = 1,
@@ -119,10 +145,12 @@ end
 -- film: mm under open sky; camera in metres. Call once per frame.
 function WetRoad.update(self: WetRoad, film: number, camera: vector)
 	local level = Look.filmLevel(film)
-	if self._cell > #self._order then
-		if self._done == level and vector.magnitude(flat(camera) - self._from) < CELL then
-			return
-		end
+	-- A camera that has moved on (or jumped) is served first, even if a sweep around the old place is running.
+	local moved = vector.magnitude(flat(camera) - self._from) >= CELL
+	local complete = self._cell > #self._order
+	if complete and not moved and self._done == level then
+		return
+	elseif complete or moved then
 		sweepFrom(self, flat(camera))
 		self._done = level
 	end
@@ -150,10 +178,10 @@ function WetRoad.update(self: WetRoad, film: number, camera: vector)
 			writes += 1
 			entry.level = wanted
 			local dark, shine = Look.road(wanted)
-			local c = entry.color
+			local c = entry.dry.color
 			entry.part.Color = Color3.new(c.R * dark, c.G * dark, c.B * dark)
 			if entry.shiny then
-				entry.part.Reflectance = entry.reflectance + shine
+				entry.part.Reflectance = entry.dry.reflectance + shine
 			end
 		end
 		self._entry += 1

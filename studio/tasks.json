@@ -1276,8 +1276,11 @@
     "No repeated facade in one sight line.",
     "Every building has function and entrance."
    ],
-   "status": "in_progress",
-   "evidence": [],
+   "status": "in_review",
+   "evidence": [
+    "src/world/buildings",
+    "tests/world_buildings.spec.luau"
+   ],
    "blocker": null,
    "acceptedBy": null
   },
@@ -1296,7 +1299,7 @@
     "Terrain never cuts the road.",
     "Slopes are supported."
    ],
-   "status": "in_review",
+   "status": "in_progress",
    "evidence": [
     "src/world/ground",
     "tests/world_ground.spec.luau",

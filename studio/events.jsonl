@@ -68,3 +68,16 @@
 {"time": "2026-12-26T00:12:27Z", "agent": "asset-topology-inspector", "roles": ["RJ-087"], "task": "T-04-03", "event": "rejected", "note": "eight points fixed, open hole in both mirror shells"}
 {"time": "2026-12-26T00:12:27Z", "agent": "hero-car-artist", "roles": ["RJ-026", "RJ-027", "RJ-029"], "task": "T-04-03", "event": "started", "note": "closing the mirror shells"}
 {"time": "2026-12-26T00:21:41Z", "agent": "main-session", "roles": ["RJ-005"], "task": "T-05-04", "event": "progress", "note": "weather wired into server and client, dry day against rain at night tested in the stand-in"}
+{"time": "2026-12-29T12:50:41Z", "agent": "town-reviewer", "roles": ["RJ-081"], "task": "T-05-02", "event": "reviewed", "note": "ACCEPT of 02c9bb9: both criteria met for the default seed; formal acceptance waits for T-05-01"}
+{"time": "2026-12-29T12:50:41Z", "agent": "terrain-reviewer", "roles": ["RJ-091"], "task": "T-05-03", "event": "rejected", "note": "pavement wedges stand out past the outer road edge and stop a car; open edge at the bypass corner"}
+{"time": "2026-12-29T12:50:42Z", "agent": "road-network-engineer", "roles": ["RJ-037"], "task": "T-05-03", "event": "started", "note": "wedge overhang, bypass corner and lowered kerbs"}
+{"time": "2026-12-29T12:50:42Z", "agent": "traffic-ai-engineer", "roles": ["RJ-044"], "task": "T-06-03", "event": "started", "note": "rework after the review, resumed after a usage limit"}
+{"time": "2026-12-29T12:50:42Z", "agent": "main-session", "roles": ["RJ-005"], "task": "T-05-04", "event": "progress", "note": "reference times of races follow the water on the road"}
+{"time": "2026-12-29T13:01:22Z", "agent": "integration-reviewer", "roles": ["RJ-076"], "task": "T-06-03", "event": "rejected", "note": "integration of traffic: wreck can be used as a weapon, hand-over depends on streaming order, tests miss five planted defects"}
+{"time": "2026-12-29T13:01:22Z", "agent": "weather-reviewer", "roles": ["RJ-075"], "task": "T-05-04", "event": "reviewed", "note": "ACCEPT of 02c9bb9 with follow-ups: tests for the wet road, gallery portal"}
+{"time": "2026-12-29T13:01:22Z", "agent": "weather-atmosphere-engineer", "roles": ["RJ-039"], "task": "T-05-04", "event": "started", "note": "follow-ups of the review"}
+{"time": "2026-12-29T13:01:57Z", "agent": "racing-ai-engineer", "roles": ["RJ-046"], "task": "T-07-02", "event": "started", "note": "pure core of racing opponents: line, driver, overtaking"}
+{"time": "2026-12-29T13:04:26Z", "agent": "traffic-ai-engineer", "roles": ["RJ-044"], "task": "T-06-03", "event": "handed_over", "note": "rework of H1 and M1 to M4 and two contact rules, re-review started"}
+{"time": "2026-12-29T13:09:31Z", "agent": "weather-atmosphere-engineer", "roles": ["RJ-039"], "task": "T-05-04", "event": "handed_over", "note": "review follow-ups: wet road tests, portal, sweep, dry colour"}
+{"time": "2026-12-29T13:12:38Z", "agent": "hero-car-artist", "roles": ["RJ-026", "RJ-027", "RJ-029"], "task": "T-04-03", "event": "handed_over", "note": "mirror shells closed, validator checks small open loops, re-check started"}
+{"time": "2026-12-29T13:14:53Z", "agent": "integration-reviewer", "roles": ["RJ-076"], "task": "T-06-03", "event": "reviewed", "note": "ACCEPT with follow-ups; idle entrants, wreck pile-ups fixed afterwards"}

@@ -23,6 +23,14 @@ export type Obstacle = {
 -- Why a vehicle waits at its stop line
 export type Waiting = "none" | "signal" | "room" | "conflict" | "yield" | "closed" | "behind"
 
+export type Contact = {
+	id: number, -- of the obstacle
+	steps: number, -- in a row
+	seconds: number,
+	hard: boolean, -- it moved faster than a touch at some moment
+	seen: boolean, -- in this step
+}
+
 export type Vehicle = {
 	-- Output, valid after every step
 	id: number, -- 1..255, not reused soon
@@ -47,13 +55,17 @@ export type Vehicle = {
 	sideGoal: number,
 	slope: number, -- lateral metres per metre driven
 	oldLane: number, -- lane being left during a lane change, or 0
+	lead: number, -- m the front axle is further to that side than the middle of the vehicle; its yaw while steering
 	passEnd: number, -- while passing an obstacle: distance on the lane where it returns to its side; 0 = not passing
+	sole: number, -- node it has for itself, or is waiting to have, to pass an obstacle into the junction; 0 = none
+	askUntil: number, -- time at which it gives up waiting for that node, or before which it does not ask again
 	-- Driver
 	pace: number, -- share of the speed limit
 	headway: number, -- s
 	patience: number, -- s
 	-- State
 	nextSpeed: number,
+	backing: boolean, -- rolls back a little to get room for steering around an obstacle; speed stays 0
 	accel: number,
 	still: number, -- s since it last moved
 	blockedBy: number, -- obstacle index right ahead, or 0
@@ -63,6 +75,7 @@ export type Vehicle = {
 	nextLink: number, -- link segment behind that line; 0 = none in sight
 	blockedLink: number, -- way it has just given up, or 0
 	tryRoute: number, -- time before which it does not choose another way
+	contact: Contact?, -- overlap with an obstacle that has an id, not reported yet
 	waiting: Waiting,
 	gone: boolean,
 }
@@ -115,6 +128,7 @@ export type World = {
 	occupancy: Occupancy,
 	claims: { number }, -- by segment: vehicles that may use this link
 	pledged: { number }, -- by lane: metres promised to vehicles on their way in
+	sole: { [number]: Vehicle }, -- by node: the only vehicle that may enter
 	closed: { [number]: boolean }, -- by edge
 	anyClosed: boolean,
 	blockedNode: { [number]: boolean }, -- a closed route passes through

@@ -73,6 +73,7 @@ function TrafficBody.new(kind: number, colour: number): Model
 	local shape, data = VehicleShapes.SHAPES[kind], VehicleKinds.KINDS[kind]
 	local model = Instance.new("Model")
 	model.Name = `Traffic_{data.id}`
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic -- a wreck arrives whole
 	model:SetAttribute(TrafficBody.ATTRIBUTE_KIND, kind)
 	local painted: { BasePart }, lamps: { [string]: BasePart }, axles: { Axle } = {}, {}, {}
 	local paint = paintOf(colour)

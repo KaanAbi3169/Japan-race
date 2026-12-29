@@ -48,6 +48,7 @@ type Fields = {
 	_stepDt: number,
 	_quietUntil: number,
 	_others: ContactProbe.Motions, -- motion of all other cars before the step
+	loose: { BasePart }, -- further bodies whose motion before the step counts in a crash
 }
 export type ChassisAdapter = typeof(setmetatable({} :: Fields, ChassisAdapter))
 
@@ -118,6 +119,7 @@ function ChassisAdapter.new(
 			_stepDt = 1 / 60,
 			_quietUntil = 0,
 			_others = {},
+			loose = {},
 		} :: Fields,
 		ChassisAdapter
 	)
@@ -159,15 +161,21 @@ function ChassisAdapter.before(self: ChassisAdapter, dt: number)
 	self._torque.Torque = Convert.torque(torque)
 
 	table.clear(self._others)
+	local function note(other: BasePart)
+		self._others[other] = {
+			position = Convert.meters(other.Position),
+			velocity = Convert.meters(other.AssemblyLinearVelocity),
+			spin = Convert.toVector(other.AssemblyAngularVelocity),
+		}
+	end
 	for _, other in CollectionService:GetTagged(Protocol.CAR_TAG) do
 		local otherRoot = other ~= self.model and other:IsA("Model") and other.PrimaryPart
 		if otherRoot then
-			self._others[otherRoot] = {
-				position = Convert.meters(otherRoot.Position),
-				velocity = Convert.meters(otherRoot.AssemblyLinearVelocity),
-				spin = Convert.toVector(otherRoot.AssemblyAngularVelocity),
-			}
+			note(otherRoot)
 		end
+	end
+	for _, other in self.loose do
+		note(other)
 	end
 
 	self._stepDt = dt

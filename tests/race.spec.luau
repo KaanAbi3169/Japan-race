@@ -467,7 +467,7 @@ T.test("best lap and lap counter", function()
 end)
 
 T.test("rewards: better results pay more, finishing always pays, nothing for quitting", function()
-	local event = { purse = 100000, referenceTime = 100 }
+	local event: Rewards.Event = { purse = 100000, referenceTime = 100 }
 	local function amount(place: number, starters: number, time: number?, status: Race.Status?): number
 		return Rewards.amount(
 			event,
@@ -487,6 +487,12 @@ T.test("rewards: better results pay more, finishing always pays, nothing for qui
 	T.equal(amount(1, 6, 400), 40000)
 	T.equal(amount(1, 1, 1000), 20000)
 	T.equal(amount(1, 1, 1), 80000)
+	-- A soaked road that costs 10 % of the time: the same drive is worth the same prize.
+	local wet: Rewards.Event = { purse = 100000, referenceTime = 100, wetLoss = 0.1 }
+	local standing: Race.Standing = { place = 1, id = "x", status = "finished", time = 110, penalty = 0, passed = 9 }
+	T.equal(Rewards.amount(wet, standing, 1, 1), 60000)
+	T.equal(Rewards.amount(wet, standing, 1, 7), 60000, "wetness has a limit")
+	T.truthy(Rewards.amount(wet, standing, 1, 0) < 60000)
 	T.equal(amount(1, 6, 100, "retired"), 0)
 	T.equal(amount(1, 6, 100, "disqualified"), 0)
 end)

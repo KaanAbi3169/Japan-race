@@ -1913,6 +1913,187 @@ scenario("district kerb", function(place)
 	noErrors(rig)
 end)
 
+-- Installs a listener before the scripts of a client start: what the game itself hands to the physics of its car.
+local function weatherSpy(): (any, (any) -> ())
+	local seen: any = {}
+	return seen,
+		function(peer)
+			local module = peer.game.ReplicatedStorage.Redline.world.Weather
+			local real = peer:require(peer.game, module)
+			local copy = table.clone(real)
+			copy.apply = function(state, exposure, standing, env)
+				real.apply(state, exposure, standing, env)
+				seen.state, seen.exposure, seen.env = state, exposure, env
+			end
+			peer.modules[module] = { copy }
+		end
+end
+
+-- Rain on the road: the look of the ground under the car against the film that its tires feel.
+local function wetRoad(place: any)
+	local rig = start(place, "district", function(state)
+		return state.rain > 8 and state.waterDepth > 0.3 and state.waterDepth < 0.5 and state.rainEnds > 200
+	end)
+	local seen, install = weatherSpy()
+	local client = phone(rig, "phone", 101, { meshes = install })
+	check("wet road: ready", ready(rig, client))
+	goTo(rig, client, "bypass")
+	local peer = client.peer
+	local source = peer.localPlayer.PlayerScripts.RedlineClient.weather.Look
+	local look = peer:require(source, source)
+
+	local params = rig.place.G.RaycastParams.new()
+	params.FilterType = rig.place.G.Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { peer.workspace.ProvingGround }
+	local function below(): any
+		local hit = peer.workspace:Raycast(rig:car(client).root.Position, vector.create(0, -10, 0), params)
+		return if hit then hit.Instance else nil
+	end
+	-- The server never paints: its copy is the road as built.
+	local function built(part: any): any
+		for _, item in rig.server.workspace.ProvingGround:GetDescendants() do
+			if item:IsA("BasePart") and item.Name == part.Name and item.Position == part.Position then
+				return item
+			end
+		end
+		error("the server has no such part")
+	end
+	local function shows(part: any, film: number): (boolean, string)
+		local dry = built(part)
+		local dark, shine = look.road(look.filmLevel(film))
+		local shown, wanted = part.Color.G / dry.Color.G, part.Reflectance - dry.Reflectance
+		return near(shown, dark, 1e-6) and near(wanted, shine, 1e-6),
+			`{part.Name}, film {f(film)} mm: colour x{f(shown, 3)} of x{f(dark, 3)}, shine {f(wanted, 3)} of {f(
+				shine,
+				3
+			)}`
+	end
+	local function level(): number
+		return look.filmLevel(seen.state.waterDepth)
+	end
+	-- Right after a change of the look, so that the wave is on its way
+	local function nextLevel()
+		local before = level()
+		rig:run(60, function()
+			return level() ~= before
+		end)
+	end
+
+	nextLevel()
+	rig:run(0.1)
+	local first = seen.env.waterDepth
+	check(
+		"open road: looks as wet as the tires feel",
+		first > 0.25 and shows(below(), first),
+		select(2, shows(below(), first))
+	)
+	rig:run(60, function()
+		return math.abs(seen.env.waterDepth - first) > 0.12
+	end)
+	rig:run(0.1)
+	local second = seen.env.waterDepth
+	check(
+		"open road: follows the film",
+		math.abs(second - first) > 0.1 and shows(below(), second),
+		select(2, shows(below(), second))
+	)
+
+	-- Parts that leave and come back are not darkened twice, whether a wave missed them or not.
+	local own, other = below(), nil
+	for _, item in peer.workspace.ProvingGround:GetDescendants() do
+		if item:IsA("BasePart") and item.Name == own.Name and item ~= own then
+			local away = vector.magnitude(item.Position - own.Position) * 0.28
+			if away > 25 and away < 150 then
+				other = item
+				break
+			end
+		end
+	end
+	local home = other.Parent
+	other.Parent = nil
+	nextLevel()
+	rig:run(3)
+	other.Parent = home
+	rig:run(3)
+	check("streamed out and back: the right look", shows(other, seen.state.waterDepth))
+	local dry = built(other)
+	other.Parent = nil
+	other.Color, other.Reflectance = dry.Color, dry.Reflectance
+	rig:run(0.05)
+	other.Parent = home
+	rig:run(3)
+	check("back as built: painted again", shows(other, seen.state.waterDepth))
+
+	-- The gallery on the pass
+	local gallery, road
+	for _, candidate in worldOf(client).network.roads do
+		for _, structure in candidate.structures do
+			if structure.kind == "tunnel" then
+				gallery, road = structure, candidate
+			end
+		end
+	end
+	local surface = peer:require(peer.game, "@game/ReplicatedStorage/Redline/world/roads/RoadSurface")
+	-- The server brings the car back after a moment; the look has to be right before that.
+	local function visit(s: number): (any, number)
+		nextLevel()
+		rig:frame()
+		rig:frame() -- a wave is running around the old place
+		jump(rig, client, surface.at(road.surface, s, 1.5) + vector.create(0, 0.5, 0))
+		for _ = 1, 4 do
+			rig:frame()
+		end
+		local part, film = below(), seen.env.waterDepth
+		local p = rig:car(client).p
+		local off = vector.magnitude(p - surface.at(road.surface, s, 1.5))
+		assert(off < 3, `the car is {off} m from the place it was put to`)
+		return part, film
+	end
+	local middle = (gallery.from + gallery.to) / 2
+	local open = nil
+	for _, s in { gallery.from - 6, gallery.to + 6 } do
+		local part, film = visit(s)
+		check(
+			"in front of the gallery, right after a jump",
+			film > 0.3 and shows(part, film),
+			select(2, shows(part, film))
+		)
+		open = film
+		rig:run(2.5)
+	end
+	local part, film = visit(middle)
+	check("inside the gallery: dry for tires and eye", film == 0 and shows(part, 0), select(2, shows(part, film)))
+	rig:run(2.5)
+	for _, s in { gallery.from + 0.5, gallery.from + 4, gallery.to - 4, gallery.to - 0.5 } do
+		part, film = visit(s)
+		local least = look.road(look.filmLevel(film))
+		local shown = part.Color.G / built(part).Color.G
+		check(
+			`{f(math.min(s - gallery.from, gallery.to - s), 1)} m behind a portal: never drier than it feels`,
+			film > 0 and film <= seen.state.waterDepth and shown <= least + 1e-6,
+			`{f(film)} mm felt, colour x{f(shown, 3)}, at most x{f(least, 3)}`
+		)
+		rig:run(2.5)
+	end
+	check("the film was there all the time", open > 0.3, open)
+
+	-- A player who joins now
+	local late, installLate = weatherSpy()
+	local guest = phone(rig, "late", 102, { meshes = installLate })
+	check("wet road: a second player is ready", ready(rig, guest))
+	rig:run(0.5)
+	local different, fields = {}, 0
+	for field, value in seen.state do
+		fields += 1
+		if late.state[field] ~= value then
+			table.insert(different, `{field}: {tostring(value)} and {tostring(late.state[field])}`)
+		end
+	end
+	check("both players have the same weather", fields > 10 and #different == 0, table.concat(different, ", "))
+	check("and it still rains or is wet", seen.state.waterDepth > 0.1, f(seen.state.waterDepth))
+	noErrors(rig)
+end
+
 scenario("district weather", function(place)
 	local stops = {}
 	for _, wet in { false, true } do
@@ -2000,6 +2181,24 @@ scenario("district weather", function(place)
 	end
 	local dry, wet = stops["dry day"], stops["rain at night"]
 	check("the wet road is longer to brake on", wet > dry * 1.1, `{f(dry)} m dry, {f(wet)} m wet from 22 m/s`)
+	wetRoad(place)
+end)
+
+scenario("district forecast", function(place)
+	local rig = start(place, "district", function(state)
+		return state.rainIn > 85 and state.rainIn <= 95
+	end)
+	local client = phone(rig, "phone", 101)
+	check("ready", ready(rig, client))
+	local wanted, seen = text(client, "weather.rain_near"), false
+	rig:run(35, function()
+		for _, item in labels(client) do
+			seen = seen or (item.Text == wanted and Services.visible(item))
+		end
+		return seen
+	end)
+	check("the driver hears of the rain a minute before", seen)
+	noErrors(rig)
 end)
 
 scenario("district map", function(place)
@@ -2093,7 +2292,32 @@ scenario("district traffic", function(place)
 	-- Into the next one on the street
 	local wrecks = rig.server.workspace.TrafficWrecks
 	local flat = vector.create(1, 0, 1)
+	-- Who is placed on a street gets room
+	local square = worldOf(client).stations[stationIndex(client, "station_square")].position
+	local function nearest(): number
+		local d = math.huge
+		for _, copy in copies(client) do
+			d = math.min(d, vector.magnitude(copy.PrimaryPart.Position * 0.28 - square))
+		end
+		return d
+	end
 	goTo(rig, client, "station_square")
+	rig:run(90, function()
+		return nearest() < 14 -- it waits behind him
+	end)
+	local close = nearest()
+	goTo(rig, client, "station_square")
+	rig:run(0.2)
+	check("traffic makes room for a placed car", close < 14 and nearest() > 18, `{f(close)} m, then {f(nearest())} m`)
+
+	-- The screen of the driver decides, and the wreck takes over what he saw
+	local reported, answered = 0, 0
+	remotesOf({ peer = rig.server }).TrafficHit.OnServerEvent:Connect(function()
+		reported += 1
+		answered += #wrecks:GetChildren()
+	end)
+	rig.network.lateParts = 0.1
+	local struck, jump = nil, nil
 	local strip = press(client, nil, 0.5, 0.5)
 	local gas = press(client, "touch.gas", 0.5, 0.2)
 	local hold = false
@@ -2148,6 +2372,48 @@ scenario("district traffic", function(place)
 	end)
 	check("a crash in traffic", took < 240 and fastest > 8, `after {f(took)} s, up to {f(fastest)} m/s`)
 	check("a hit vehicle becomes a wreck on the server", #wrecks:GetChildren() == 1, #wrecks:GetChildren())
+	check("the report of the driver made it", reported == 1 and answered == 1, `{reported} reports`)
+	rig:run(1, function()
+		local arrived = client.peer.workspace.TrafficWrecks:GetChildren()[1]
+		if arrived and arrived.PrimaryPart and struck then
+			jump = vector.magnitude((arrived.PrimaryPart.Position - struck) * 0.28)
+			return true
+		end
+		struck = nil
+		for _, copy in copies(client) do
+			if not copy.PrimaryPart.Anchored then
+				struck = copy.PrimaryPart.Position
+			end
+		end
+		return false
+	end)
+	check(
+		"the wreck appears where the driver sees it",
+		jump ~= nil and jump < 0.6,
+		if jump then `{f(jump)} m` else "never"
+	)
+	rig.network.lateParts = nil
+	-- A manipulated client carries it through the town
+	local prey = client.peer.workspace.TrafficWrecks:GetChildren()[1]
+	if prey then
+		local from, k = wrecks:GetChildren()[1].PrimaryPart.Position, 0
+		local farthest = 0
+		local vector3, cframe = rig.place.G.Vector3.new, rig.place.G.CFrame.new
+		rig:run(1.5, function()
+			k += 1
+			local physics = client.peer.physics
+			local start = from + vector3(0, 2 + k * 60 / 60 / 0.28, 0)
+			physics:pose(physics:assembly(prey.PrimaryPart._i), cframe(start.X, start.Y, start.Z))
+			local at = wrecks:GetChildren()[1]
+			if at then
+				farthest = math.max(farthest, vector.magnitude((at.PrimaryPart.Position - from) * 0.28))
+			end
+			return false
+		end)
+		local at = wrecks:GetChildren()[1]
+		local back = if at then vector.magnitude((at.PrimaryPart.Position - from) * 0.28) else 99
+		check("a carried wreck is taken back", farthest < 45 and back < 45, `up to {f(farthest)} m, then {f(back)} m`)
+	end
 	rig:run(1)
 	local wreck = wrecks:GetChildren()[1]
 	if wreck then
@@ -2185,6 +2451,110 @@ scenario("district traffic", function(place)
 		rig:run(0.3)
 	end
 	check("invented hits are ignored", #wrecks:GetChildren() <= count, #wrecks:GetChildren())
+end)
+
+-- The host alone, with cars that are only boxes
+scenario("traffic host", function(place)
+	local rig = start(place)
+	local client = phone(rig, "phone", 101)
+	ready(rig, client)
+	local server, G = rig.server, place.G
+	local function load(path: string): any
+		return server:require(server.game, `@game/ReplicatedStorage/Redline/{path}`)
+	end
+	local host = server:require(server.game, "@game/ServerScriptService/RedlineServer/TrafficHost")
+	local core, codec = load("world/traffic/Traffic"), load("network/TrafficReport")
+	local net = load("world/World").load("district").network
+	local traffic = host.new(net, 3, { FireClient = function() end }, server.workspace)
+	local world = traffic._world
+	local function studs(p: vector): any
+		return G.Vector3.new(p.x / 0.28, p.y / 0.28, p.z / 0.28)
+	end
+	local player = server.game:GetService("Players"):GetPlayers()[1]
+	local function car(id: number, position: vector, heading: number, speed: number): any
+		local root = server.globals.Instance.new("Part")
+		root.CFrame = G.CFrame.new(position.x / 0.28, position.y / 0.28, position.z / 0.28)
+			* G.CFrame.Angles(0, heading, 0)
+		root.CustomPhysicalProperties = G.PhysicalProperties.new(1, 0.3, 0.1, 1, 1)
+		root.Parent = server.workspace
+		root.AssemblyLinearVelocity = studs(vector.create(-math.sin(heading), 0, -math.cos(heading)) * speed)
+		return { player = if id == 1 then player else {}, root = root, size = vector.create(1.8, 1.3, 4.5), id = id }
+	end
+	local now = 0
+	-- Nothing of the engine runs meanwhile
+	local function run(seconds: number, drivers: { any })
+		for _ = 1, math.floor(seconds * 10 + 0.5) do
+			now += 0.1
+			traffic:step(1000 + now, now, 0.1, drivers)
+		end
+	end
+	local far = car(9, net.nodes[1].position + vector.create(0, 90, 0), 0, 0) -- above: he meets nobody
+	run(30, { far })
+	check("there is traffic", #world.vehicles >= 6, #world.vehicles)
+
+	local v = world.vehicles[1]
+	local spot = v.position
+	traffic:clear(spot, 25)
+	local left = 0
+	for _, other in world.vehicles do
+		left += if vector.magnitude(other.position - spot) < 25 then 1 else 0
+	end
+	check("room is made", left == 0, left)
+
+	traffic:close({ 1, 2 })
+	check("streets are closed", world.anyClosed and world.closed[1] and world.closed[2])
+	traffic:close({})
+	check("and opened", not world.anyClosed)
+
+	-- An honest crash from behind, then the same machine tries what an honest one cannot do
+	local function crash(): (any, any, vector)
+		local hit = world.vehicles[1]
+		local ahead = vector.create(-math.sin(hit.heading), 0, -math.cos(hit.heading))
+		local mine = car(
+			1,
+			hit.position - ahead * (hit.body.length / 2 + 4) + vector.create(0, 0.5, 0),
+			hit.heading,
+			hit.speed + 9
+		)
+		local report = codec.encode({ id = hit.id, position = hit.position, heading = hit.heading })
+		check("an honest report counts", traffic:report(report, mine, hit.speed + 9, { mine, far }, now))
+		return traffic._wrecks[#traffic._wrecks], mine, ahead
+	end
+	local item, mine, ahead = crash()
+	check("the driver moves his wreck", item.owner == player)
+	local from = item.root.Position
+	for _ = 1, 10 do
+		item.model:PivotTo(item.model:GetPivot() + studs(vector.create(0, 0, 6)))
+		run(0.1, { mine, far })
+	end
+	local away = vector.magnitude(item.root.Position - from) * 0.28
+	check("a carried wreck is taken back", item.owner == nil and away < 30, `{f(away)} m`)
+	local again = item.root.Position
+	run(1, { mine, far })
+	check("and stays with the server", vector.magnitude(item.root.Position - again) < 0.1)
+
+	item, mine, ahead = crash()
+	local victim = car(2, item.guard.position + ahead * 9, 0, 0)
+	run(0.1, { mine, far, victim })
+	check("close to somebody else the server moves it", item.owner == nil)
+	victim.root:Destroy()
+
+	run(46, { far })
+	check("wrecks go when nobody is near", #traffic._wrecks == 0, #traffic._wrecks)
+	mine.root:Destroy()
+
+	-- Standing beside a passing vehicle is no crash
+	local passing = nil
+	for _, other in world.vehicles do
+		passing = if other.speed > 5 then other else passing
+	end
+	if check("somebody drives", passing ~= nil) ~= false and passing then
+		local right = vector.create(math.cos(passing.heading), 0, -math.sin(passing.heading))
+		local idle = car(1, passing.position + right * 4, passing.heading, 0)
+		local report = codec.encode({ id = passing.id, position = passing.position, heading = passing.heading })
+		check("standing beside it is no crash", not traffic:report(report, idle, 0, { idle, far }, now))
+	end
+	noErrors(rig)
 end)
 
 scenario("district ground", function(place)

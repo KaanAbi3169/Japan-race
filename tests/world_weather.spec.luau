@@ -20,7 +20,6 @@ local FIELDS = {
 	"daylight",
 	"cloudCover",
 	"fog",
-	"visibility",
 	"rain",
 	"waterDepth",
 	"airTemperature",
@@ -137,7 +136,6 @@ T.test("values stay in the range that road and physics expect", function()
 			T.between(s.airTemperature, 3, 28, "no ice, no heat")
 			T.between(s.roadTemperature, 3, 55)
 			T.between(vector.magnitude(s.wind), 0, 11)
-			T.between(s.visibility, 250, 6000)
 		end
 	end
 end)
@@ -210,6 +208,40 @@ T.test("rain is announced: clouds first, and the forecast is right to the second
 			T.truthy(ramp < 0.2 * rain.peak, "starts within seconds")
 		end
 	end
+end)
+
+T.test("the driver hears of every rain 4 and 1 minutes before and 1 minute before its end", function()
+	local model = Weather.new(11)
+	local before = Weather.at(model, 0)
+	local heard: { [string]: number }, rains, ends = {}, 0, 0
+	local last = ""
+	for i = 1, 6 * 3600 * 4 do
+		local now = Weather.at(model, i / 4)
+		local notice = Weather.notice(before, now)
+		if notice then
+			T.truthy(notice ~= last, `{notice} twice`)
+			last = notice
+			heard[notice] = (heard[notice] or 0) + 1
+			if notice == "rain_near" then
+				T.near(now.rainIn, 60, 0.5)
+			elseif notice == "rain_soon" then
+				T.near(now.rainIn, 240, 0.5)
+			else
+				T.near(now.rainEnds, 60, 0.5)
+			end
+		end
+		if before.rainIn > 0 and now.rainIn == 0 then
+			rains += 1
+		elseif before.rainEnds > 0 and now.rainEnds == 0 then
+			ends += 1
+		end
+		before = now
+	end
+	T.truthy(rains > 5, `{rains}`)
+	for name, count in heard do
+		T.near(count, if name == "rain_ending" then ends else rains, 1, name)
+	end
+	T.truthy(heard.rain_soon and heard.rain_near and heard.rain_ending)
 end)
 
 T.test("the road gets wet minutes after the rain begins and dries with time, sun and wind", function()

@@ -20,6 +20,10 @@ local STAND_OBSTACLE = 4.5 -- m, distance kept behind players, see Driver
 local QUEUE_GAP = 2.5 -- m per vehicle in a queue
 local MARGIN = 1.5 -- s between the tail of one and the front of the other
 local STARVING = 25 -- s of standing after which the others let a vehicle in, whatever the signs say
+local THROUGH = 5 -- s of green left to start passing an obstacle into the junction
+local ASKING = 10 -- s behind an obstacle before a vehicle asks for the junction
+local ASKED = 20 -- s it waits for the junction to become empty
+local ASK_AGAIN = 8 -- s until it asks again
 local PLAYER_BRAKE = 5 -- m/s2 expected from a player who has to give way
 
 local NOBODY: { Vehicle } = table.freeze({}) :: any
@@ -37,7 +41,8 @@ end
 function Junction.entered(world: World, v: Vehicle, k: number)
 	local graph = world.graph
 	local to = graph.links[v.path[k] - graph.laneCount].to
-	world.pledged[to] = math.max(world.pledged[to] - v.body.length - QUEUE_GAP, 0)
+	local rest = world.pledged[to] - v.body.length - QUEUE_GAP
+	world.pledged[to] = if rest > 0.01 then rest else 0 -- rounding errors must not keep the lane booked
 end
 
 function Junction.release(world: World, v: Vehicle, k: number)
@@ -47,6 +52,75 @@ function Junction.release(world: World, v: Vehicle, k: number)
 		end
 		world.claims[v.path[k]] -= 1
 		v.held[k] = false
+	end
+end
+
+-- Does the signal or barrier allow this link, and for `seconds` more? The barrier rings long enough before a train.
+function Junction.openFor(world: World, link: number, seconds: number): boolean
+	local data = world.graph.links[link - world.graph.laneCount]
+	local control = world.graph.net.nodes[data.node].control
+	if control == "signal" then
+		local aspect, left = Signals.aspect(world.program, data.node, data.link.signalGroup, world.time)
+		return aspect == "green" and left >= seconds
+	end
+	return control ~= "level_crossing" or Signals.barrier(world.program, data.node, world.time) == "open"
+end
+
+--[[
+	Passing an obstacle right before the line leads into the junction beside the usual way, which the conflicts of the
+	link do not cover. So the vehicle gets the claim only together with the whole junction. False: not now.
+]]
+function Junction.claimAll(
+	world: World,
+	v: Vehicle,
+	k: number,
+	distance: number,
+	obstacles: { TrafficTypes.Obstacle }
+): boolean
+	local graph = world.graph
+	local node = graph.links[v.path[k] - graph.laneCount].node
+	local sole = world.sole[node]
+	if sole and sole ~= v then
+		return false
+	end
+	if not Junction.openFor(world, v.path[k], THROUGH) then
+		return false
+	end
+	for _, link in graph.net.nodes[node].links do
+		if world.claims[graph.laneCount + link] > 0 then
+			return false
+		end
+	end
+	if Junction.mayEnter(world, v, v.path[k], distance, false, obstacles) ~= "none" then
+		return false
+	end
+	Junction.claim(world, v, k)
+	world.sole[node], v.sole = v, node
+	return true
+end
+
+-- Nobody lets it out by chance: from now on the others wait, until the junction is empty.
+function Junction.ask(world: World, v: Vehicle, k: number)
+	local node = world.graph.links[v.path[k] - world.graph.laneCount].node
+	if v.still > ASKING and world.time > v.askUntil and not world.sole[node] then
+		if Junction.openFor(world, v.path[k], THROUGH) then
+			world.sole[node], v.sole, v.askUntil = v, node, world.time + ASKED
+		end
+	end
+end
+
+-- Gives up waiting for a junction that does not become free, or whose signal has changed.
+function Junction.stopAsking(world: World, v: Vehicle, link: number)
+	if world.time > v.askUntil or not Junction.openFor(world, link, 0) then
+		Junction.unlock(world, v)
+		v.askUntil = world.time + ASK_AGAIN
+	end
+end
+
+function Junction.unlock(world: World, v: Vehicle)
+	if v.sole > 0 then
+		world.sole[v.sole] = nil
+		v.sole = 0
 	end
 end
 
@@ -142,6 +216,10 @@ function Junction.mayEnter(
 	if crossing and Signals.barrier(world.program, data.node, time) ~= "open" then
 		return "signal"
 	end
+	local sole = world.sole[data.node]
+	if sole and sole ~= v then
+		return "conflict"
+	end
 	for _, other in data.conflicts do
 		if world.claims[other] > 0 then
 			return "conflict"
@@ -181,6 +259,13 @@ function Junction.mayEnter(
 			continue -- without a claim the other one can stop, and the rule above makes it do so
 		end
 		local before = goesFirst(theirs, data, equal)
+		if world.anyClosed then
+			-- Whoever still has to leave the road of a race is let out by all others
+			local leaving = world.closed[graph.lanes[data.from].lane.edge] == true
+			if leaving ~= (world.closed[graph.lanes[theirs.from].lane.edge] == true) then
+				before = not leaving
+			end
+		end
 		if before == nil then
 			before = if other.still ~= v.still then other.still > v.still else other.id < v.id
 		end

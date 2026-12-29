@@ -437,7 +437,12 @@ local function run(playerGui: Instance, loading: ScreenGui, progress: Progress)
 	end)
 
 	RunService.PreSimulation:Connect(function(dt)
+		local before = weather
 		weather = weatherNow()
+		local notice = if before and weather then Weather.notice(before, weather) else nil
+		if notice then
+			hud:toast(t(`weather.{notice}`), 5)
+		end
 		lights = if lightsWanted ~= nil then lightsWanted else weather ~= nil and weather.carLamps
 		adapter.weather = weather
 		adapter.exposure = Weather.exposure(shelter, Convert.meters(adapter.root.Position))
@@ -449,6 +454,7 @@ local function run(playerGui: Instance, loading: ScreenGui, progress: Progress)
 				adapter.root,
 				bodySize
 			)
+			adapter.loose = traffic:loose()
 		end
 		local telemetry, engine = adapter.sim.telemetry, spec.engine
 		InputLogic.update(

@@ -69,7 +69,16 @@ T.test("nothing leaves the circle and the limit is enough at every station", fun
 			end
 		end
 	end
-	T.truthy(most <= 64, `{most} pieces at once`)
+	-- src/client/Minimap.luau: widest view, centre ahead of the car
+	for i = 1, #map.lines, 3 do
+		local line = map.lines[i]
+		for heading = 0, 5 do
+			local ahead = vector.create(-math.sin(heading), 0, -math.cos(heading)) * 340 * 0.3
+			local place = vector.create(line.ax, 0, line.az) + ahead
+			most = math.max(most, MapView.cut(map, place, heading, 340, 1000, out))
+		end
+	end
+	T.truthy(most > 70 and most <= 96, `{most} pieces at once`)
 	T.equal(MapView.cut(map, World.load("district").stations[1].position, 0, 1000, 5, out), 5, "limit")
 end)
 

@@ -386,10 +386,25 @@ T.test("honest: being rammed repeatedly is not a speed hack", function()
 	local worst = react(state, 9, 0, function(t)
 		v = if math.floor(t * 10 + 0.5) % 20 == 0 then 28 else math.max(0, v - 1)
 		x += v * STEP
-		return vector.create(x, 0, 0), vector.create(v, 0, 0), { nearCar = true }
+		return vector.create(x, 0, 0), vector.create(v, 0, 0), { nearCar = true, pushSpeed = 26 }
 	end)
 	T.equal(worst, "none")
 	T.equal(state.score, 0)
+end)
+
+T.test("a car nearby explains its own speed, not any speed", function()
+	local function jump(to: number, pushSpeed: number): string
+		local state = new()
+		return react(state, 3, 0, function(t)
+			local v = if t < 1 then 0 else to
+			return vector.create(math.max(0, t - 1) * v, 0, 0),
+				vector.create(v, 0, 0),
+				{ nearCar = true, pushSpeed = pushSpeed }
+		end)
+	end
+	T.equal(jump(30, 25), "none")
+	T.truthy(jump(60, 0) ~= "none", "a standing wreck beside it")
+	T.truthy(jump(60, 10) ~= "none")
 end)
 
 T.finish()
