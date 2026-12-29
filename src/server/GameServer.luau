@@ -8,6 +8,8 @@
 	        never clears them.
 	Car   = built anchored and without collisions -> client reports Ready -> unanchored, network
 	        owner = driver -> validated at 10 Hz -> corrected / held on implausible motion.
+	        Wherever the server puts it, it stands anchored until the ground there exists on the server and on the
+	        driver's device (world/streaming/Release).
 
 	The driven car is the active car of the profile. Its damage is the table in the profile, so it is always
 	stored; distance is booked every few seconds and before anything reads the record.
@@ -25,6 +27,7 @@ local GarageDesk = require("@game/ReplicatedStorage/Redline/profile/GarageDesk")
 local Localization = require("@game/ReplicatedStorage/Redline/roblox/Localization")
 local Log = require("@game/ReplicatedStorage/Redline/core/Log")
 local MovementValidator = require("@game/ReplicatedStorage/Redline/network/MovementValidator")
+local LookAhead = require("@game/ReplicatedStorage/Redline/world/streaming/LookAhead")
 local PhysicsTypes = require("@game/ReplicatedStorage/Redline/physics/Types")
 local PlayerData = require("./PlayerData")
 local Players = game:GetService("Players")
@@ -32,6 +35,7 @@ local Profile = require("@game/ReplicatedStorage/Redline/profile/Profile")
 local Protocol = require("@game/ReplicatedStorage/Redline/network/Protocol")
 local RateLimiter = require("@game/ReplicatedStorage/Redline/network/RateLimiter")
 local Ratings = require("./Ratings")
+local Release = require("@game/ReplicatedStorage/Redline/world/streaming/Release")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local SetupCodec = require("@game/ReplicatedStorage/Redline/vehicles/SetupCodec")
@@ -53,10 +57,23 @@ local MAX_FAILURES = 5 -- consecutive errors after which a car is replaced
 local LOG_PAUSE = 5 -- s between two error logs of one player
 local NEAR_CAR, NEAR_TIME = 8, 2 -- m, s: a collision between cars is possible
 local CLAIM_RADIUS = 15 -- m around a car in which others count for the speed of a claim
+local STEEP = 0.5 -- upward share of a normal below which nothing can stand
 local AIR_GAP = 2.5 -- m below the centre of mass without ground = airborne
 local BOOKING_INTERVAL = 10 -- s between two entries of the driven distance
 local STANDING = 2 -- m/s, below this the workshop may touch the car
+local REQUEST_LIMIT = LookAhead.LONGEST -- s the engine tries to send requested ground; meanwhile no other request
+local SAME_PLACE = 5 -- m: another placement within goes on with the same wait
+local GRID_INTERVAL = 2 -- s between two requests for the ground of the grid while the lobby is open
 local GRID_CLEARANCE = 5 -- m around a grid place that other cars have to leave
+
+-- The car stands until the ground around its new place exists.
+type Waiting = {
+	number: number, -- of the placement
+	since: number,
+	nextCheck: number,
+	device: Release.Count?, -- last report of the driver's device
+	warned: boolean,
+}
 
 type Car = {
 	id: string, -- in the profile
@@ -72,6 +89,9 @@ type Car = {
 	damage: CarDamage.CarDamage,
 	released: boolean,
 	heldUntil: number?,
+	waiting: Waiting?,
+	ghost: boolean?, -- waited too long: not solid, neither for cars nor for traffic, until it may drive again
+	blockedSince: number?, -- somebody stands in the ghost
 	nearCarUntil: number,
 	pushSpeed: number, -- m/s, fastest that was close until then
 	peakSpeed: number, -- m/s since the last validation
@@ -87,6 +107,12 @@ type Visit = {
 	lastSequence: number?,
 	lastAction: MovementValidator.Action,
 	lastErrorLog: number,
+	placements: number, -- so far
+	nextRequest: number, -- earliest time to ask for the ground ahead
+	requesting: boolean,
+	nextGround: vector?, -- of a placement, asked for as soon as the running request is over
+	lastRequest: number, -- look-ahead
+	grid: { position: vector, nextRequest: number, till: number }?, -- of the race he waits for
 	stateLimiter: RateLimiter.Limiter,
 	resetLimiter: RateLimiter.Limiter,
 	impactLimiter: RateLimiter.Limiter,
@@ -196,6 +222,10 @@ function GameServer.start()
 	trackRay.FilterDescendantsInstances = { vehicles }
 	trackRay.RespectCanCollide = true
 
+	local groundRay = RaycastParams.new()
+	groundRay.FilterType = Enum.RaycastFilterType.Include
+	groundRay.FilterDescendantsInstances = { workspace.Terrain }
+
 	local data: PlayerData.PlayerData
 	local director: Director.Director
 	local events = Events.list(world)
@@ -238,7 +268,7 @@ function GameServer.start()
 		local drivers: { TrafficHost.Driver } = {}
 		for _, visit in visits do
 			local car = visit.car
-			if car and car.released then
+			if car and car.released and not car.ghost then
 				table.insert(drivers, trafficDriver(visit, car))
 			end
 		end
@@ -263,6 +293,37 @@ function GameServer.start()
 		end
 	end
 
+	-- Stands because the server says so
+	local function stands(car: Car): boolean
+		return car.heldUntil ~= nil or car.waiting ~= nil or car.ghost == true
+	end
+
+	-- Asks the engine to send the surroundings of a place now. Without effect on what a car may do. One request at a
+	-- time; a placement (`must`) waits for its turn, everything else is dropped.
+	local function requestGround(visit: Visit, position: vector, must: boolean)
+		if visit.requesting then
+			visit.nextGround = if must then position else visit.nextGround
+			return
+		end
+		visit.requesting = true
+		task.spawn(function()
+			local ok, problem = pcall(function()
+				visit.player:RequestStreamAroundAsync(Convert.studs(position), REQUEST_LIMIT)
+			end)
+			visit.requesting = false
+			if visits[visit.player] ~= visit then
+				return
+			elseif not ok then
+				log:warn("streaming", `{visit.player.UserId}: {problem}`)
+			end
+			local waiting = visit.nextGround
+			visit.nextGround = nil
+			if waiting then
+				requestGround(visit, waiting, true)
+			end
+		end)
+	end
+
 	--[[
 		Moves a car. The server's pose is the authority for validation, but the owning client keeps
 		simulating its own copy: it gets the frame and has to move the car as well.
@@ -270,7 +331,8 @@ function GameServer.start()
 	local function place(visit: Visit, car: Car, frame: CFrame, reason: string)
 		local root, now = car.root, os.clock()
 		car.damage:placed(now)
-		if reason ~= "grid" and reason ~= "released" then
+		local freed = reason == "released" or reason == "returned"
+		if reason ~= "grid" and not freed then
 			director:moved(racerId(visit.player))
 		end
 		if car.released and not root.Anchored then
@@ -279,6 +341,8 @@ function GameServer.start()
 		if traffic then
 			traffic:clear(Convert.meters(frame.Position), Protocol.clearance(reason))
 		end
+		local before = car.waiting
+		local moved = (frame.Position - root.Position).Magnitude
 		car.model:PivotTo(frame)
 		root.AssemblyLinearVelocity = Vector3.zero
 		root.AssemblyAngularVelocity = Vector3.zero
@@ -286,12 +350,23 @@ function GameServer.start()
 		if visit.validator then
 			MovementValidator.expectTeleport(visit.validator, Convert.meters(frame.Position), now)
 		end
-		if car.heldUntil then
-			root.Anchored = true -- nobody computes the suspension meanwhile
-		elseif car.released then
+		if freed then
 			root:SetNetworkOwner(visit.player)
+			placed:FireClient(visit.player, reason, frame)
+			return
 		end
-		placed:FireClient(visit.player, reason, frame)
+		root.Anchored = true -- nobody computes the suspension meanwhile
+		visit.placements += 1
+		local same = before ~= nil and Convert.studs(vector.create(SAME_PLACE, 0, 0)).X > moved
+		car.waiting = {
+			number = visit.placements,
+			since = if before and same then before.since else now,
+			nextCheck = now,
+			warned = before ~= nil and same and before.warned,
+		}
+		car.blockedSince = nil
+		requestGround(visit, Convert.meters(frame.Position), true)
+		placed:FireClient(visit.player, reason, frame, visit.placements)
 	end
 
 	local function isFree(position: vector, except: Car?): boolean
@@ -325,8 +400,32 @@ function GameServer.start()
 		local look = car.root.CFrame.LookVector
 		local heading = if math.abs(look.X) + math.abs(look.Z) > 0.1 then math.atan2(-look.X, -look.Z) else 0
 		local origin = Convert.studs(trusted + vector.create(0, 3, 0))
-		local hit = workspace:Raycast(origin, Convert.studs(vector.create(0, -30, 0)), trackRay)
-		if not hit then
+		local depth = Convert.studs(vector.create(0, -30, 0))
+		local hit = workspace:Raycast(origin, depth, trackRay)
+		if hit and hit.Normal.Y < STEEP then
+			-- Perhaps only the joint between two parts of the road: look beside it, for what the car stood on.
+			local best, level = hit, trusted.y - car.spec.cgHeight
+			local nearest = math.huge
+			for _, aside in { vector.create(0.15, 0, 0.1), vector.create(-0.15, 0, -0.1) } do
+				local other = workspace:Raycast(origin + Convert.studs(aside), depth, trackRay)
+				if other and other.Normal.Y >= STEEP then
+					local gap = math.abs(Convert.meters(other.Position).y - level)
+					if gap < nearest then
+						best, nearest = other, gap
+					end
+				end
+			end
+			hit = best
+		end
+		for _ = 1, 8 do
+			if not hit or hit.Normal.Y >= STEEP then
+				break
+			end
+			-- The side of a wall or a rail: the ground is further down.
+			local below = hit.Position - Convert.studs(vector.create(0, 0.02, 0))
+			hit = workspace:Raycast(below, origin + depth - below, trackRay)
+		end
+		if not hit or hit.Normal.Y < STEEP then
 			return ChassisBuilder.restFrame(car.spec, trusted, heading)
 		end
 		-- Align with banked or sloped ground.
@@ -337,6 +436,96 @@ function GameServer.start()
 			right,
 			up
 		)
+	end
+
+	local function serverRay(origin: vector, direction: vector, terrain: boolean): boolean
+		local params = if terrain then groundRay else trackRay
+		return workspace:Raycast(Convert.studs(origin), Convert.studs(direction), params) ~= nil
+	end
+
+	local function isInside(car: Car): boolean
+		for _, visit in visits do
+			local other = visit.car
+			if other and other ~= car and other.released and not other.ghost then
+				local gap = vector.magnitude(Convert.meters(other.root.Position - car.root.Position))
+				if gap < (vector.magnitude(other.size) + vector.magnitude(car.size)) / 2 then
+					return true
+				end
+			end
+		end
+		return false
+	end
+
+	-- Both reasons to stand have to be over: the hold (race, violations) and the wait for the ground.
+	local function stand(visit: Visit, car: Car, now: number)
+		local root, waiting = car.root, car.waiting
+		if waiting and now >= waiting.nextCheck then
+			waiting.nextCheck = now + Release.INTERVAL
+			local frame = root.CFrame
+			local position = Convert.meters(frame.Position)
+			local hasTerrain = world.network ~= nil
+			local count = Release.count(serverRay, car.spec, {
+				position = position,
+				right = Convert.toVector(frame.RightVector),
+				up = Convert.toVector(frame.UpVector),
+				back = Convert.toVector(-frame.LookVector),
+			}, world.low, world.high, hasTerrain)
+			local total = if hasTerrain then #Release.around(position, world.low, world.high) else 0
+			local waited = now - waiting.since
+			local decision = Release.decide(count, waiting.device, total, waited)
+			local device = waiting.device
+			local state =
+				`{math.round(waited * 10) / 10} s, server {count.floor} wheels {count.terrain}/{total} terrain, device {if device
+					then `{device.floor} wheels {device.terrain} terrain`
+					else "no report"}`
+			if decision == "lost" then
+				log:error(
+					"streaming",
+					`{visit.player.UserId}: no ground at {position}, moved to the first station ({state})`
+				)
+				car.heldUntil = nil
+				place(visit, car, stationFrame(car.spec, car, 1), "corrected")
+				return
+			elseif decision == "wait" then
+				if waited >= Release.LIMIT then
+					if not waiting.warned then
+						waiting.warned = true
+						log:warn("streaming", `{visit.player.UserId}: still waits for the ground ({state})`)
+					end
+					if not car.ghost then
+						car.ghost = true
+						setSolid(car, false) -- the road belongs to the others now
+					end
+				end
+			else
+				car.waiting = nil
+				if decision == "late" then
+					log:warn("streaming", `{visit.player.UserId}: released without all terrain ({state})`)
+				elseif waited > 2 then
+					log:info("streaming", `{visit.player.UserId}: the ground came late ({state})`)
+				end
+			end
+		end
+		if car.waiting or now < (car.heldUntil or 0) then
+			return
+		end
+		local reason = "released"
+		if car.ghost then
+			if isInside(car) then
+				local since = car.blockedSince or now
+				car.blockedSince = since
+				if now - since >= Release.LIMIT then
+					place(visit, car, stationFrame(car.spec, car, 1), "corrected") -- somebody parks there
+				end
+				return
+			end
+			car.ghost, car.blockedSince = nil, nil
+			setSolid(car, true)
+			reason = "returned"
+		end
+		car.heldUntil = nil
+		root.Anchored = false
+		place(visit, car, root.CFrame, reason)
 	end
 
 	-- Enters distance and running time into the record of the car.
@@ -467,6 +656,10 @@ function GameServer.start()
 			lastSpawn = -math.huge,
 			lastAction = "none",
 			lastErrorLog = -math.huge,
+			placements = 0,
+			nextRequest = 0,
+			requesting = false,
+			lastRequest = 0,
 			stateLimiter = RateLimiter.new(DriverState.SEND_RATE * 1.5, 10, now),
 			resetLimiter = RateLimiter.new(0.5, 3, now),
 			impactLimiter = RateLimiter.new(30, 30, now),
@@ -495,11 +688,21 @@ function GameServer.start()
 		end
 	end
 
-	ready.OnServerEvent:Connect(function(player)
+	ready.OnServerEvent:Connect(function(player, number: unknown, floor: unknown, terrain: unknown)
 		local visit = visits[player]
 		local car = if visit then visit.car else nil
-		if not visit or not car or car.released then
+		if not visit or not car then
 			return
+		elseif car.released then
+			local waiting = car.waiting
+			local report = Release.parse(floor, terrain)
+			if waiting and report and number == waiting.number then
+				waiting.device = report
+				waiting.nextCheck = 0 -- at once
+			end
+			return
+		elseif number ~= nil then
+			return -- about a car that is gone
 		end
 		setSolid(car, true)
 		car.root.Anchored = false
@@ -527,7 +730,7 @@ function GameServer.start()
 			return "already_racing"
 		elseif car and not (vector.magnitude(Convert.meters(car.root.AssemblyLinearVelocity)) < STANDING) then
 			return "stop_first"
-		elseif car and car.heldUntil then
+		elseif car and stands(car) then
 			return "no_car"
 		end
 		return nil
@@ -575,15 +778,25 @@ function GameServer.start()
 			local code = director:enter(racerId(player), event, now)
 			if code then
 				raceRemote:FireClient(player, { phase = "refused", code = code })
+				return
+			end
+			for _, entered in events do
+				if entered.id == event then
+					local position = entered.grid[1].position
+					visit.grid =
+						{ position = position, nextRequest = now + GRID_INTERVAL, till = now + Director.LOBBY_TIME }
+					requestGround(visit, position, true)
+				end
 			end
 		elseif kind == "leave" then
+			visit.grid = nil
 			director:leave(racerId(player), now)
 		end
 	end)
 
 	reset.OnServerEvent:Connect(function(player, kind: unknown, index: unknown)
 		local visit, car = driver(player)
-		if not visit or not car or car.heldUntil then
+		if not visit or not car or os.clock() < (car.heldUntil or 0) then
 			return
 		end
 		local request = Protocol.parseReset(kind, index, #world.stations)
@@ -629,7 +842,7 @@ function GameServer.start()
 		end
 		if
 			car.released
-			and not car.heldUntil
+			and not car.root.Anchored
 			and traffic:report(payload, trafficDriver(visit, car), car.damage.recentSpeed, trafficDrivers(), now)
 		then
 			noteNear(car, traffic:near(Convert.meters(car.root.Position), NEAR_CAR) or 0, now)
@@ -741,13 +954,8 @@ function GameServer.start()
 		if changed then
 			damage:FireClient(visit.player, car.model, changed)
 		end
-		local held = car.heldUntil
-		if held then
-			if now >= held then
-				car.heldUntil = nil
-				root.Anchored = false
-				place(visit, car, root.CFrame, "released")
-			end
+		if stands(car) then
+			stand(visit, car, now)
 			return
 		end
 		local velocity = Convert.meters(root.AssemblyLinearVelocity)
@@ -761,6 +969,23 @@ function GameServer.start()
 			book(visit)
 		end
 		local validator = visit.validator
+		if now >= visit.nextRequest then
+			visit.nextRequest = now + LookAhead.INTERVAL
+			local grid = visit.grid
+			if grid and now >= grid.till then
+				visit.grid = nil
+			elseif grid and now >= grid.nextRequest then
+				grid.nextRequest = now + GRID_INTERVAL
+				requestGround(visit, grid.position, true)
+			elseif not visit.requesting then
+				local time = LookAhead.time(now - visit.lastRequest)
+				local ahead = LookAhead.point(world.network, Convert.meters(root.Position), velocity, time)
+				if ahead then
+					visit.lastRequest = now
+					requestGround(visit, ahead, false)
+				end
+			end
+		end
 		if validate and validator then
 			local position = Convert.meters(root.Position)
 			local view = observe(car, validator, position, now)
@@ -858,7 +1083,7 @@ function GameServer.start()
 		ticket = function(racer): (Director.Ticket?, string?)
 			local visit = visitOf(racer)
 			local car = if visit then visit.car else nil
-			if not visit or not car or not car.released then
+			if not visit or not car or not car.released or car.ghost then
 				return nil, "no_car"
 			end
 			local rated = ratings:get(visit.player, car.vehicleId, car.setup, car.spec)
@@ -900,13 +1125,18 @@ function GameServer.start()
 			local car = if visit then visit.car else nil
 			if not visit or not car then
 				return nil
-			elseif car.heldUntil then
+			elseif stands(car) then
 				return Convert.meters(car.root.Position)
 			end
 			-- The client owns the car: only positions the validator had no objection to are evidence.
 			local validator = visit.validator
 			-- Right after a placement that is the place the server chose, so a gate just ahead still counts.
 			return if validator then validator.accepted or validator.expected else nil
+		end,
+		waits = function(racer)
+			local visit = visitOf(racer)
+			local car = if visit then visit.car else nil
+			return car ~= nil and (car.waiting ~= nil or car.ghost == true)
 		end,
 		wetness = function()
 			return wetness(workspace:GetServerTimeNow())
@@ -1016,11 +1246,26 @@ function GameServer.start()
 		)} ms`
 	)
 	if ground then
-		-- Roads are parts and complete. The terrain follows, the surroundings of the garage first.
+		-- Roads are parts and complete. The terrain follows, the surroundings of the players first.
 		local spawn = world.stations[1].position
 		task.spawn(function()
 			local began = os.clock()
-			local chunks, busy = TerrainBuilder.build(ground, spawn.x, spawn.z)
+			local chunks, busy = TerrainBuilder.build(ground, function(): { vector }
+				local places: { vector } = {}
+				for _, visit in visits do
+					local car = visit.car
+					if car then
+						local position = Convert.meters(car.root.Position)
+						table.insert(places, position)
+						local velocity = Convert.meters(car.root.AssemblyLinearVelocity)
+						local ahead = LookAhead.point(world.network, position, velocity, LookAhead.time(0))
+						if ahead then
+							table.insert(places, ahead)
+						end
+					end
+				end
+				return if #places > 0 then places else { spawn }
+			end)
 			log:info(
 				"world",
 				`terrain: {chunks} chunks, {math.round(busy * 1000)} ms of work in {math.round(os.clock() - began)} s`

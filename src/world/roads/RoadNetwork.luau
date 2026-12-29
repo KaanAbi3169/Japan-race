@@ -730,6 +730,10 @@ function RoadNetwork.nearestLane(
 	heading: number?,
 	reach: number?
 ): (Lane?, number, number)
+	-- Positions come from clients, too. Far out the loops below would not end: adding 1 changes nothing any more.
+	if not (math.abs(position.x) < 1e6 and math.abs(position.z) < 1e6) then
+		return nil, 0, 0
+	end
 	local best: Lane? = nil
 	local bestScore, bestAlong, bestSide = math.huge, 0, 0
 	local limit = reach or 20

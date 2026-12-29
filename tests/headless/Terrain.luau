@@ -3,7 +3,7 @@
 --[[
 	Headless stand-in, NOT Roblox: terrain as the height of the topmost voxel of every column, bilinear in between.
 	Real terrain is a smoothed voxel surface that can differ by a fraction of a voxel. Only wheel rays and other
-	raycasts see it; bodies do not touch it. Clients read the server's data without delay, streaming is not modelled.
+	raycasts see it; bodies do not touch it. Clients read the server's data without delay unless `Network.streaming` is set (Streaming.luau).
 ]]
 local Terrain = {}
 
@@ -48,6 +48,7 @@ function Terrain.write(self: any, low: vector, size: vector, channels: any, enum
 	if not material or not solid then
 		error("stand-in: terrain without solid channels is not modelled", 4)
 	end
+	local touched = {}
 	local vx, vy, vz = low.x / SIZE, low.y / SIZE, low.z / SIZE
 	for x = 1, nx do
 		for z = 1, nz do
@@ -66,12 +67,16 @@ function Terrain.write(self: any, low: vector, size: vector, channels: any, enum
 			local cx, cz = vx + x - 1, vz + z - 1
 			local chunk = self.chunks[key(cx, cz)]
 			if not chunk then
-				chunk = { heights = table.create(CHUNK * CHUNK, -math.huge), materials = {} }
+				chunk = { heights = table.create(CHUNK * CHUNK, -math.huge), materials = {}, version = 0 }
 				self.chunks[key(cx, cz)] = chunk
 			end
 			local index = (cz % CHUNK) * CHUNK + cx % CHUNK + 1
 			chunk.heights[index], chunk.materials[index] = height, kind
+			touched[chunk] = true
 		end
+	end
+	for chunk in touched do
+		chunk.version += 1
 	end
 	self.written += nx * ny * nz
 end

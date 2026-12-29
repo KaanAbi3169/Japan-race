@@ -3,10 +3,12 @@
 	Headless stand-in, NOT Roblox: copies the server's data model to every client and carries remote events, ownership
 	and motion, all delayed by `latency`. Reliable traffic keeps its order; unreliable traffic arrives out of order and
 	is partly lost (fixed pattern, so that runs repeat exactly).
-	Not modelled: bandwidth limits, streaming out, interpolation of remote motion.
+	Terrain streams if `streaming` is set (Streaming.luau).
+	Not modelled: bandwidth limits, interpolation of remote motion.
 ]]
 local Peer = require("./Peer")
 local Physics = require("./Physics")
+local Streaming = require("./Streaming")
 local Values = require("./Values")
 
 local Network = {}
@@ -20,6 +22,9 @@ function Network.new(clock: any, server: any): any
 	local self = setmetatable({
 		latency = 0.05, -- s each way
 		lateParts = nil, -- s the parts of a wreck come after its model, as streaming may do
+		streaming = nil, -- { rate = regions per s, target = studs?, min = studs? }, set before a client joins
+		lateArea = nil, -- { name = persistent model, delay = s } that arrives late at clients who join
+		requested = {}, -- places of RequestStreamAroundAsync and of the focus at that time, studs
 		clock = clock,
 		server = server,
 		clients = {},
@@ -312,13 +317,19 @@ function Network.join(self: any, peer: any, userId: number): any
 	peer.missing = {}
 	peer.network, peer.client = self, client
 	-- Everything the server has created so far, in portions
-	local list = {}
+	local list, late, held = {}, {}, {}
 	for _, top in { "ReplicatedStorage", "Workspace" } do
 		for _, child in self.server:service(top)._i.children do
 			local i = child._i
 			if not peer.byId[i.id or -1] then
 				for _, item in self:snapshot(child).list do
-					table.insert(list, item)
+					local wait = self.lateArea
+					if held[item.parent] or (wait and item.props.Name == wait.name) then
+						held[item.id] = true
+						table.insert(late, item)
+					else
+						table.insert(list, item)
+					end
 				end
 			end
 		end
@@ -328,6 +339,12 @@ function Network.join(self: any, peer: any, userId: number): any
 			kind = "create",
 			list = table.move(list, at, math.min(at + BATCH - 1, #list), 1, {}),
 		}, false, at // BATCH / 60)
+	end
+	if #late > 0 then
+		self:send(client, { kind = "create", list = late, loose = true }, false, self.lateArea.delay)
+	end
+	if self.streaming then
+		Streaming.join(self, client)
 	end
 	client.ready = self.clock.t + self.latency + #list // BATCH / 60 -- when game.Loaded may fire
 	table.insert(self.clients, client)
@@ -342,7 +359,7 @@ local function due(self: any, queue: { any }): { any }
 	local now, out, rest = self.clock.t + 1e-9, {}, {}
 	local blocked = false
 	for _, message in queue do
-		if message.unreliable or message.kind == "motion" then
+		if message.unreliable or message.loose or message.kind == "motion" then
 			table.insert(if message.at <= now then out else rest, message)
 		else
 			blocked = blocked or message.at > now
@@ -378,9 +395,12 @@ function Network.deliverUp(self: any)
 	server:flush()
 end
 
-function Network.deliverDown(self: any, client: any)
+function Network.deliverDown(self: any, client: any, dt: number)
 	for _, message in due(self, client.down) do
 		apply(self, client, message)
+	end
+	if self.streaming then
+		Streaming.step(self, client, dt)
 	end
 	client.peer:flush()
 end
@@ -429,6 +449,9 @@ function Network.motion(self: any)
 				if i == a.root and not a.anchored then
 					local message = motionOf(a)
 					message.kind = "motion"
+					if client.forged then
+						message.cf, message.lin = client.forged.cf, client.forged.lin -- a manipulated device
+					end
 					self:send(client, message, true)
 				end
 			end

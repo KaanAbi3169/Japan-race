@@ -6,6 +6,7 @@
 local Geometry = require("./Geometry")
 local Peer = require("./Peer")
 local Physics = require("./Physics")
+local Streaming = require("./Streaming")
 local Terrain = require("./Terrain")
 local Values = require("./Values")
 
@@ -287,6 +288,20 @@ method["Model.AddPersistentPlayer"] = function(self, player)
 	end
 end
 
+method["Player.RequestStreamAroundAsync"] = function(self, position, timeOut)
+	local network = self._i.peer.network
+	if not self._i.peer.isServer then
+		error("stand-in: RequestStreamAroundAsync is used on the server", 3)
+	end
+	for _, client in network.clients do
+		if client.player == self and network.streaming then
+			local focus = self.ReplicationFocus
+			table.insert(network.requested, { p = position, focus = if focus then focus.Position else position })
+			Streaming.request(network, client, position, timeOut or 0)
+		end
+	end
+end
+
 -- World queries -----------------------------------------------------------------------------------
 
 get["Workspace.Terrain"] = function(_, i)
@@ -304,6 +319,9 @@ method["Terrain.WriteVoxelChannels"] = function(self, region, resolution, channe
 	elseif not self._i.peer.isServer then
 		error("stand-in: terrain is written by the server", 3)
 	end
+	local peer = self._i.peer
+	peer.work = (if peer.workFrame == peer.clock.frame then peer.work else 0) + (peer.writeTime or 0)
+	peer.workFrame = peer.clock.frame
 	Terrain.write(self._i.peer.physics.terrain, region._low, region._high - region._low, channels, Values.enums)
 end
 method["WorldRoot.Raycast"] = function(self, origin, direction, params)
@@ -431,6 +449,9 @@ method["RunService.UnbindFromRenderStep"] = function(self, name)
 	self._i.peer.renderSteps[name] = nil
 end
 
+method["GuiService.SetGameplayPausedNotificationEnabled"] = function(self, enabled)
+	self._i.peer.pauseNotice = enabled
+end
 get["GuiService.ReducedMotionEnabled"] = function(_, i)
 	return i.peer.config.reducedMotion == true
 end

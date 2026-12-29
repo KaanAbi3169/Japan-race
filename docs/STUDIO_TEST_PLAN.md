@@ -122,3 +122,23 @@ These come from documentation or type definitions and decide whether everything 
 6. `Player.GameplayPaused` is true on the client while streaming pauses the game, and forces stop meanwhile.
 7. After the server moved the car, the client's own pivot to the sent frame wins; the car does not jump back.
 8. `PlayerScriptsUseInputActionSystem` and `GuiService.TouchControlsEnabled = false` do not disable the game's own touch input.
+
+## G. Streaming (`docs/world-design/streaming.md`)
+
+World `district`. Shift+F3 (in Studio Ctrl+Shift+F3), then Shift+1 until the Streaming panel shows. Slow connection: Studio
+Settings > Network > Incoming Replication Lag, or a phone on a throttled connection.
+
+| # | Do | Expected | Measured | OK? |
+|---|---|---|---|---|
+| 1 | Join, watch the loading screen | Part count rises to the total, then the car on the garage yard; never a fall. Note the seconds and the client memory |  |  |
+| 2 | Join in the first seconds of a server, TEST to the summit at once | The car stands, "Loading the road and the ground around you…", then drives; terrain all around. Output has no `released without all terrain` |  |  |
+| 3 | TEST through all stations on a slow connection | The car always waits visibly and never sinks; note the longest wait |  |  |
+| 4 | Reset and correction with everything loaded | Drives again after well under a second; no flicker of the text |  |  |
+| 5 | Race start on a slow connection | Starts at green if the ground is there, otherwise as soon as it is |  |  |
+| 6 | Client: read `GameplayPaused` while the anchored car stands in a region that is not loaded | Note the value; the code works with both |  |  |
+| 7 | Drive to a region just before the server writes its terrain | Terrain appears without leaving the region; note the delay |  |  |
+| 8 | Fastest car along the bypass at full speed, Streaming panel open | Road without gaps, loaded regions at least 270 m ahead, no pause, no `[streaming]` warning |  |  |
+| 9 | Same on the phone; client memory before, during and 1 min after a lap of the map | Note all three; with `StreamOutBehavior` Opportunistic it returns to within 10 % of the first |  |  |
+| 10 | Leave the road at speed on a slow connection | Pause with the text, then the car goes on; no fall |  |  |
+| 11 | Two devices: press RESET on the road, switch the app at once, drive the other car there after 15 s | The other car passes through the waiting one; after coming back it is solid and drives |  |  |
+| 12 | During any pause look for the notice of the engine | Only the text of the game shows |  |  |

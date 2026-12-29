@@ -45,6 +45,7 @@ export type Host = {
 	ticket: (id: string) -> (Ticket?, string?),
 	grid: (id: string, event: Events.Event, place: Events.Place, greenAt: number) -> (),
 	position: (id: string) -> vector?,
+	waits: (id: string) -> boolean, -- the car stands because its ground has not arrived
 	wetness: () -> number, -- of the roads now: 0 = dry, 1 = soaked
 	send: (id: string, message: Message) -> (),
 	pay: (id: string, event: Events.Event, standing: Race.Standing, reward: number, field: number) -> (),
@@ -55,7 +56,7 @@ type Heat = {
 	race: Race.Race,
 	ratings: { [string]: Performance.Rating },
 	gone: { [string]: boolean }, -- left the race and hears nothing more of it
-	progress: { [string]: { passed: number, at: number } }, -- last gate
+	progress: { [string]: { passed: number, at: number, waited: boolean } }, -- last gate; waited: for its ground
 	sent: { [string]: string }, -- last state shown to each player
 	nextUpdate: number,
 	wet: number, -- sum of the samples since green
@@ -74,6 +75,7 @@ type Fields = {
 	_host: Host,
 	_sessions: { Session },
 	_idle: { [string]: number }, -- who never drove off waits until then
+	_excused: { [string]: boolean }, -- never drove off for want of ground; a second time in a row counts as idle
 }
 
 local Director = {}
@@ -89,6 +91,7 @@ local GRACE = 30 -- s after the first finish
 local ROLL_OUT = 10 -- s the streets stay closed after a race somebody finished
 -- A car that does not drive must not keep the event from the others.
 local START_PATIENCE, GATE_PATIENCE = 15, 45 -- s to the start line, to every other gate
+local GROUND_PATIENCE = 10 -- s after green in which a car may wait for its ground before START_PATIENCE counts
 
 function Director.new(events: { Events.Event }, host: Host): Director
 	local sessions: { Session } = {}
@@ -98,7 +101,7 @@ function Director.new(events: { Events.Event }, host: Host): Director
 			{ event = event, waiting = {}, startsAt = 0, quietUntil = 0, closes = false, rollOutUntil = 0 }
 		)
 	end
-	return setmetatable({ _host = host, _sessions = sessions, _idle = {} } :: Fields, Director)
+	return setmetatable({ _host = host, _sessions = sessions, _idle = {}, _excused = {} } :: Fields, Director)
 end
 
 -- Calls the host; false and the message when it failed.
@@ -240,7 +243,7 @@ local function start(self: Director, session: Session, now: number)
 		end
 		Race.join(race, id, ticket.topSpeed, ticket.quarterMile)
 		heat.ratings[id] = ticket.rating
-		heat.progress[id] = { passed = 0, at = race.greenAt }
+		heat.progress[id] = { passed = 0, at = race.greenAt, waited = false }
 		if not (ask(self, id, host.grid, id, event, event.grid[#race.entrants], race.greenAt)) then
 			Race.retire(race, id)
 			heat.gone[id] = true
@@ -332,12 +335,23 @@ local function sample(self: Director, heat: Heat, entrant: Race.Entrant, now: nu
 		Race.sample(race, id, position, now)
 	end
 	local progress = heat.progress[id]
+	if progress.passed == 0 and now > race.greenAt and now <= race.greenAt + GROUND_PATIENCE then
+		local known, waits = ask(self, id, self._host.waits, id)
+		if known and waits then
+			progress.at, progress.waited = now, true
+		end
+	end
 	if entrant.passed ~= progress.passed then
 		progress.passed, progress.at = entrant.passed, now
+		self._excused[id] = nil
 	elseif now > progress.at + (if progress.passed == 0 then START_PATIENCE else GATE_PATIENCE) then
 		Race.retire(race, id)
 		if progress.passed == 0 then
-			self._idle[id] = now + IDLE_TIME
+			if progress.waited and not self._excused[id] then
+				self._excused[id] = true
+			else
+				self._idle[id] = now + IDLE_TIME
+			end
 		end
 	end
 end

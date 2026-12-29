@@ -34,7 +34,7 @@ Scenarios are in `tests/headless/smoke.luau`. Time is simulated, so results do n
   and drops or reorders unreliable events.
 * An unknown class, member or enum item, a wrong type, a read-only property or a server call on a client raises an
   error. A method that is known but not modelled raises an error too; there are no silent default results.
-* `mutations.py` plants 25 typical mistakes one by one in a temporary copy. `STALE` means the text it wants to change
+* `mutations.py` plants typical mistakes one by one in a temporary copy. `STALE` means the text it wants to change
   is gone from `src`: adapt the entry.
 
 To support a new class: run `tests/headless/api_facts.py Full-API-Dump.json` (needs lune and the dump named in the
@@ -46,7 +46,8 @@ To test another copy of the source: `HEADLESS_ROOT=/path HEADLESS_NAME=copy test
 
 * Contacts: sample points on the car body against exact boxes, wedges and cylinders; one friction and elasticity for
   everything; another player's car acts as a moving wall. Mesh parts count as their bounding box.
-* No streaming out, streaming pause, bandwidth limit, engine-side interpolation or memory limit.
+* Streaming of terrain (late, removed, pause) only in the scenarios that ask for it, with an assumed rate and region size
+  (`Streaming.luau`); parts never leave. No bandwidth limit, engine-side interpolation or memory limit.
 * Text widths are estimated; safe area insets of the phone are assumed values.
 * Network ownership and `ReceiveAge` follow the documentation. How the engine resolves a server teleport of a car
   owned by a client is not proven here.

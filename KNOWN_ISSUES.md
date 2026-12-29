@@ -54,7 +54,8 @@ it by 0.36 m (hero car) or 0.90 m (bus): a player has to swing out.
 
 Terrain writing time, memory of 18 000 road parts, streaming at speed and the look of roads against terrain are unknown. The
 stand-in models terrain only as a height per column. The river leaves the map through an open gap in the hills.
-**Next:** T-05-05 (streaming), then Studio or a phone test.
+**Next:** a phone test. Half of the parts are persistent so that the road never lags behind a fast car; memory and loading
+time of that are unknown. See `docs/world-design/streaming.md`.
 
 ## Open points of the physics review
 
@@ -86,6 +87,12 @@ stand-in models terrain only as a height per column. The river leaves the map th
 * In the turning loop of the lookout car park the text can change between "right" and "please turn round".
 * Distances on the map tab are worked out when the menu opens and do not follow a rolling car.
 * On a phone of 568 x 320 points the tabs are only 27 points high, the buttons of a row 31.
+
+## Waiting for the ground
+
+* A car whose device is silent for 10 s becomes passable, but still looks solid to others.
+* A manipulated client can report just often enough to keep standing on the road as an obstacle.
+* A driver whose passable car has somebody parked inside for 10 s is moved to the first station, in a race too.
 
 ## Traffic in the engine
 

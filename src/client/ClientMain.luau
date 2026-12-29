@@ -19,6 +19,7 @@ local DamageTypes = require("@game/ReplicatedStorage/Redline/damage/Types")
 local Director = require("@game/ReplicatedStorage/Redline/race/Director")
 local DriverState = require("@game/ReplicatedStorage/Redline/network/DriverState")
 local Events = require("@game/ReplicatedStorage/Redline/race/Events")
+local GroundWatch = require("./streaming/GroundWatch")
 local GuiService = game:GetService("GuiService")
 local Hud = require("./Hud")
 local ImpactReport = require("@game/ReplicatedStorage/Redline/network/ImpactReport")
@@ -195,6 +196,7 @@ end
 
 local function run(playerGui: Instance, loading: ScreenGui, progress: Progress)
 	GuiService.TouchControlsEnabled = false -- our own controls replace the default ones
+	GuiService:SetGameplayPausedNotificationEnabled(false) -- `state.wait_ground` says it
 	localizeTag()
 
 	-- Errors in event handlers do not reach the loading screen; the DATA panel shows the last one.
@@ -267,6 +269,9 @@ local function run(playerGui: Instance, loading: ScreenGui, progress: Progress)
 		route = RouteGuide.new(world.network, world.stations, t)
 	end
 	local guide = RaceGuide.new(events, t)
+	local ground = GroundWatch.new(world, function(number: number, floor: number, terrain: number)
+		ready:FireServer(number, floor, terrain)
+	end)
 	local adapter: ChassisAdapter.ChassisAdapter
 	local menu: Menu.Menu
 	local function showRoute()
@@ -352,8 +357,11 @@ local function run(playerGui: Instance, loading: ScreenGui, progress: Progress)
 	end
 
 	-- This client owns the car, so its own copy would win over the pose set by the server.
-	placed.OnClientEvent:Connect(function(reason: unknown, frame: unknown)
+	placed.OnClientEvent:Connect(function(reason: unknown, frame: unknown, number: unknown)
 		local root = adapter.root
+		if typeof(frame) == "CFrame" then
+			ground:placed(number, frame)
+		end
 		if typeof(frame) == "CFrame" and root.Parent and not root.Anchored then
 			adapter.model:PivotTo(frame)
 			root.AssemblyLinearVelocity = Vector3.zero
@@ -601,8 +609,11 @@ local function run(playerGui: Instance, loading: ScreenGui, progress: Progress)
 			signals:update(workspace:GetServerTimeNow(), workspace.CurrentCamera.CFrame.Position)
 		end
 
+		ground:update(spec, os.clock())
 		notSimulating = if adapter.simulating then 0 else notSimulating + dt
-		if notSimulating > 2 then
+		-- Not at once: with everything in place the server's answer takes a moment, too.
+		local noGround = notSimulating > 0.4 and (ground.missing or player.GameplayPaused)
+		if notSimulating > 2 and not noGround then
 			hud:toast(t("state.not_simulating"), 0.2)
 		end
 		if minimap then
@@ -625,13 +636,17 @@ local function run(playerGui: Instance, loading: ScreenGui, progress: Progress)
 			damage = damage,
 			touch = input:isTouch(),
 			menu = menu.open,
-			race = if raceLine == "" and route then route:line() else raceLine,
+			race = if noGround
+				then t("state.wait_ground")
+				elseif raceLine == "" and route then route:line()
+				else raceLine,
 			diagnostics = diagnostics,
 		}, dt)
 	end)
 
 	progress("state.wait_ready")
 	while adapter.root.Anchored do
+		progress(if ground.missing then "state.wait_ground" else "state.wait_ready")
 		task.wait(0.1)
 	end
 	loading:Destroy()

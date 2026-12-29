@@ -5,9 +5,10 @@ local GarageDesk = require("../profile/GarageDesk")
 local Protocol = {}
 
 Protocol.FOLDER = "RedlineRemotes"
-Protocol.READY = "Ready" -- client -> server: car and track are loaded, release me
+Protocol.READY = "Ready" -- client -> server: () the car is loaded | (number of the placement, floor, terrain): ground there, see Release
 Protocol.RESET = "RequestReset" -- client -> server: (kind, station index?)
-Protocol.CAR_PLACED = "CarPlaced" -- server -> client: (reason, frame) the server moved the car, do the same
+Protocol.CAR_PLACED = "CarPlaced" -- server -> client: (reason, frame, number?) the server moved the car, do the same; number: it waits for Ready,
+-- without one ("released", "returned" = was not solid meanwhile) it may drive
 Protocol.STATE = "DriverState" -- unreliable, client -> server: DriverState buffer
 Protocol.IMPACT = "Impact" -- client -> server: ImpactReport buffer (a claim)
 Protocol.DAMAGE = "Damage" -- server -> driver: (car model, damage Codec buffer)
@@ -41,7 +42,7 @@ function Protocol.clearance(reason: unknown): number
 	if reason == "released" then
 		return 0
 	end
-	return if reason == "reset" or reason == "corrected" then 7 else 25
+	return if reason == "reset" or reason == "corrected" or reason == "returned" then 7 else 25
 end
 
 -- answer: to the action of the player; code nil = done

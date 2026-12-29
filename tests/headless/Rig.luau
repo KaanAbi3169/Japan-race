@@ -63,7 +63,7 @@ function Rig.join(self: any, name: string, userId: number, config: any): any
 		local player = owner:create("Player")
 		player._i.props.Name = name
 		player._i.props.UserId = userId
-		player._i.props.GameplayPaused = false -- streaming pauses are not modelled
+		player._i.props.GameplayPaused = false -- see Streaming.luau
 		player._i.props.LocaleId = config.locale or "en-us"
 		player._i.id = 1e9 + userId
 		owner.byId[player._i.id] = player
@@ -128,7 +128,7 @@ function Rig.frame(self: any)
 	clock.frame += 1
 	for _, client in self.clients do
 		local peer = client.peer
-		self.network:deliverDown(client)
+		self.network:deliverDown(client, dt)
 		if not peer.loaded and clock.t >= client.ready then
 			peer.loaded = true
 			Peer.notify(peer.game, "Loaded")
@@ -162,7 +162,7 @@ function Rig.simulate(self: any, peer: any)
 	peer:phase("RunService", "PreSimulation", dt)
 	peer:phase("RunService", "Stepped", self.clock.t, dt)
 	peer.physics:simulate(function(a)
-		return Services.mine(peer, a.root)
+		return a.root ~= peer.paused and Services.mine(peer, a.root)
 	end, peer.workspace.Gravity, dt)
 	if peer.isServer then
 		for i in peer.physics.loose do

@@ -99,3 +99,5 @@
 {"time": "2026-12-29T19:30:52Z", "agent": "traffic-ai-engineer", "roles": ["RJ-044"], "task": "T-06-03", "event": "handed_over", "note": "follow-ups: parked cars before priority junctions, right turn at green, rain gap test"}
 {"time": "2026-12-29T19:42:46Z", "agent": "traffic-qa-specialist", "roles": ["RJ-090"], "task": "T-06-03", "event": "reviewed", "note": "ACCEPT of the follow-ups; two small test gaps"}
 {"time": "2026-12-29T19:47:56Z", "agent": "map-connectivity-inspector", "roles": ["RJ-091"], "task": "T-05-05", "event": "rejected", "note": "extreme client position freezes the server, silent client stays a solid block; rework running"}
+{"time": "2026-12-29T20:07:29Z", "agent": "world-streaming-engineer", "roles": ["RJ-040"], "task": "T-05-05", "event": "handed_over", "note": "rework: position guards, silent cars become ghosts after 10 s, start patience from release"}
+{"time": "2026-12-29T20:15:52Z", "agent": "map-connectivity-inspector", "roles": ["RJ-091"], "task": "T-05-05", "event": "reviewed", "note": "ACCEPT; one medium point (reset on a facet joint) to fix before the commit"}

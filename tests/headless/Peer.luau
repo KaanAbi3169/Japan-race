@@ -821,7 +821,8 @@ function Peer.new(place: any, options: any): any
 	globals.shared = {}
 	globals.os = table.freeze({
 		clock = function()
-			return self.clock.t + offset
+			-- `work`: s this frame has cost so far, see Terrain.WriteVoxelChannels
+			return self.clock.t + offset + (if self.workFrame == self.clock.frame then self.work else 0)
 		end,
 		time = function()
 			return 1_700_000_000 + math.floor(self.clock.t)

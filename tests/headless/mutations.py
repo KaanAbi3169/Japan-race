@@ -28,7 +28,7 @@ PLANTED = [
     ("nil call of an own method", "src/client/ClientMain.luau", "camera:snap()", "camera:snapp()", "boot",
      r"attempt to call .*snapp"),
     ("wrong order: ownership of an anchored part", "src/server/GameServer.luau",
-     "\t\tcar.root.Anchored = false\n\t\tcar.released = true\n", "\t\tcar.released = true\n", "boot",
+     "\t\troot.Anchored = false\n\t\tplace(visit, car, root.CFrame, reason)", "\t\tplace(visit, car, root.CFrame, reason)", "boot",
      r"Network Ownership API cannot be called on Anchored parts"),
     ("server API on the client", "src/client/ClientMain.luau", "\t\tready:FireServer()", "\t\troot:SetNetworkOwner(player)\n\t\tready:FireServer()",
      "boot", r"Network Ownership API can only be called from the Server"),
@@ -56,10 +56,56 @@ PLANTED = [
     ("damage never sent", "src/server/GameServer.luau", "damage:FireClient(visit.player, car.model, changed)", "", "crash", r"FAIL server damage"),
     ("module without a result", "src/roblox/Convert.luau", "return table.freeze(Convert)", "", "boot", r"did not return exactly one value"),
     ("yield without task", "src/roblox/WorldBuilder.luau", "task.wait()", "wait()", "boot", r"wait\(\) is deprecated"),
+    ("released without looking at the ground", "src/world/streaming/Release.luau", "\tlocal late = waited >= Release.LIMIT\n",
+     "\tif device then\n\t\treturn \"go\"\n\tend\n\tlocal late = waited >= Release.LIMIT\n", "streaming placement", r"FAIL summit: with road and terrain"),
+    ("terrain is written around the garage only", "src/server/GameServer.luau", "if #places > 0 then places else { spawn }", "{ spawn }",
+     "streaming placement", r"FAIL summit: released before the limit"),
+    ("the device never reports its ground", "src/client/streaming/GroundWatch.luau", "\t\tself._report(number, count.floor, count.terrain)\n", "",
+     "boot", r"FAIL loading screen removed"),
+    ("missing terrain keeps the car for ever", "src/world/streaming/Release.luau", 'return if late then "late" else "wait"', 'return "wait"',
+     "streaming limit", r"FAIL released at the limit"),
+    ("the driver does not learn why he waits", "src/client/ClientMain.luau", "race = if noGround", "race = if false", "streaming limit",
+     r"FAIL the driver is told"),
+    ("roads stream like decoration", "src/roblox/WorldBuilder.luau", "Enum.ModelStreamingMode.Persistent", "Enum.ModelStreamingMode.Nonatomic",
+     "streaming join", r"FAIL whatever can be hit is persistent"),
+    ("no ground is requested ahead", "src/server/GameServer.luau", "\t\t\t\t\trequestGround(visit, ahead, false)\n", "", "streaming pause",
+     r"FAIL the server asked for the ground ahead"),
+    ("any placement number is accepted", "src/server/GameServer.luau", "if waiting and report and number == waiting.number then",
+     "if waiting and report then", "streaming rules", r"FAIL old reports do not count"),
+    ("the end of a hold releases a car without ground", "src/server/GameServer.luau", "if car.waiting or now < (car.heldUntil or 0) then",
+     "if (car.waiting and not car.heldUntil) or now < (car.heldUntil or 0) then\n\t\t\tcar.waiting = if now < (car.heldUntil or 0) then car.waiting else nil",
+     "streaming race", r"FAIL the other one still waits after green"),
+    ("workshop while waiting", "src/server/GameServer.luau", 'elseif car and stands(car) then\n\t\t\treturn "no_car"',
+     'elseif car and car.heldUntil then\n\t\t\treturn "no_car"', "streaming rules", r"FAIL no workshop while waiting"),
+    ("a placement asks for no ground", "src/server/GameServer.luau", "\t\trequestGround(visit, Convert.meters(frame.Position), true)\n", "",
+     "streaming rules", r"FAIL the ground of summit is asked for"),
+    ("a placement request is lost behind another", "src/server/GameServer.luau", "visit.nextGround = if must then position else visit.nextGround", "",
+     "streaming rules", r"FAIL the ground of shrine is asked for"),
+    ("the device ignores GameplayPaused", "src/client/streaming/GroundWatch.luau", "if Players.LocalPlayer.GameplayPaused then", "if false then",
+     "streaming rules", r"FAIL a paused device has no ground"),
+    ("a silent device blocks the road", "src/server/GameServer.luau", "\t\t\t\t\t\tsetSolid(car, false)", "\t\t\t\t\t\tsetSolid(car, true)",
+     "streaming silent device", r"FAIL another car drives through"),
+    ("traffic waits behind a ghost", "src/server/GameServer.luau", "if car and car.released and not car.ghost then\n\t\t\t\ttable.insert(drivers",
+     "if car and car.released then\n\t\t\t\ttable.insert(drivers", "streaming ghost and traffic", r"FAIL traffic does not see the ghost"),
+    ("solid again around somebody", "src/server/GameServer.luau", "if isInside(car) then", "if false then", "streaming silent device",
+     r"FAIL not solid again while somebody is inside"),
+    ("every reset starts the wait again", "src/server/GameServer.luau", "since = if before and same then before.since else now", "since = now",
+     "streaming rules", r"FAIL resets do not prolong the wait"),
+    ("an old hold refuses the TEST button", "src/server/GameServer.luau", "os.clock() < (car.heldUntil or 0) then", "car.heldUntil then",
+     "streaming rules", r"FAIL TEST works after the hold"),
+    ("RESET lands on the side of a wall", "src/server/GameServer.luau", "if not hit or hit.Normal.Y >= STEEP then", "if true then", "reset beside a wall",
+     r"FAIL upright on the ground"),
+    ("a number releases a new car", "src/server/GameServer.luau", "elseif number ~= nil then", "elseif false then", "streaming rules",
+     r"FAIL a number does not release a new car"),
+    ("the ground of the grid is not asked for", "src/server/GameServer.luau", "\t\t\t\trequestGround(visit, grid.position, true)\n", "",
+     "streaming race", r"FAIL the ground of the grid is asked for"),
+    ("the start counts from green for everybody", "src/race/Director.luau", "if known and waits then", "if false then", "streaming race",
+     r"FAIL and gets his time to start"),
 ]
 
 
-SPACED = ("server rules", "same physics")
+SPACED = ("server rules", "same physics", "streaming join", "streaming placement", "streaming limit", "streaming pause", "streaming race",
+          "streaming rules", "streaming silent device", "streaming ghost and traffic", "reset beside a wall")
 
 
 def run(root, scenarios):
@@ -70,7 +116,7 @@ def run(root, scenarios):
     for n in names:
         rest = rest.replace(n, "")
     out = subprocess.run([ROOT / ".tools/bin/luau", "-O2", "--codegen", "main.luau", "-a", *names, *rest.split()], cwd=build,
-                         capture_output=True, text=True, timeout=120)
+                         capture_output=True, text=True, timeout=400)
     return out.returncode, out.stdout + out.stderr
 
 

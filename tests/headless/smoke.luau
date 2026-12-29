@@ -2760,6 +2760,708 @@ scenario("district ground", function(place)
 	noErrors(rig)
 end)
 
+-- Terrain and parts that arrive late (Streaming.luau) ---------------------------------------------
+
+-- { floor, terrain } around a place as one machine sees it, counted with the game's own rule
+local function groundAt(rig: any, peer: any, client: any): any
+	local release = peer:require(peer.game, "@game/ReplicatedStorage/Redline/world/streaming/Release")
+	local specs = peer:require(peer.game, "@game/ReplicatedStorage/Redline/roblox/VehicleSpecs")
+	local world, car = worldOf(client), rig:car(client, rig.server)
+	local params = rig.place.G.RaycastParams.new()
+	params.FilterType = rig.place.G.Enum.RaycastFilterType.Include
+	return release.count(
+		function(origin, direction, terrain)
+			params.FilterDescendantsInstances = if terrain
+				then { peer.workspace.Terrain }
+				else { peer.workspace.ProvingGround, peer.workspace.Terrain }
+			return peer.workspace:Raycast(origin / 0.28, direction / 0.28, params) ~= nil
+		end,
+		specs.get(car.model:GetAttribute("VehicleId"), ""),
+		{ position = car.p, right = car.right, up = car.up, back = -car.ahead },
+		world.low,
+		world.high,
+		world.id == "district"
+	)
+end
+
+local function anchored(rig: any, client: any): boolean
+	return rig:car(client, rig.server).root.Anchored
+end
+
+-- Runs until the server lets the car go; seconds, or nil if it does not within `limit`
+local function untilReleased(rig: any, client: any, limit: number, each: (() -> ())?): number?
+	local seconds = rig:run(limit, function()
+		if each then
+			each()
+		end
+		return not anchored(rig, client)
+	end)
+	return if anchored(rig, client) then nil else seconds
+end
+
+local function loadingText(client: any): string?
+	local screen = client.peer.localPlayer.PlayerGui:FindFirstChild("RedlineLoading")
+	local label = screen and screen:FindFirstChildOfClass("TextLabel")
+	return if label then label.Text else nil
+end
+
+scenario("streaming join", function(place)
+	-- The road model of the garage comes 5 s late, terrain at 3 regions per second.
+	local rig = start(place, "district")
+	rig:run(1)
+	rig.network.streaming = { rate = 3 }
+	rig.network.lateArea = { name = "Area_-2_0", delay = 5 }
+	local client = phone(rig, "phone", 101)
+	local seen: { [string]: boolean } = {}
+	local released = rig:run(30, function()
+		local shown = loadingText(client) or ""
+		for _, key in { "state.wait_track", "state.wait_ground" } do
+			seen[key] = seen[key] or string.find(shown, text(client, key), 1, true) ~= nil
+		end
+		return rig:car(client, rig.server) ~= nil and not anchored(rig, client)
+	end)
+	check("the car waits for the late road", released > 5, `released after {f(released)} s`)
+	check("the screen says so", seen["state.wait_track"])
+	local count = groundAt(rig, client.peer, client)
+	check("road below all wheels on the device", count.floor == 4, count.floor)
+	check("terrain all around on the device", count.terrain == 9, count.terrain)
+	rig:run(2)
+	check("it rests there", near(rig:car(client).p.y, 7.87, 0.1), f(rig:car(client).p.y))
+	local persistent = true
+	for _, area in rig.server.workspace.ProvingGround.Solid:GetChildren() do
+		persistent = persistent and area.ModelStreamingMode.Name == "Persistent"
+	end
+	check("whatever can be hit is persistent", persistent)
+	noErrors(rig)
+end)
+
+scenario("streaming placement", function(place)
+	-- Right after the start of the server the mountain has no terrain yet, neither there nor on the device.
+	local rig = start(place, "district")
+	rig.server.writeTime = 0.01 -- one piece per frame, all of them in 20 s
+	rig.network.streaming = { rate = 4 }
+	local client = phone(rig, "phone", 101)
+	check("ready", ready(rig, client))
+	local function visit(id: string, name: string)
+		remotesOf(client).RequestReset:FireServer("station", stationIndex(client, id))
+		rig:run(0.2)
+		local home, told, sank = rig:car(client, rig.server).p, false, 0
+		check(`{name}: the car stands`, anchored(rig, client))
+		local complete = #serverLog(rig, "terrain:") > 0
+		local seconds = untilReleased(rig, client, 9.5, function()
+			told = told or showsText(client, text(client, "state.wait_ground"))
+			sank = math.max(sank, home.y - rig:car(client).p.y)
+		end)
+		check(`{name}: released before the limit`, seconds ~= nil, f(seconds))
+		local own, server = groundAt(rig, client.peer, client), groundAt(rig, rig.server, client)
+		check(
+			`{name}: with road and terrain on both sides`,
+			own.floor == 4 and own.terrain == 9 and server.terrain == 9,
+			`device {own.floor}/{own.terrain}, server {server.floor}/{server.terrain}`
+		)
+		if not seconds or seconds > 1 then
+			check(`{name}: the driver is told why he waits`, told)
+		end
+		rig:run(1)
+		check(`{name}: the car did not sink`, sank < 0.05 and near(rig:car(client).p.y, home.y, 0.2), f(sank))
+		check(`{name}: the text is gone`, not showsText(client, text(client, "state.wait_ground")))
+		return complete
+	end
+	check("the server still writes the ground", not visit("summit", "summit"))
+	rig:run(2)
+	visit("riverside", "riverside")
+	rig:run(60, function()
+		return #serverLog(rig, "terrain:") > 0
+	end)
+	visit("shrine", "shrine")
+	noCorrection(rig)
+	noErrors(rig)
+end)
+
+scenario("streaming limit", function(place)
+	-- No terrain arrives any more. The road is there, so after 10 s the car may go, and the log says so.
+	local rig = start(place, "district")
+	rig.network.streaming = { rate = 60 }
+	local client = phone(rig, "phone", 101)
+	check("ready", ready(rig, client))
+	rig.network.streaming.rate = 0
+	remotesOf(client).RequestReset:FireServer("station", stationIndex(client, "summit"))
+	rig:run(0.2)
+	local seconds = untilReleased(rig, client, 20)
+	check("released at the limit", near(seconds, 9.9, 0.4), f(seconds))
+	local lines = serverLog(rig, "released without all terrain")
+	check(
+		"with an honest line in the log",
+		#lines == 1 and string.find(lines[1], "device 4 wheels 0 terrain", 1, true),
+		lines[1]
+	)
+	rig:run(3)
+	-- The engine pauses a car in a region that has not arrived.
+	local summit = worldOf(client).stations[stationIndex(client, "summit")].position
+	check("it did not fall", near(rig:car(client).p.y, summit.y + 0.47, 0.2), f(rig:car(client).p.y))
+	check("the driver is told", showsText(client, text(client, "state.wait_ground")))
+	rig.network.streaming.rate = 60
+	rig:run(1)
+	check("and goes on when the ground is there", not client.peer.localPlayer.GameplayPaused)
+
+	-- A device that never reports keeps its car standing.
+	local ready = remotesOf(client).Ready
+	for _, junk in { "x", -1, 0 / 0 > 0, 1e9 } :: { any } do
+		ready:FireServer(junk, 4, 9)
+	end
+	check("no error on the server", #rig.server.errors == 0)
+	client.peer.renderSteps = {}
+	remotesOf(client).RequestReset:FireServer("station", stationIndex(client, "shrine"))
+	rig:run(0.2)
+	check("a silent device waits", untilReleased(rig, client, 25) == nil)
+	check("the log names it once", #serverLog(rig, "still waits for the ground") == 1)
+end)
+
+-- Points every `step` m along lanes, straight on through junctions
+local function lanePath(client: any, from: any, heading: number, length: number, step: number): { any }
+	local peer, net = client.peer, worldOf(client).network
+	local roads = peer:require(peer.game, "@game/ReplicatedStorage/Redline/world/roads/RoadNetwork")
+	local lane, along = roads.nearestLane(net, from, heading, 20)
+	local path = {}
+	while #path * step < length do
+		while along <= roads.laneLength(net, lane) do
+			table.insert(path, (roads.lanePoint(net, lane, along)))
+			along += step
+		end
+		along -= roads.laneLength(net, lane)
+		local on = nil
+		for _, index in lane.links do
+			local link = net.links[index]
+			if link.movement == "straight" or (not on and link.movement ~= "turnaround") then
+				on = link
+			end
+		end
+		if not on then
+			break
+		end
+		for d = along, on.length, step do
+			table.insert(path, on.p0 + (on.p3 - on.p0) * (d / on.length))
+		end
+		along = 0
+		lane = net.lanes[on.to]
+	end
+	return path
+end
+
+scenario("streaming at speed", function(place)
+	-- 90 m/s along the roads: how long before the car does the ground arrive? The server's own requests are at work.
+	-- The device carries its car along the lanes and speeds up as fast as the server believes; nothing drives here.
+	local rig = start(place, "district")
+	rig:run(60, function()
+		return #serverLog(rig, "terrain:") > 0
+	end)
+	rig.network.streaming = { rate = 10 }
+	seed(rig, 101, "veltrani_falcetta", 1_000_000)
+	local client = rig:join("phone", 101, { locale = "en-us", input = "Touch", viewport = PHONE, insets = INSETS })
+	check("ready", ready(rig, client))
+	local peer = client.peer
+	local bypass = worldOf(client).stations[stationIndex(client, "bypass")]
+	goTo(rig, client, "bypass")
+	rig:run(10)
+	local function regions(): number
+		local n = 0
+		for _ in client.regions do
+			n += 1
+		end
+		return n
+	end
+	local baseline = regions()
+	local path = lanePath(client, bypass.position, bypass.heading, 2400, 1.5)
+	local G = rig.place.G
+	local params = G.RaycastParams.new()
+	params.FilterType = G.Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { peer.workspace.ProvingGround }
+	local car = rig:car(client)
+	-- Not solid on this machine: traffic would stop it.
+	for _, part in car.model:GetChildren() do
+		if part:IsA("BasePart") then
+			part.CanCollide = false
+		end
+	end
+	table.clear(rig.network.requested)
+	local assembly = peer.physics:assembly(car.root._i)
+	local margin, holes, paused, most, speed, gone, fast = math.huge, 0, 0, 0, 0, 0, 0
+	while gone + 3 * speed + 5 < #path * 1.5 do
+		speed = math.min(speed + 10 / 60, 90)
+		gone += speed / 60
+		local at = gone // 1.5 + 1
+		local p, q = path[at], path[at + 1]
+		local away = vector.normalize(q - p)
+		local here = (p + (q - p) * (gone / 1.5 % 1) + vector.create(0, 0.5, 0)) / 0.28
+		peer.physics:pose(assembly, G.CFrame.lookAt(here, here + away))
+		assembly.motion.lin, assembly.motion.ang = away * speed / 0.28, vector.zero
+		rig:run(1 / 60)
+		fast += if speed >= 90 then 1 / 60 else 0
+		paused += if peer.localPlayer.GameplayPaused then 1 else 0
+		if rig.clock.frame % 6 == 0 then
+			most = math.max(most, regions())
+			for tenth = 0, 30 do
+				local there = path[math.min((gone + speed * tenth / 10) // 1.5 + 1, #path)] / 0.28
+				if not peer.workspace:Raycast(there + vector.create(0, 5, 0), vector.create(0, -10, 0), params) then
+					holes += 1
+				end
+				if not client.regions[(there.x // 256) * 65536 + there.z // 256] then
+					margin = math.min(margin, tenth / 10)
+				end
+			end
+		end
+	end
+	local furthest = 0
+	for _, request in rig.network.requested do
+		furthest = math.max(furthest, vector.magnitude(request.p - request.focus) * 0.28)
+	end
+	check("a long way at 90 m/s", fast > 10 and #serverLog(rig, "[movement]") == 0, `{f(gone)} m, {f(fast)} s of it`)
+	check(
+		"the server asks for the ground ahead",
+		furthest > 300 and #rig.network.requested > 20,
+		`{#rig.network.requested} requests, up to {f(furthest)} m ahead`
+	)
+	check("the road is there three seconds ahead, all the way", holes == 0, `{holes} holes`)
+	check(
+		"the terrain as well (model: 10 regions per s)",
+		margin >= 3,
+		if margin == math.huge then "3 s or more" else `{f(margin)} s`
+	)
+	check("no pause", paused == 0, `{paused} frames`)
+	remotesOf(client).RequestReset:FireServer("station", stationIndex(client, "bypass"))
+	rig:run(15)
+	check(
+		"regions held return to the baseline",
+		regions() <= baseline * 1.25 and most > 0,
+		`{baseline} before, at most {most}, {regions()} after`
+	)
+	noErrors(rig)
+end)
+
+local function shellSolid(car: any): boolean
+	for _, part in car.model:GetChildren() do
+		if part:IsA("BasePart") and part ~= car.root and part.CanCollide then
+			return true
+		end
+	end
+	return false
+end
+
+scenario("streaming impossible places", function(place)
+	-- A manipulated client puts its car where no number works any more. The server goes on and still writes the ground.
+	local rig = start(place, "district")
+	rig.server.writeTime = 0.01
+	local client = phone(rig, "phone", 101)
+	ready(rig, client)
+	for _, value in { 1e18, 1e30, math.huge, 0 / 0 } do
+		rig:run(8, function()
+			return not anchored(rig, client)
+		end)
+		client.forged = { cf = rig.place.G.CFrame.new(value, 100, 0), lin = vector.create(50, 0, 0) / 0.28 }
+		local arrived = false
+		rig:run(1, function()
+			local x = rig:car(client, rig.server).p.x
+			arrived = arrived or not (math.abs(x) < 1e6)
+			return arrived
+		end)
+		rig:run(0.5)
+		client.forged = nil
+		check(`{value}: arrives and the server lives on`, arrived and #rig.server.errors == 0)
+	end
+	check("the server was still writing the ground", #serverLog(rig, "terrain:") == 0)
+	rig:run(40, function()
+		return #serverLog(rig, "terrain:") > 0
+	end)
+	check("all of it gets written", #serverLog(rig, "terrain:") == 1 and #serverLog(rig, "in any order") == 0)
+end)
+
+-- The device carries its car in a straight line to a place, no faster than the server believes.
+local function carry(rig: any, client: any, target: any)
+	local assembly = client.peer.physics:assembly(rig:car(client).root._i)
+	local speed = 0
+	rig:run(30, function()
+		local car = rig:car(client)
+		local rest = target - car.p
+		local far = vector.magnitude(rest)
+		speed = math.min(speed + 8 / 60, 20, math.sqrt(12 * far))
+		local step = if far < 0.05 then rest else rest / far * speed / 60
+		client.peer.physics:pose(assembly, car.root.CFrame + step / 0.28)
+		assembly.motion.lin, assembly.motion.ang = step * 60 / 0.28, vector.zero
+		return far < 0.05
+	end)
+	assembly.motion.lin = vector.zero
+end
+
+scenario("streaming silent device", function(place)
+	-- Presses RESET at speed on the dragstrip and switches the app: no frames, no reports.
+	local rig = start(place)
+	local a, b = phone(rig, "a", 101), phone(rig, "b", 102)
+	ready(rig, a)
+	ready(rig, b)
+	goTo(rig, a, "dragstrip")
+	local gas = press(a, "touch.gas", 0.5, 0.1)
+	rig:run(6)
+	release(a, gas)
+	local steps = a.peer.renderSteps
+	a.peer.renderSteps = {}
+	remotesOf(a).RequestReset:FireServer("upright")
+	rig:run(5)
+	local spot = rig:car(a, rig.server).p
+	check("solid while it waits normally", anchored(rig, a) and shellSolid(rig:car(a, rig.server)))
+	rig:run(6)
+	check("after the limit the road is free", anchored(rig, a) and not shellSolid(rig:car(a, rig.server)))
+	goTo(rig, b, "dragstrip")
+	gas = press(b, "touch.gas", 0.5, 0.1)
+	local top, slowed = 0, false
+	rig:run(20, function()
+		local car = rig:car(b)
+		top = math.max(top, car.speed)
+		slowed = slowed or car.speed < top - 3
+		return car.p.z < spot.z - 30
+	end)
+	release(b, gas)
+	check("another car drives through", not slowed and rig:car(b).p.z < spot.z - 25, `{f(top)} m/s`)
+	-- b parks inside, a comes back
+	carry(rig, b, spot + vector.create(0, 0, 1))
+	press(b, "touch.brake", 0.5, 0.5)
+	a.peer.renderSteps = steps
+	rig:run(3)
+	local inside = vector.magnitude(rig:car(b, rig.server).p - spot) < 4
+	check(
+		"not solid again while somebody is inside",
+		inside and anchored(rig, a) and not shellSolid(rig:car(a, rig.server))
+	)
+	goTo(rig, b, "skidpad")
+	rig:run(0.5)
+	check("free place: solid and released", not anchored(rig, a) and shellSolid(rig:car(a, rig.server)))
+	check("where it stood", vector.magnitude(rig:car(a, rig.server).p - spot) < 0.5)
+	check("no error on the server", #rig.server.errors == 0)
+
+	-- Somebody parks inside for good: the car goes to the first station.
+	a.peer.renderSteps = {}
+	remotesOf(a).RequestReset:FireServer("upright")
+	rig:run(11)
+	spot = rig:car(a, rig.server).p
+	goTo(rig, b, "dragstrip")
+	carry(rig, b, spot + vector.create(0, 0, 1))
+	a.peer.renderSteps = steps
+	rig:run(14)
+	check(
+		"a ghost does not wait for ever",
+		vector.magnitude(rig:car(a, rig.server).p - spot) > 10 and not anchored(rig, a)
+	)
+	check("and is solid there", shellSolid(rig:car(a, rig.server)))
+end)
+
+scenario("streaming ghost and traffic", function(place)
+	local rig = start(place, "district")
+	local client = phone(rig, "phone", 101)
+	ready(rig, client)
+	goTo(rig, client, "bypass")
+	local steps = client.peer.renderSteps
+	local got = 0
+	remotesOf(client).Traffic.OnClientEvent:Connect(function()
+		got += 1
+	end)
+	rig:run(1)
+	check("traffic sees the car", got > 5, got)
+	client.peer.renderSteps = {}
+	remotesOf(client).RequestReset:FireServer("upright")
+	rig:run(11)
+	got = 0
+	rig:run(2)
+	check("traffic does not see the ghost", got == 0 and anchored(rig, client), got)
+	local answer
+	local listening = remotesOf(client).Race.OnClientEvent:Connect(function(message)
+		answer = message
+	end)
+	remotesOf(client).Race:FireServer("enter", "town_circuit")
+	rig:run(9)
+	listening:Disconnect()
+	check("a ghost starts in no race", answer and answer.code == "no_car", answer and answer.phase)
+	client.peer.renderSteps = steps
+	rig:run(1)
+	check("and sees it again", got > 3 and not anchored(rig, client), got)
+	noCorrection(rig)
+end)
+
+scenario("streaming race", function(place)
+	-- The ground of the grid never reaches one of two drivers.
+	local rig = start(place, "district")
+	rig:run(70, function()
+		return #serverLog(rig, "terrain:") > 0
+	end)
+	rig.network.streaming = { rate = 60 }
+	local a, b = phone(rig, "a", 101), phone(rig, "b", 102)
+	ready(rig, a)
+	ready(rig, b)
+	rig:run(6)
+	local logA = raceLog(a)
+	table.clear(rig.network.requested)
+	for _, client in { a, b } do
+		remotesOf(client).Race:FireServer("enter", "pass_run")
+	end
+	rig:run(7)
+	local grid = eventGates(a, "pass_run")[1].center
+	local near = 0
+	for _, request in rig.network.requested do
+		near += if vector.magnitude(request.p * 0.28 - grid) < 60 then 1 else 0
+	end
+	check("the ground of the grid is asked for in the lobby", logA.grid == nil and near >= 4, `{near} requests`)
+	local function dry()
+		a.credit = -1e9
+		table.clear(a.regions)
+		table.clear(a.peer.physics.terrain.chunks)
+	end
+	local begun, freeA, freeB, over = nil, nil, nil, nil
+	rig:run(45, function()
+		dry()
+		local t = rig.clock.t
+		if logA.grid and not begun then
+			begun = t
+		elseif begun and t > begun + 0.5 then
+			freeA = freeA or (not anchored(rig, a) and t - begun or nil)
+			freeB = freeB or (not anchored(rig, b) and t - begun or nil)
+			over = over or (logA.result and t - begun or nil)
+		end
+		return over ~= nil
+	end)
+	check("who has the ground starts at green", near ~= 0 and freeB ~= nil and math.abs(freeB - 4) < 0.3, f(freeB))
+	check("the other one still waits after green", freeA ~= nil and freeA > 9 and freeA < 11, f(freeA))
+	check("and gets his time to start from then on", over ~= nil and math.abs(over - freeA - 15) < 1, f(over))
+	a.credit = 0
+	remotesOf(a).Race:FireServer("leave")
+	rig:run(1)
+	logA.refused = nil
+	remotesOf(a).Race:FireServer("enter", "town_circuit")
+	rig:run(1)
+	check("no pause for him", logA.refused == nil, logA.refused and logA.refused.code)
+	check("no error on the server", #rig.server.errors == 0)
+end)
+
+scenario("streaming rules", function(place)
+	local rig = start(place, "district")
+	rig:run(70, function()
+		return #serverLog(rig, "terrain:") > 0
+	end)
+	rig.network.streaming = { rate = 60 }
+	local client = phone(rig, "phone", 101)
+	check("ready", ready(rig, client))
+	check("the engine's own notice is off", client.peer.pauseNotice == false)
+	rig:run(4)
+	local remotes = remotesOf(client)
+
+	-- A placement asks for its ground even if a look-ahead request is still running.
+	rig.network.streaming.rate = 0
+	client.credit = -1e9
+	local position = rig:car(client).p
+	remotes.RequestReset:FireServer("station", stationIndex(client, "summit"))
+	rig:run(0.2)
+	remotes.RequestReset:FireServer("station", stationIndex(client, "shrine")) -- the first request runs for 2 s
+	rig:run(2.5)
+	local world = worldOf(client)
+	for _, id in { "summit", "shrine" } do
+		local asked = false
+		for _, request in rig.network.requested do
+			local wanted = world.stations[stationIndex(client, id)].position
+			asked = asked or vector.magnitude(request.p * 0.28 - wanted) < 5
+		end
+		check(`the ground of {id} is asked for`, asked)
+	end
+	check("he waits elsewhere", vector.magnitude(rig:car(client).p - position) > 100 and anchored(rig, client))
+
+	-- The workshop does not touch a car that waits.
+	local answer = nil
+	remotes.Garage.OnClientEvent:Connect(function(update)
+		answer = if update.answer then update.answer.code or "done" else answer
+	end)
+	remotes.Garage:FireServer("repair")
+	rig:run(0.5)
+	check("no workshop while waiting", answer == "no_car", answer)
+
+	-- RESET in the same place does not start the wait again.
+	rig:run(2)
+	remotes.RequestReset:FireServer("upright")
+	rig:run(2.5)
+	remotes.RequestReset:FireServer("upright")
+	local rest = untilReleased(rig, client, 12)
+	check("resets do not prolong the wait", rest ~= nil and rest < 4, f(rest))
+
+	-- Reports about another placement do not count.
+	client.credit, rig.network.streaming.rate = 0, 60
+	rig:run(3)
+	local steps = client.peer.renderSteps
+	client.peer.renderSteps = {}
+	remotes.RequestReset:FireServer("upright")
+	rig:run(0.3)
+	for number = 1, 3 do
+		remotes.Ready:FireServer(number, 4, 9)
+	end
+	rig:run(2)
+	check("old reports do not count", anchored(rig, client))
+	client.peer.renderSteps = steps
+	local seconds = untilReleased(rig, client, 2)
+	check("a report counts at once", seconds ~= nil and seconds < 0.15, f(seconds))
+
+	-- The engine says that the region has not arrived although rays hit something.
+	rig.network.streaming = nil
+	client.peer.localPlayer._i.props.GameplayPaused = true
+	rig:run(2)
+	remotes.RequestReset:FireServer("upright")
+	rig:run(3)
+	check("a paused device has no ground", anchored(rig, client))
+	client.peer.localPlayer._i.props.GameplayPaused = false
+	check("afterwards it has", untilReleased(rig, client, 1) ~= nil)
+
+	-- A hold that is over does not refuse RESET while the car still waits.
+	client.peer.renderSteps = {}
+	rig:run(2)
+	for _ = 1, 8 do
+		jump(rig, client, rig:car(client).p + vector.create(0, 0, -300))
+		rig:run(1.6)
+		if #serverLog(rig, "hold (") > 0 then
+			break
+		end
+		client.peer.renderSteps = steps
+		rig:run(0.4)
+		client.peer.renderSteps = {}
+	end
+	check("held", #serverLog(rig, "hold (") > 0)
+	rig:run(4)
+	local before = rig:car(client, rig.server).p
+	remotes.RequestReset:FireServer("station", stationIndex(client, "summit"))
+	rig:run(0.5)
+	check("TEST works after the hold", vector.magnitude(rig:car(client, rig.server).p - before) > 100)
+
+	-- A new car is released by the plain message only.
+	rig.server:destroy(rig:car(client, rig.server).model)
+	local solid = false
+	rig:run(8, function()
+		remotes.Ready:FireServer(99, 4, 9)
+		local car = rig:car(client, rig.server)
+		solid = solid or (car ~= nil and shellSolid(car))
+		return false
+	end)
+	check("a number does not release a new car", rig:car(client, rig.server) ~= nil and not solid)
+	check("no error on the server", #rig.server.errors == 0)
+end)
+
+scenario("reset beside a wall", function(place)
+	-- The trusted place is under a steep plate: RESET must find the ground below, not stand on the plate.
+	local rig = start(place)
+	local client = phone(rig, "phone", 101)
+	check("ready", ready(rig, client))
+	goTo(rig, client, "skidpad")
+	rig:run(1)
+	local home = rig:car(client, rig.server).p
+	local G = rig.place.G
+	local plate = rig.server:create("Part")
+	plate.Anchored = true
+	plate.Size = G.Vector3.new(20, 0.5, 20)
+	plate.CFrame = G.CFrame.new((home + vector.create(0, 1.6, 0)) / 0.28) * G.CFrame.Angles(0, 0, math.rad(70))
+	plate.Parent = rig.server.workspace
+	remotesOf(client).RequestReset:FireServer("upright")
+	rig:run(0.3)
+	local car = rig:car(client, rig.server)
+	check("upright on the ground", car.up.y > 0.99 and near(car.p.y, home.y, 0.1), `{f(car.up.y)}, {f(car.p.y)} m`)
+end)
+
+scenario("reset on a joint", function(place)
+	-- Places where a vertical ray meets the end of a road part instead of its top, some millimetres wide
+	local validator
+	local rig = start(place, "district", nil, function(server)
+		local module = server.game.ReplicatedStorage.Redline.network.MovementValidator
+		local copy = table.clone(server:require(server.game, module) :: any)
+		local real = copy.new
+		copy.new = function(...)
+			validator = real(...)
+			return validator
+		end
+		server.modules[module] = { copy }
+	end)
+	local client = phone(rig, "phone", 101)
+	check("ready", ready(rig, client))
+	local G, server = rig.place.G, rig.server
+	local params = G.RaycastParams.new()
+	params.FilterType = G.Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { server.workspace:FindFirstChild("ProvingGround") }
+	local function joint(around: vector): vector?
+		for i = -12, 12 do
+			for j = -12, 12 do
+				local p = around + vector.create(i, 0, j) * 0.0005
+				local hit = server.workspace:Raycast(
+					(p + vector.create(0, 3, 0)) / 0.28,
+					vector.create(0, -30, 0) / 0.28,
+					params
+				)
+				if hit and hit.Normal.Y < 0.5 then
+					return p
+				end
+			end
+		end
+		return nil
+	end
+	local bad, joints = {}, 0
+	for _, about in
+		{
+			vector.create(-794.74, 19.00, -290.58),
+			vector.create(331.09, 7.00, 339.24),
+			vector.create(-478.95, 237.50, -1297.60),
+		}
+	do
+		local spot = joint(about)
+		if not spot then
+			continue
+		end
+		joints += 1
+		validator.trusted = spot + vector.create(0, 0.49, 0)
+		remotesOf(client).RequestReset:FireServer("upright")
+		rig:run(0.1)
+		local p = rig:car(client, rig.server).p
+		if not near(p.y, spot.y + 0.49, 0.1) or vector.magnitude(p - spot) > 1 then
+			table.insert(bad, `{f(p.x)} {f(p.y - spot.y)} {f(p.z)}`)
+		end
+		rig:run(4)
+	end
+	check("joints found", joints > 0, joints)
+	check("on the road, not inside it", #bad == 0, table.concat(bad, "; "))
+end)
+
+scenario("streaming pause", function(place)
+	-- The terrain is far too slow for the car: the engine pauses it, it must stand still and go on, not fall.
+	local rig = start(place, "district")
+	rig.network.streaming = { rate = 60 }
+	local client = phone(rig, "phone", 101)
+	check("ready", ready(rig, client))
+	goTo(rig, client, "bypass")
+	rig:run(2)
+	rig.network.streaming.rate, rig.network.streaming.target = 0, 10
+	rig:run(0.6) -- everything far away is gone
+	table.clear(rig.network.requested)
+	local gas = press(client, "touch.gas", 0.5, 0.05)
+	local seconds = rig:run(60, function()
+		return client.peer.localPlayer.GameplayPaused
+	end)
+	check("the car reaches the end of the loaded ground", client.peer.localPlayer.GameplayPaused, `{f(seconds)} s`)
+	local asked = rig.network.requested
+	local furthest = 0
+	for _, request in asked do
+		furthest = math.max(furthest, vector.magnitude(request.p - request.focus) * 0.28)
+	end
+	check("the server asked for the ground ahead", furthest > 100, `{#asked} requests, up to {f(furthest)} m ahead`)
+	local halt = rig:car(client).p
+	rig:run(5)
+	local car = rig:car(client)
+	check("it stands there", vector.magnitude(car.p - halt) < 0.1, `{f(vector.magnitude(car.p - halt))} m`)
+	check("the driver is told", showsText(client, text(client, "state.wait_ground")))
+	rig.network.streaming.rate, rig.network.streaming.target = 60, nil
+	rig:run(2)
+	check("then it goes on", vector.magnitude(rig:car(client).p - halt) > 5 and rig:car(client).p.y > halt.y - 3)
+	release(client, gas)
+	noCorrection(rig)
+	noErrors(rig)
+end)
+
 return function(place: any, ...: string)
 	local wanted = { ... }
 	print("HEADLESS STAND-IN FOR THE ROBLOX API - NOT RUN IN STUDIO, NOT A DEVICE TEST")

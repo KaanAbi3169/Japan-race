@@ -1,13 +1,12 @@
 --!strict
 --[[
-	Writes the ground of a world into the terrain (server), a few chunks per frame, nearest to a place first.
+	Writes the ground of a world into the terrain (server), a few chunks per frame, nearest to the players first.
 	Terrain replicates and streams like everything else in the workspace.
 ]]
 local Ground = require("../world/ground/Ground")
+local Order = require("../world/streaming/Order")
 local Units = require("../shared/Units")
 local Voxels = require("../world/ground/Voxels")
-
-type Place = { i: number, j: number, distance: number }
 
 local TerrainBuilder = {}
 
@@ -30,8 +29,9 @@ local COLORS: { [Enum.Material]: Color3 } = {
 	[Enum.Material.Mud] = Color3.fromRGB(88, 82, 70),
 }
 
--- Yields. Returns the number of chunks and the seconds of work.
-function TerrainBuilder.build(ground: Ground.Ground, x: number, z: number): (number, number)
+-- Yields. `places`: where ground is needed now (m), asked again for every chunk. Returns the number of chunks and the
+-- seconds of work.
+function TerrainBuilder.build(ground: Ground.Ground, places: () -> { vector }): (number, number)
 	assert(math.abs(Voxels.SIZE * Units.STUDS_PER_METER - RESOLUTION) < 1e-9, "voxel size")
 	local terrain = workspace.Terrain
 	for material, color in COLORS do
@@ -42,19 +42,28 @@ function TerrainBuilder.build(ground: Ground.Ground, x: number, z: number): (num
 	terrain.WaterWaveSize = 0.05
 	terrain.WaterReflectance = 0.6
 
-	local order: { Place } = {}
+	local pieces: { Order.Piece } = {}
 	local columns, rows = Voxels.count(ground)
 	for i = 0, columns - 1 do
 		for j = 0, rows - 1 do
 			local cx, cz = Voxels.center(ground, i, j)
-			table.insert(order, { i = i, j = j, distance = (cx - x) ^ 2 + (cz - z) ^ 2 })
+			table.insert(pieces, { i = i, j = j, x = cx, z = cz })
 		end
 	end
-	table.sort(order, function(a: Place, b: Place): boolean
-		return a.distance < b.distance
-	end)
+	local order = Order.new(pieces)
+	local warned = false
 	local busy, since = 0, os.clock()
-	for _, at in order do
+	for _ = 1, #pieces do
+		-- A mistake there must not leave the world without ground.
+		local known, near = pcall(places)
+		if not known and not warned then
+			warned = true
+			warn(`[world] terrain is written in any order: {near}`)
+		end
+		local at = order:take(if known then near else {})
+		if not at then
+			break
+		end
 		local chunk = Voxels.chunk(ground, at.i, at.j, PALETTE)
 		local low = Vector3.new(chunk.x, chunk.y, chunk.z) * RESOLUTION
 		local size = Vector3.new(Voxels.CHUNK, chunk.ny, Voxels.CHUNK) * RESOLUTION
@@ -70,7 +79,7 @@ function TerrainBuilder.build(ground: Ground.Ground, x: number, z: number): (num
 			since = os.clock()
 		end
 	end
-	return #order, busy + os.clock() - since
+	return #pieces, busy + os.clock() - since
 end
 
 return table.freeze(TerrainBuilder)

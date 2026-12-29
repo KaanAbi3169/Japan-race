@@ -19,6 +19,7 @@ type Player = {
 	refuse: string?,
 	ticket: any,
 	fails: string?,
+	waits: boolean?,
 	heard: number,
 }
 local wetness = 0
@@ -52,6 +53,9 @@ local function stage(): (Director.Director, { [string]: Player }, { string })
 		end,
 		position = function(id)
 			return players[id].position
+		end,
+		waits = function(id)
+			return players[id].waits == true
 		end,
 		send = function(id, message)
 			players[id].last = message
@@ -225,6 +229,57 @@ T.test("who leaves after finishing takes the prize along, exactly once", functio
 	T.equal(p.a.paid, paid)
 	T.equal(p.a.heard, heard, "no message after leaving")
 	T.truthy(p.b.paid > 0)
+end)
+
+T.test("the start counts from the moment the ground is there, without a pause for him", function()
+	local director, p = stage()
+	T.equal(director:enter("a", "quarter_mile", 0), nil)
+	T.equal(director:enter("b", "quarter_mile", 0), nil)
+	p.a.waits = true
+	run(director, p, 0, 20, { b = 30 }) -- green at 12
+	T.equal(director:isBusy("a"), true)
+	p.a.waits = nil -- 8 s after green
+	run(director, p, 20, 34, { b = 30 })
+	T.equal(director:isBusy("a"), true, "14 s after his release")
+	run(director, p, 34, 36, {})
+	T.equal(director:isBusy("a"), false, "15 s after his release")
+	T.equal(director:enter("a", "oval_lap", 50), nil, "he could not help it")
+end)
+
+T.test("a car whose ground never comes holds the event for 25 s after green", function()
+	local director, p = stage()
+	T.equal(director:enter("a", "quarter_mile", 0), nil)
+	p.a.waits = true
+	run(director, p, 0, 36.5, {})
+	T.equal(director:isBusy("a"), true, "24.5 s after green")
+	run(director, p, 36.5, 38, {})
+	T.equal(director:isBusy("a"), false)
+	T.equal(#director:running(), 0)
+	-- Without waiting it is 15 s and a pause.
+	p.a.waits = nil
+	T.equal(director:enter("a", "quarter_mile", 40), nil)
+	run(director, p, 40, 68, {})
+	T.equal(director:isBusy("a"), false)
+	T.equal(director:enter("a", "quarter_mile", 69), "event_pause")
+end)
+
+T.test("waiting for ground excuses once in a row, and again after a race he drove", function()
+	local director, p = stage()
+	local now = 0
+	local function race(waits: boolean, speed: number): string?
+		p.a.waits = waits
+		local refused = director:enter("a", "quarter_mile", now)
+		run(director, p, now, now + 45, { a = speed })
+		now += 45
+		T.equal(director:isBusy("a"), false)
+		return refused
+	end
+	T.equal(race(true, 0), nil)
+	T.equal(race(false, 30), nil)
+	T.equal(p.a.last.status, "finished")
+	T.equal(race(true, 0), nil)
+	T.equal(race(true, 0), nil, "the first time was excused")
+	T.equal(race(true, 0), "event_pause", "the second was not")
 end)
 
 T.test("a car that never moves does not block the event for ever", function()

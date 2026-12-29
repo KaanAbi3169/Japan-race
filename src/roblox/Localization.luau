@@ -36,6 +36,11 @@ local STRINGS: { [string]: { [string]: string } } = {
 	["state.wait_track"] = { en = "track", de = "Strecke", ja = "コース" },
 	["state.wait_car"] = { en = "car", de = "Fahrzeug", ja = "車両" },
 	["state.wait_ready"] = { en = "release", de = "Freigabe", ja = "発進許可" },
+	["state.wait_ground"] = {
+		en = "Loading the road and the ground around you…",
+		de = "Straße und Umgebung werden geladen…",
+		ja = "道路と周囲の地形を読み込み中…",
+	},
 	["state.error"] = {
 		en = "The game could not start. Please send a picture of this text:",
 		de = "Das Spiel konnte nicht starten. Bitte ein Bild dieses Textes schicken:",

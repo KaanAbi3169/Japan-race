@@ -49,6 +49,7 @@
         "StreamingIntegrityMode": "PauseOutsideLoadedArea",
         "StreamingMinRadius": 128,
         "StreamingTargetRadius": 1024,
+        "StreamOutBehavior": "Opportunistic",
         "PlayerScriptsUseInputActionSystem": "Enabled",
         "FallenPartsDestroyHeight": -500
       }
