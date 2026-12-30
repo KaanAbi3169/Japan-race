@@ -1,12 +1,12 @@
 --!nocheck
 -- Feeds the generated modules through the game's own decoder. Run: luau tools/blender/verify_modules.luau
 local MeshCodec = require("../../src/roblox/MeshCodec")
-local manifest = require("../../src/roblox/meshes/tsurugane_setsuna_rs")
+local manifest = require("../../src/roblox/meshes/tsurugane_yoiyami_rs")
 local triangles, wheels = 0, 0
 for _, part in manifest.parts do
 	local pieces = {}
 	for i, name in part.chunks do
-		pieces[i] = require("../../src/roblox/meshes/tsurugane_setsuna_rs/" .. name)
+		pieces[i] = require("../../src/roblox/meshes/tsurugane_yoiyami_rs/" .. name)
 	end
 	local geometry = MeshCodec.decode(part, MeshCodec.base64(table.concat(pieces)))
 	local role = MeshCodec.wheelRole(part.name, MeshCodec.pivot(part))

@@ -5,9 +5,9 @@ Status: version 0.1.0 of the first car, work in progress. Not accepted by a revi
 ## Commands
 
 ```
-<python with bpy> tools/blender/build_setsuna.py [--previews] [--samples 40]   # about 4 min, previews about 12 min more
-<python with bpy> tools/blender/build_setsuna.py --render LOD1_side LOD1_wheel  # only these previews, from the saved .blend
-python3 tools/blender/validate_asset.py tsurugane_setsuna_rs                   # numpy only, exit code 1 on failure
+<python with bpy> tools/blender/build_yoiyami.py [--previews] [--samples 40]   # about 4 min, previews about 12 min more
+<python with bpy> tools/blender/build_yoiyami.py --render LOD1_side LOD1_wheel  # only these previews, from the saved .blend
+python3 tools/blender/validate_asset.py tsurugane_yoiyami_rs                   # numpy only, exit code 1 on failure
 luau tools/blender/verify_modules.luau                                         # decodes the modules with the game's MeshCodec
 ```
 
@@ -32,7 +32,7 @@ LOD2 is not used by the loader yet. The loader draws the whole car at LOD1 at ev
 
 ## How the body is made
 
-1. `setsuna_design.py` holds the styling curves. They define one implicit function F(x, y, z): a smooth intersection of
+1. `yoiyami_design.py` holds the styling curves. They define one implicit function F(x, y, z): a smooth intersection of
    side, top, nose and tail height fields, united with the greenhouse. The outer skin is F = 0.
 2. `carkit/surface.py` projects between the skin and a flat, unrolled domain.
 3. `exterior.py` draws shut lines on the skin. `carkit/mesh.py: panel()` cuts each panel out with a constrained
@@ -57,9 +57,9 @@ Modelling frame: x right, y forward, z up. The export converts to the contract f
 * The reverse lamp uses the `plate` material: the runtime switches everything in `light_front` on with the headlights.
 * The collision hulls in the manifest are not read by the game yet.
 
-## Design rationale: Tsurugane Setsuna RS
+## Design rationale: Tsurugane Yoiyami RS
 
-Tsurugane began as a bell foundry. The Setsuna ("an instant") is a compact front-engine coupe with a long bonnet, a small
+Tsurugane began as a bell foundry. The Yoiyami ("dusk") is a compact front-engine coupe with a long bonnet, a small
 cabin set back on wide shoulders, and wheels that fill the arches. Its own signs are:
 
 * **Two-stroke shoulder.** One line starts at the headlight and fades out in the door. A second starts lower in the door
@@ -78,7 +78,7 @@ review is needed before release.
 Size against `src/vehicles/catalog/<id>.luau`, hub positions, tire size, triangle and vertex limits, degenerate and
 doubled triangles, NaN, normal length and facing, UV range, hinge pivots, chunk size, base64 round trip, module bounds
 against the GLB, collision hulls, checksums and total binary size. Three checks compare the mesh with the styling
-surface in `setsuna_design.py`, a fourth looks for holes:
+surface in `yoiyami_design.py`, a fourth looks for holes:
 
 * **Shading** (LOD0, LOD1, modules): at most 1 % of a painted panel's area may be shaded more than 8 degrees off the
   skin. The version of commit `d750e8e` had 4 to 11 % on most panels, visible as jagged highlights.

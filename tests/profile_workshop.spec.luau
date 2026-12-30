@@ -12,7 +12,7 @@ local Workshop = require("../src/profile/Workshop")
 
 local DATE = 1_798_000_000 -- 2026
 local RICH = 1_000_000_000
-local CAR = "tsurugane_setsuna_rs"
+local CAR = "tsurugane_yoiyami_rs"
 
 local function owner(catalogId: string, money: number?): Profile.Profile
 	local p = Profile.new(DATE, money or RICH, 3)
@@ -84,7 +84,7 @@ T.test("without money or with nonsense ids nothing changes", function()
 end)
 
 T.test("maintenance renews exactly the ordered parts", function()
-	local p = owner("kobune_sanpo_1600")
+	local p = owner("kobune_hiyori_1600")
 	local car = p.cars.car1
 	local offer = Workshop.maintenanceQuote(car, { "clutch", "engine" })
 	T.equal(#offer.offers, 2)
@@ -141,7 +141,7 @@ T.test("no money machine: buying, restoring, tuning, crashing and selling a car 
 	for _, entry in Catalog.list() do
 		for variant = 1, 5 do
 			local p = Profile.new(DATE, RICH, 3)
-			assert(Profile.buyCar(p, "kobune_piko", 9, DATE, 0)) -- the last car cannot be sold
+			assert(Profile.buyCar(p, "kobune_tomari", 9, DATE, 0)) -- the last car cannot be sold
 			local start = p.money
 			local id = assert(Profile.buyCar(p, entry.id, 1, DATE))
 			local car = p.cars[id]

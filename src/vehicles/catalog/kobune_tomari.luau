@@ -1,6 +1,6 @@
 --!strict
 --[[
-	Kobune Piko 1.2 - front-drive city hatchback, 0.95 t, about 90 PS.
+	Kobune Tomari 1.2 - front-drive city hatchback, 0.95 t, about 90 PS.
 	Tall, short and light: modest grip, early understeer, open differential, cheap to run.
 	Original game data, chosen to be plausible for the class; it describes no existing product.
 ]]
@@ -8,7 +8,7 @@ local Types = require("../../physics/Types")
 local TireCompounds = require("../TireCompounds")
 
 local spec: Types.VehicleSpec = {
-	id = "kobune_piko",
+	id = "kobune_tomari",
 	enginePosition = "front",
 	mass = 950,
 	wheelbase = 2.42,

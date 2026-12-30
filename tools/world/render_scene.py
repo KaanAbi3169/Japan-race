@@ -71,7 +71,7 @@ BOX_FACES = np.array([[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0
 WEDGE_FACES = np.array([[0, 1, 3, 3], [4, 7, 5, 5], [0, 4, 5, 1], [1, 5, 7, 3], [0, 3, 7, 4]])
 
 
-CAR = Path(__file__).parents[2] / "assets/exported/tsurugane_setsuna_rs_LOD0.glb"
+CAR = Path(__file__).parents[2] / "assets/exported/tsurugane_yoiyami_rs_LOD0.glb"
 
 
 PRISM = np.array([[x, np.cos(a) / 2, np.sin(a) / 2] for x in (-0.5, 0.5) for a in np.arange(6) * np.pi / 3])

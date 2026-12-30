@@ -3,7 +3,7 @@ local DamageState = require("../src/damage/State")
 local Profile = require("../src/profile/Profile")
 local T = require("./support/T")
 
-local CAR, OTHER = "tsurugane_setsuna_rs", "kobune_piko"
+local CAR, OTHER = "tsurugane_yoiyami_rs", "kobune_tomari"
 
 local function rich(): Profile.Profile
 	local p = Profile.new(1000, 100_000_000, 3)
@@ -189,13 +189,13 @@ T.test("nothing that the save format refuses gets into a profile", function()
 	local p = Profile.new(day, 1_000_000_000, 3)
 	T.equal(Profile.credit(p, 500, "race", day + 0.37), nil, "server clocks return fractions")
 	T.equal(p.ledger[1].date, day)
-	T.truthy(Profile.buyCar(p, "kobune_piko", 1, day + 0.5))
+	T.truthy(Profile.buyCar(p, "kobune_tomari", 1, day + 0.5))
 	T.truthy(Profile.pack(p))
 	local money, entries = p.money, #p.ledger
 	for _, date in { 0 / 0, math.huge, -5, "x", false } :: { any } do
 		T.equal(Profile.credit(p, 1, "race", date), "invalid_date")
 		T.equal(Profile.debit(p, 1, "race", date), "invalid_date")
-		T.equal(select(2, Profile.buyCar(p, "kobune_piko", 2, date)), "invalid_date")
+		T.equal(select(2, Profile.buyCar(p, "kobune_tomari", 2, date)), "invalid_date")
 	end
 	for _, reason in { "", string.rep("x", 65), "\xff", 5 } :: { any } do
 		T.equal(Profile.credit(p, 1, reason, day), "invalid_reason")

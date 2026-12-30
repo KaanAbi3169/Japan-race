@@ -3,7 +3,7 @@ local T = require("./support/T")
 local Drivetrain = require("../src/physics/Drivetrain")
 local Engine = require("../src/physics/Engine")
 local Units = require("../src/shared/Units")
-local base = require("../src/vehicles/catalog/tsurugane_setsuna_rs")
+local base = require("../src/vehicles/catalog/tsurugane_yoiyami_rs")
 
 local DT = 1 / 960
 

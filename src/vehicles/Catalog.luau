@@ -60,38 +60,38 @@ local function entry(spec: Types.VehicleSpec, c: Commercial): Entry
 end
 
 local list: { Entry } = {
-	entry(require("./catalog/kobune_sanpo_1600"), {
+	entry(require("./catalog/kobune_hiyori_1600"), {
 		maker = "kobune",
-		family = "Sanpo",
-		name = "Kobune Sanpo 1600",
+		family = "Hiyori",
+		name = "Kobune Hiyori 1600",
 		class = "starter",
 		year = 1988,
 		price = 240000,
 		code = "SN16R",
 		used = { odometer = 187400, wear = 0.45 },
 	}),
-	entry(require("./catalog/kobune_piko"), {
+	entry(require("./catalog/kobune_tomari"), {
 		maker = "kobune",
-		family = "Piko",
-		name = "Kobune Piko 1.2",
+		family = "Tomari",
+		name = "Kobune Tomari 1.2",
 		class = "city",
 		year = 2019,
 		price = 1480000,
 		code = "PK12F",
 	}),
-	entry(require("./catalog/tsurugane_setsuna_rs"), {
+	entry(require("./catalog/tsurugane_yoiyami_rs"), {
 		maker = "tsurugane",
-		family = "Setsuna",
-		name = "Tsurugane Setsuna RS",
+		family = "Yoiyami",
+		name = "Tsurugane Yoiyami RS",
 		class = "sport",
 		year = 2002,
 		price = 4600000,
 		code = "ST20R",
 	}),
-	entry(require("./catalog/ridgemark_drover_70"), {
+	entry(require("./catalog/ridgemark_saltpan_70"), {
 		maker = "ridgemark",
-		family = "Drover",
-		name = "Ridgemark Drover 7.0",
+		family = "Saltpan",
+		name = "Ridgemark Saltpan 7.0",
 		class = "muscle",
 		year = 2016,
 		price = 8900000,

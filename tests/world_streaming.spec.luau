@@ -16,7 +16,7 @@ local world = World.load("district")
 local net = world.network :: RoadTypes.Network
 local _, built = World.build(world)
 local ground = built :: Ground.Ground
-local spec = (VehicleCatalog.get("tsurugane_setsuna_rs") :: VehicleCatalog.Entry).spec
+local spec = (VehicleCatalog.get("tsurugane_yoiyami_rs") :: VehicleCatalog.Entry).spec
 local LOW, HIGH = vector.create(-1000, -30, -1000), vector.create(1000, 440, 1000)
 local FULL = { floor = 4, terrain = 9 }
 

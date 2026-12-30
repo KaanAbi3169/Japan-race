@@ -1,9 +1,9 @@
-"""Body panels, glass, lamps and trim of the Setsuna RS, all cut from the skin defined in setsuna_design."""
+"""Body panels, glass, lamps and trim of the Yoiyami RS, all cut from the skin defined in yoiyami_design."""
 
 import numpy as np
 
 from carkit.mesh import Quality, TiltDomain, join, lathe, loft, panel, plate, rbox, resample, tube, unit
-from setsuna_design import ARCH_R, ARCH_Z, AXLE, BELT_W, SKIN, STROKE_A, STROKE_B, dome_x, screen_y
+from yoiyami_design import ARCH_R, ARCH_Z, AXLE, BELT_W, SKIN, STROKE_A, STROKE_B, dome_x, screen_y
 
 FRONT_C = SKIN.front + SKIN.R * np.pi / 2 + SKIN.cx  # unrolled position of the centre line, nose
 REAR_C = SKIN.rear - SKIN.R * np.pi / 2 - SKIN.cx

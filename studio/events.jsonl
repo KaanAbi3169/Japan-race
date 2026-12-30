@@ -140,3 +140,6 @@
 {"time": "2026-12-30T16:54:35Z", "agent": "npc-behavior-reviewer", "roles": ["RJ-088"], "task": "T-06-05", "event": "rejected", "note": "second review: a chain of blows excuses everything, a car moved by the game pays too much; the rest is confirmed"}
 {"time": "2026-12-30T17:11:24Z", "agent": "police-emergency-ai-engineer", "roles": ["RJ-047"], "task": "T-06-05", "event": "handed_over", "note": "blows no longer excuse for ever, small bill when the game moved the car"}
 {"time": "2026-12-30T17:14:56Z", "agent": "npc-behavior-reviewer", "roles": ["RJ-088"], "task": "T-06-05", "event": "accepted", "note": "third look: police in the game, with one last fix for a player rammed twice; stand-in only"}
+{"time": "2026-12-30T17:22:00Z", "agent": "automotive-design-director", "roles": ["RJ-025"], "task": "T-04-02", "event": "handed_over", "note": "design sheets, number files and drawings for all seven cars"}
+{"time": "2026-12-30T17:26:00Z", "agent": "creative-director", "roles": ["RJ-004"], "task": "T-04-02", "event": "rejected", "note": "names of real vehicles, resemblances of four cars, black parts missing"}
+{"time": "2026-12-30T18:11:38Z", "agent": "creative-director", "roles": ["RJ-004"], "task": "T-04-02", "event": "accepted", "note": "second look: all findings fixed; four cars renamed"}

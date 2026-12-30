@@ -2,22 +2,22 @@
 -- Texts of garage, dealer and workshop. German and Japanese have not been checked by native speakers yet.
 local Garage: { [string]: { [string]: string } } = {
 	-- cars
-	["vehicle.kobune_sanpo_1600.description"] = {
+	["vehicle.kobune_hiyori_1600.description"] = {
 		en = "An old rear-driven saloon with little power and an honest chassis. High mileage, low price, and room to learn.",
 		de = "Eine alte Limousine mit Heckantrieb, wenig Leistung und ehrlichem Fahrwerk. Viele Kilometer, kleiner Preis, viel zu lernen.",
 		ja = "非力ながら素直な足まわりを持つ後輪駆動の旧いセダン。走行距離は多いが安く、腕を磨くには最適。",
 	},
-	["vehicle.kobune_piko.description"] = {
+	["vehicle.kobune_tomari.description"] = {
 		en = "A light city car with front-wheel drive. It keeps its speed through corners because it has little to gain on the straights.",
 		de = "Ein leichter Stadtwagen mit Frontantrieb. Er lebt vom Schwung in der Kurve, nicht von der Geraden.",
 		ja = "前輪駆動の軽い街乗りカー。直線ではなくコーナーの勢いで走らせる一台。",
 	},
-	["vehicle.tsurugane_setsuna_rs.description"] = {
+	["vehicle.tsurugane_yoiyami_rs.description"] = {
 		en = "A turbocharged coupe with rear-wheel drive and slim tail lamps that follow its shoulder line. The boost arrives late and rewards a patient right foot.",
 		de = "Ein Turbo-Coupé mit Heckantrieb und schmalen Rückleuchten, die der Schulterlinie folgen. Der Ladedruck kommt spät und belohnt einen geduldigen Gasfuß.",
 		ja = "ショルダーラインに沿う細いテールランプを持つ後輪駆動ターボクーペ。遅れて立ち上がるブーストを待てる者に応える。",
 	},
-	["vehicle.ridgemark_drover_70.description"] = {
+	["vehicle.ridgemark_saltpan_70.description"] = {
 		en = "Seven litres, eight cylinders, rear-wheel drive. It has torque at any speed and never enough rear tire.",
 		de = "Sieben Liter, acht Zylinder, Heckantrieb. Drehmoment in jeder Lage und nie genug Hinterreifen.",
 		ja = "7リッターV8の後輪駆動。どの回転からも太いトルクが出て、後輪はいつも悲鳴を上げる。",

@@ -469,10 +469,10 @@ function Sim.setup(id: World.Id, wanted: { string }?): Setup
 end
 
 Sim.CARS = {
-	"kobune_sanpo_1600",
-	"kobune_piko",
-	"tsurugane_setsuna_rs",
-	"ridgemark_drover_70",
+	"kobune_hiyori_1600",
+	"kobune_tomari",
+	"tsurugane_yoiyami_rs",
+	"ridgemark_saltpan_70",
 	"kaltenrode_markgraf_v8",
 	"veltrani_falcetta",
 	"shiranami_isoshigi",
@@ -646,7 +646,7 @@ elseif command == "summary" then
 				local entries: { Entry } = {}
 				for i = 1, math.min(6, #setup.events[id].grid) do
 					entries[i] = {
-						car = if equal then "tsurugane_setsuna_rs" else Sim.CARS[i],
+						car = if equal then "tsurugane_yoiyami_rs" else Sim.CARS[i],
 						skill = if equal then 0.2 + 0.1 * i else 0.5,
 						seed = seed * 100 + i,
 					}
@@ -669,7 +669,7 @@ elseif command == "cost" then
 		for _, rate in { 60, 240 } do
 			local entries: { Entry } = {}
 			for i = 1, count do
-				entries[i] = { car = "tsurugane_setsuna_rs", skill = 0.5, seed = i }
+				entries[i] = { car = "tsurugane_yoiyami_rs", skill = 0.5, seed = i }
 			end
 			local result = Sim.run({
 				event = setup.events[id],

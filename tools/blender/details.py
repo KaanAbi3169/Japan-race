@@ -1,4 +1,4 @@
-"""Hard parts of the Setsuna RS: wheels, brakes, aero, lamps, mirrors, underbody, engine bay and cabin."""
+"""Hard parts of the Yoiyami RS: wheels, brakes, aero, lamps, mirrors, underbody, engine bay and cabin."""
 
 import bpy
 import numpy as np
@@ -7,7 +7,7 @@ from carkit.mesh import Mesh, Quality, join, segments_for, lathe, loft, panel, p
 from exterior import (
     FRONT_C, REAR_C, INTAKE, PLATE_Z, SIDE_INTAKE, SILL_Z, SKIN, belt, body_shell, centre_panel, gap, poly, ring_bar, ring_panel, side,
 )
-from setsuna_design import ARCH_Z, AXLE, TIRE_R, TIRE_W
+from yoiyami_design import ARCH_Z, AXLE, TIRE_R, TIRE_W
 
 DRIVER = 0.36  # right-hand drive
 

@@ -9,7 +9,7 @@ local Rig = require("./Rig")
 local Services = require("./Services")
 local TestMesh = require("./TestMesh")
 
-local CAR = "tsurugane_setsuna_rs"
+local CAR = "tsurugane_yoiyami_rs"
 local PHONE = { 844, 390 }
 local INSETS = { 47, 36, 47, 21 } -- notch, top bar, notch, home bar (assumed values)
 
@@ -1390,7 +1390,7 @@ scenario("dents in a pile-up", function(place)
 		return peer:require(peer.game, `@game/ReplicatedStorage/Redline/{name}`)
 	end
 	local CarModel, codec = module("roblox/CarModel"), module("damage/Codec")
-	local spec = module("vehicles/catalog/tsurugane_setsuna_rs")
+	local spec = module("vehicles/catalog/tsurugane_yoiyami_rs")
 	local script = peer.localPlayer:FindFirstChild("DeformationView", true)
 	local view = peer:require(peer.game, script).new()
 	local cars, made = {}, {}
@@ -1833,7 +1833,7 @@ scenario("garage", function(place)
 	local car = rig:car(client)
 	check(
 		"the first car",
-		car.model:GetAttribute("VehicleId") == "kobune_sanpo_1600",
+		car.model:GetAttribute("VehicleId") == "kobune_hiyori_1600",
 		car.model:GetAttribute("VehicleId")
 	)
 	check("menu closed at first", not menuGui(client).Enabled)
@@ -1849,7 +1849,7 @@ scenario("garage", function(place)
 	rig:leave(client)
 	rig:run(2)
 	check("saved on leaving", stored(rig, 101) ~= nil)
-	seed(rig, 101, "kobune_sanpo_1600", 6_000_000)
+	seed(rig, 101, "kobune_hiyori_1600", 6_000_000)
 	client = phone(rig, "phone", 101, { fresh = true })
 	check("second visit", ready(rig, client))
 	rig:run(1)
@@ -1867,13 +1867,13 @@ scenario("garage", function(place)
 		string.find(rig:car(client).model:GetAttribute("Setup"), "weight_interior", 1, true) ~= nil
 	)
 	openTab(rig, client, "dealer")
-	tapRow(rig, client, "Tsurugane Setsuna", text(client, "menu.buy"))
-	check("buying asks first", rowButton(client, "Tsurugane Setsuna", text(client, "menu.confirm")) ~= nil)
-	tapRow(rig, client, "Tsurugane Setsuna", text(client, "menu.confirm"))
+	tapRow(rig, client, "Tsurugane Yoiyami", text(client, "menu.buy"))
+	check("buying asks first", rowButton(client, "Tsurugane Yoiyami", text(client, "menu.confirm")) ~= nil)
+	tapRow(rig, client, "Tsurugane Yoiyami", text(client, "menu.confirm"))
 	rig:run(0.5)
 	check("bought", menuShows(client, text(client, "answer.buy")))
 	openTab(rig, client, "cars")
-	tapRow(rig, client, "Tsurugane Setsuna", text(client, "menu.drive"))
+	tapRow(rig, client, "Tsurugane Yoiyami", text(client, "menu.drive"))
 	rig:run(3)
 	check(
 		"changed the car",
@@ -1886,7 +1886,7 @@ scenario("garage", function(place)
 	rig:run(4)
 	check("the other car drives", rig:car(client).speed > 8, f(rig:car(client).speed))
 	openTab(rig, client, "cars")
-	tapRow(rig, client, "Kobune Sanpo", text(client, "menu.drive"))
+	tapRow(rig, client, "Kobune Hiyori", text(client, "menu.drive"))
 	rig:run(0.5)
 	check("not while driving", menuShows(client, text(client, "refusal.stop_first")))
 	release(client, gas)
@@ -2211,7 +2211,7 @@ scenario("crash and run", function(place)
 			return rig.server:require(rig.server.game, `@game/ReplicatedStorage/Redline/profile/{path}`)
 		end
 		seed(rig, 101, CAR, 1_000_000, function(profile)
-			assert(load("Profile").buyCar(profile, "kobune_sanpo_1600", 2, 1_600_000_000, 0))
+			assert(load("Profile").buyCar(profile, "kobune_hiyori_1600", 2, 1_600_000_000, 0))
 		end)
 		ready(rig, client)
 		goTo(rig, client, "crash_lane")

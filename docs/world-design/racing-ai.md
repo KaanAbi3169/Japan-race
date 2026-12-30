@@ -182,45 +182,45 @@ difference to the reference time of the rating in `src/race/Events.luau`:
 
 | Event | Car | Reference | Skill 0 | Skill 0.5 | Skill 1 |
 |---|---|---|---|---|---|
-| town_circuit | kobune_sanpo_1600 | 111 | 118.6 (+6.9 %) | 109.2 (-1.6 %) | 103.0 (-7.2 %) |
-| town_circuit | kobune_piko | 100 | 110.7 (+10.7 %) | 101.2 (+1.2 %) | 95.7 (-4.3 %) |
-| town_circuit | tsurugane_setsuna_rs | 82 | 96.3 (+17.5 %) | 85.7 (+4.5 %) | 80.4 (-1.9 %) |
-| town_circuit | ridgemark_drover_70 | 82 | 95.0 (+15.8 %) | 83.1 (+1.4 %) | 77.9 (-5.0 %) |
+| town_circuit | kobune_hiyori_1600 | 111 | 118.6 (+6.9 %) | 109.2 (-1.6 %) | 103.0 (-7.2 %) |
+| town_circuit | kobune_tomari | 100 | 110.7 (+10.7 %) | 101.2 (+1.2 %) | 95.7 (-4.3 %) |
+| town_circuit | tsurugane_yoiyami_rs | 82 | 96.3 (+17.5 %) | 85.7 (+4.5 %) | 80.4 (-1.9 %) |
+| town_circuit | ridgemark_saltpan_70 | 82 | 95.0 (+15.8 %) | 83.1 (+1.4 %) | 77.9 (-5.0 %) |
 | town_circuit | kaltenrode_markgraf_v8 | 74 | 94.9 (+28.2 %) | 80.4 (+8.7 %) | 73.0 (-1.3 %) |
 | town_circuit | veltrani_falcetta | 67 | 85.4 (+27.4 %) | 72.5 (+8.1 %) | 67.2 (+0.2 %) |
 | town_circuit | shiranami_isoshigi | 67 | 83.3 (+24.3 %) | 72.6 (+8.3 %) | 67.8 (+1.1 %) |
-| pass_run | kobune_sanpo_1600 | 340 | 386.5 (+13.7 %) | 329.9 (-3.0 %) | 292.4 (-14.0 %) |
-| pass_run | kobune_piko | 315 | 362.3 (+15.0 %) | 310.2 (-1.5 %) | 271.6 (-13.8 %) |
-| pass_run | tsurugane_setsuna_rs | 271 | 330.4 (+21.9 %) | 278.5 (+2.8 %) | 243.8 (-10.0 %) |
-| pass_run | ridgemark_drover_70 | 271 | 329.6 (+21.6 %) | 276.7 (+2.1 %) | 242.4 (-10.6 %) |
+| pass_run | kobune_hiyori_1600 | 340 | 386.5 (+13.7 %) | 329.9 (-3.0 %) | 292.4 (-14.0 %) |
+| pass_run | kobune_tomari | 315 | 362.3 (+15.0 %) | 310.2 (-1.5 %) | 271.6 (-13.8 %) |
+| pass_run | tsurugane_yoiyami_rs | 271 | 330.4 (+21.9 %) | 278.5 (+2.8 %) | 243.8 (-10.0 %) |
+| pass_run | ridgemark_saltpan_70 | 271 | 329.6 (+21.6 %) | 276.7 (+2.1 %) | 242.4 (-10.6 %) |
 | pass_run | kaltenrode_markgraf_v8 | 252 | 336.3 (+33.5 %) | 275.4 (+9.3 %) | 236.8 (-6.1 %) |
 | pass_run | veltrani_falcetta | 234 | 302.5 (+29.3 %) | 248.5 (+6.2 %) | 216.0 (-7.7 %) |
 | pass_run | shiranami_isoshigi | 234 | 289.9 (+23.9 %) | 241.1 (+3.0 %) | 209.2 (-10.6 %) |
-| ring_circuit | kobune_sanpo_1600 | 147 | 155.4 (+5.7 %) | 142.9 (-2.8 %) | 133.6 (-9.1 %) |
-| ring_circuit | kobune_piko | 133 | 144.8 (+8.9 %) | 133.4 (+0.3 %) | 123.4 (-7.2 %) |
-| ring_circuit | tsurugane_setsuna_rs | 110 | 124.5 (+13.2 %) | 111.0 (+0.9 %) | 103.5 (-5.9 %) |
-| ring_circuit | ridgemark_drover_70 | 110 | 123.0 (+11.8 %) | 106.9 (-2.8 %) | 100.0 (-9.1 %) |
+| ring_circuit | kobune_hiyori_1600 | 147 | 155.4 (+5.7 %) | 142.9 (-2.8 %) | 133.6 (-9.1 %) |
+| ring_circuit | kobune_tomari | 133 | 144.8 (+8.9 %) | 133.4 (+0.3 %) | 123.4 (-7.2 %) |
+| ring_circuit | tsurugane_yoiyami_rs | 110 | 124.5 (+13.2 %) | 111.0 (+0.9 %) | 103.5 (-5.9 %) |
+| ring_circuit | ridgemark_saltpan_70 | 110 | 123.0 (+11.8 %) | 106.9 (-2.8 %) | 100.0 (-9.1 %) |
 | ring_circuit | kaltenrode_markgraf_v8 | 100 | 122.2 (+22.2 %) | 104.2 (+4.2 %) | 94.9 (-5.1 %) |
 | ring_circuit | veltrani_falcetta | 91 | 110.9 (+21.8 %) | 94.1 (+3.4 %) | 87.2 (-4.2 %) |
 | ring_circuit | shiranami_isoshigi | 91 | 109.9 (+20.8 %) | 97.1 (+6.7 %) | 90.7 (-0.3 %) |
-| river_sprint | kobune_sanpo_1600 | 114 | 127.8 (+12.1 %) | 114.6 (+0.5 %) | 105.7 (-7.2 %) |
-| river_sprint | kobune_piko | 106 | 119.8 (+13.0 %) | 106.3 (+0.3 %) | 98.2 (-7.4 %) |
-| river_sprint | tsurugane_setsuna_rs | 91 | 109.0 (+19.7 %) | 92.4 (+1.5 %) | 83.5 (-8.3 %) |
-| river_sprint | ridgemark_drover_70 | 91 | 108.4 (+19.1 %) | 91.7 (+0.7 %) | 82.8 (-9.0 %) |
+| river_sprint | kobune_hiyori_1600 | 114 | 127.8 (+12.1 %) | 114.6 (+0.5 %) | 105.7 (-7.2 %) |
+| river_sprint | kobune_tomari | 106 | 119.8 (+13.0 %) | 106.3 (+0.3 %) | 98.2 (-7.4 %) |
+| river_sprint | tsurugane_yoiyami_rs | 91 | 109.0 (+19.7 %) | 92.4 (+1.5 %) | 83.5 (-8.3 %) |
+| river_sprint | ridgemark_saltpan_70 | 91 | 108.4 (+19.1 %) | 91.7 (+0.7 %) | 82.8 (-9.0 %) |
 | river_sprint | kaltenrode_markgraf_v8 | 84 | 108.8 (+29.5 %) | 91.4 (+8.9 %) | 80.5 (-4.2 %) |
 | river_sprint | veltrani_falcetta | 78 | 99.1 (+27.1 %) | 83.2 (+6.7 %) | 73.6 (-5.7 %) |
 | river_sprint | shiranami_isoshigi | 78 | 95.8 (+22.8 %) | 81.3 (+4.2 %) | 73.7 (-5.5 %) |
-| oval_lap | kobune_sanpo_1600 | 100 | 103.9 (+3.9 %) | 100.6 (+0.6 %) | 97.7 (-2.3 %) |
-| oval_lap | kobune_piko | 91 | 95.3 (+4.8 %) | 92.2 (+1.3 %) | 89.4 (-1.7 %) |
-| oval_lap | tsurugane_setsuna_rs | 67 | 75.2 (+12.3 %) | 70.8 (+5.8 %) | 68.0 (+1.5 %) |
-| oval_lap | ridgemark_drover_70 | 67 | 74.1 (+10.6 %) | 67.2 (+0.3 %) | 64.6 (-3.5 %) |
+| oval_lap | kobune_hiyori_1600 | 100 | 103.9 (+3.9 %) | 100.6 (+0.6 %) | 97.7 (-2.3 %) |
+| oval_lap | kobune_tomari | 91 | 95.3 (+4.8 %) | 92.2 (+1.3 %) | 89.4 (-1.7 %) |
+| oval_lap | tsurugane_yoiyami_rs | 67 | 75.2 (+12.3 %) | 70.8 (+5.8 %) | 68.0 (+1.5 %) |
+| oval_lap | ridgemark_saltpan_70 | 67 | 74.1 (+10.6 %) | 67.2 (+0.3 %) | 64.6 (-3.5 %) |
 | oval_lap | kaltenrode_markgraf_v8 | 59 | 72.8 (+23.3 %) | 65.8 (+11.6 %) | 60.2 (+2.0 %) |
 | oval_lap | veltrani_falcetta | 56 | 67.5 (+20.5 %) | 61.7 (+10.1 %) | 58.1 (+3.7 %) |
 | oval_lap | shiranami_isoshigi | 56 | 71.2 (+27.1 %) | 69.3 (+23.8 %) | 67.6 (+20.7 %) |
-| quarter_mile | kobune_sanpo_1600 | 19 | 20.9 (+6.7 %) | 20.1 (+2.8 %) | 19.4 (-0.8 %) |
-| quarter_mile | kobune_piko | 18 | 19.5 (+7.5 %) | 18.7 (+3.3 %) | 18.0 (-0.3 %) |
-| quarter_mile | tsurugane_setsuna_rs | 14 | 15.8 (+7.5 %) | 15.2 (+3.2 %) | 14.6 (-0.5 %) |
-| quarter_mile | ridgemark_drover_70 | 14 | 14.7 (-0.4 %) | 14.2 (-3.2 %) | 13.9 (-5.7 %) |
+| quarter_mile | kobune_hiyori_1600 | 19 | 20.9 (+6.7 %) | 20.1 (+2.8 %) | 19.4 (-0.8 %) |
+| quarter_mile | kobune_tomari | 18 | 19.5 (+7.5 %) | 18.7 (+3.3 %) | 18.0 (-0.3 %) |
+| quarter_mile | tsurugane_yoiyami_rs | 14 | 15.8 (+7.5 %) | 15.2 (+3.2 %) | 14.6 (-0.5 %) |
+| quarter_mile | ridgemark_saltpan_70 | 14 | 14.7 (-0.4 %) | 14.2 (-3.2 %) | 13.9 (-5.7 %) |
 | quarter_mile | kaltenrode_markgraf_v8 | 12 | 13.3 (+3.4 %) | 12.8 (-1.2 %) | 12.2 (-5.1 %) |
 | quarter_mile | veltrani_falcetta | 11 | 12.5 (+5.7 %) | 12.0 (+2.0 %) | 11.7 (-1.3 %) |
 | quarter_mile | shiranami_isoshigi | 11 | 13.0 (+10.1 %) | 12.5 (+6.2 %) | 12.1 (+2.8 %) |
@@ -228,7 +228,7 @@ difference to the reference time of the rating in `src/race/Events.luau`:
 At skill 0.5 every car is within 10 % of its reference except the Isoshigi on the oval: 56 s asks for an average of 68 m/s,
 more than its top speed of 65.5 m/s. That reference cannot be reached by anybody in this car.
 
-Spread over 20 seeds, `tsurugane_setsuna_rs` alone:
+Spread over 20 seeds, `tsurugane_yoiyami_rs` alone:
 
 | Event | Skill | Best s | Mean s | Worst s | Standard deviation | Mistakes per run |
 |---|---|---|---|---|---|---|

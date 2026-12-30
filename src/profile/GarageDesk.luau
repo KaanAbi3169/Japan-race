@@ -36,7 +36,7 @@ local GarageDesk = {}
 
 GarageDesk.START_MONEY = 100000 -- yen
 GarageDesk.GARAGE_SLOTS = 6
-GarageDesk.STARTER = "kobune_sanpo_1600"
+GarageDesk.STARTER = "kobune_hiyori_1600"
 
 function GarageDesk.newProfile(date: number): Profile.Profile
 	return Profile.new(date, GarageDesk.START_MONEY, GarageDesk.GARAGE_SLOTS)

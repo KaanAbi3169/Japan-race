@@ -1,11 +1,11 @@
-"""Cabin of the Setsuna RS (right-hand drive). Modelled for the driver's camera: closest parts carry most triangles."""
+"""Cabin of the Yoiyami RS (right-hand drive). Modelled for the driver's camera: closest parts carry most triangles."""
 
 import numpy as np
 
 from carkit.mesh import Mesh, Quality, join, lathe, loft, panel, plate, rbox, rsection, segments_for, shade, torus, tube, unit
 from details import DRIVER, text
 from exterior import BELT_F, SKIN, belt, body_shell, gap, poly, side
-from setsuna_design import AXLE
+from yoiyami_design import AXLE
 
 WHEEL_HUB = np.array([DRIVER, 0.200, 0.772])
 COLUMN_TILT = 21.0  # degrees between the steering axis and the horizontal
@@ -204,7 +204,7 @@ def dashboard():
     dark.append(rbox((0.250, 0.030, 0.140), (0, 0, 0), 0.010).rotate((1, 0, 0), -12).move(0, 0.386, 0.890))
     for i in range(3):
         red.append(rbox((0.05 + 0.025 * i, 0.002, 0.004), (0, 0, 0), 0.001).rotate((1, 0, 0), -12).move(-0.055 + 0.0125 * i, 0.3645, 0.868 + 0.011 * i))
-    white.append(text("SETSUNA", 0.022, 0.0005, (0, 0, 0), 180, 0, 1).rotate((1, 0, 0), -12).move(0, 0.3645, 0.915))
+    white.append(text("YOIYAMI", 0.022, 0.0005, (0, 0, 0), 180, 0, 1).rotate((1, 0, 0), -12).move(0, 0.3645, 0.915))
     for x in (-0.064, 0.064, -0.645, 0.645):
         y = 0.392 if abs(x) < 0.3 else 0.342
         z = 0.785 if abs(x) < 0.3 else 0.782

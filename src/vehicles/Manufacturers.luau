@@ -40,8 +40,8 @@ local list: { Manufacturer } = {
 		history = "Started with three-wheeled harbour delivery carts and grew up with the narrow streets behind "
 			.. "the docks. Its rear-drive saloons of the 1980s became the cars a generation learned to drive in.",
 		families = {
-			{ name = "Piko", role = "front-drive city hatchback", status = "available" },
-			{ name = "Sanpo", role = "compact saloon, rear-drive until 1994", status = "available" },
+			{ name = "Tomari", role = "front-drive city hatchback", status = "available" },
+			{ name = "Hiyori", role = "compact saloon, rear-drive until 1994", status = "available" },
 			{ name = "Hakobu", role = "microvan and delivery van", status = "planned" },
 		},
 		classes = { "city", "starter" },
@@ -67,7 +67,7 @@ local list: { Manufacturer } = {
 		history = "A bell foundry turned gearbox supplier that built its first coupe to prove its own transmissions. "
 			.. "Mountain-road test drives on the night shift became company folklore and, later, company policy.",
 		families = {
-			{ name = "Setsuna", role = "rear-drive turbo coupe", status = "available" },
+			{ name = "Yoiyami", role = "rear-drive turbo coupe", status = "available" },
 			{ name = "Hayabiki", role = "all-wheel-drive homologation saloon", status = "planned" },
 			{ name = "Suzune", role = "lightweight roadster", status = "planned" },
 		},
@@ -79,7 +79,7 @@ local list: { Manufacturer } = {
 		signature = {
 			"Bell-curve shoulder line rising over the rear wheel",
 			"One slim tail lamp per side that repeats the shoulder curve",
-			"Offset intake in the front bumper",
+			"Wide low intake between two upright corner intakes",
 		},
 	},
 	{
@@ -118,10 +118,10 @@ local list: { Manufacturer } = {
 		segment = "american_muscle",
 		logo = "A three-peak ridge line stamped into a horizontal steel bar.",
 		philosophy = "Displacement is the simplest answer. Make it loud, make it last, make it affordable.",
-		history = "A farm-truck builder whose test drivers kept racing the prototypes on dry lakes. The first Drover "
+		history = "A farm-truck builder whose test drivers kept racing the prototypes on dry lakes. The first Saltpan "
 			.. "was a truck engine in the lightest body the factory had left.",
 		families = {
-			{ name = "Drover", role = "rear-drive muscle coupe", status = "available" },
+			{ name = "Saltpan", role = "rear-drive muscle coupe", status = "available" },
 			{ name = "Homestead", role = "full-size pickup", status = "planned" },
 			{ name = "Longhaul", role = "large rear-drive saloon", status = "planned" },
 		},
@@ -131,9 +131,9 @@ local list: { Manufacturer } = {
 		priceRange = { 5200000, 11800000 },
 		tuningCharacter = "Loves superchargers and drag gearing; needs tires, dampers and brakes to match.",
 		signature = {
-			"Full-width shadow-gap grille with recessed lamps",
+			"Dark shadow gap in the nose, each lamp outside it in its own bolted box",
 			"Twin longitudinal hood ridges",
-			"Fastback roof ending in a short upright tail",
+			"Level roof, then one straight slope down to an upright tailgate",
 		},
 	},
 	{
@@ -159,7 +159,7 @@ local list: { Manufacturer } = {
 		signature = {
 			"Single-arc roof line from windscreen to tail",
 			"Feather-shaped side intakes behind the doors",
-			"Central exhaust trio in a triangular cut-out",
+			"Five exhaust pipes in a falling row, like a pan flute",
 		},
 	},
 	{

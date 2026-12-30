@@ -64,7 +64,7 @@ one replaces the weakest.
 
 **Kerbs.** A car rolls over a kerb instead of stopping at it. The absorbed energy is limited to 12 x static wheel load
 (the simulation's own suspension limit) x step height; the height is the contact height above ground, 0.05..0.2 m. For the
-Setsuna RS and 0.12 m that is 4.6 kJ, reached below 15 km/h in a straight strike: damper 76 %, a puncture (0.22/s) and
+Yoiyami RS and 0.12 m that is 4.6 kJ, reached below 15 km/h in a straight strike: damper 76 %, a puncture (0.22/s) and
 2.3 deg of toe at any higher speed. Kerbs hit the first wheel in line, never tear it off in one strike, and their delta-v
 effects are scaled by the 10 % body share.
 
@@ -92,7 +92,7 @@ blends in between, up to 30 deg, so tiny tilts do not change the result.
 These are game tuning values with plausible magnitudes, **not** measured data of a car or taken from a crash database.
 Outer panels yield from 0.6 m/s with 60 % of the depth, whichever is larger, so parking bumps show only on panels.
 
-Reference results (Setsuna RS, rigid wall, square, simulated by this model):
+Reference results (Yoiyami RS, rigid wall, square, simulated by this model):
 
 | km/h | E kJ | crush m | radiator | engine |
 |---|---|---|---|---|

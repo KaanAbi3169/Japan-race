@@ -3,7 +3,7 @@
 **Status of every step: NOT RUN IN STUDIO, NOT RUN ON A DEVICE.** The place was only built and type checked offline.
 Fill in the last two columns while testing; a deviation is a finding, not a reason to edit the expected value.
 
-Expected driving figures come from the offline simulation of the default car `tsurugane_setsuna_rs`
+Expected driving figures come from the offline simulation of the default car `tsurugane_yoiyami_rs`
 (`src/vehicles/PerformanceData.luau`, source "simulated"). The HUD shows figures with source "measured".
 
 ## A. Preparation
@@ -44,7 +44,7 @@ Phone: needs a published private place; publishing requires the owner's approval
 
 ### Garage, races and saving
 
-A new player starts with the Kobune Sanpo and little money. Data stores need a published place.
+A new player starts with the Kobune Hiyori and little money. Data stores need a published place.
 
 | # | Do | Expected | Measured | OK? |
 |---|---|---|---|---|

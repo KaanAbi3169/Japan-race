@@ -1,6 +1,6 @@
 --!strict
 --[[
-	Ridgemark Drover 7.0 - rear-drive muscle coupe with a big naturally aspirated V8.
+	Ridgemark Saltpan 7.0 - rear-drive muscle coupe with a big naturally aspirated V8.
 	Torque everywhere, long nose, tall sidewalls and a rear end that needs a patient right foot.
 	Original game data, chosen to be plausible for the class; it describes no existing product.
 ]]
@@ -8,7 +8,7 @@ local Types = require("../../physics/Types")
 local TireCompounds = require("../TireCompounds")
 
 local spec: Types.VehicleSpec = {
-	id = "ridgemark_drover_70",
+	id = "ridgemark_saltpan_70",
 	enginePosition = "front",
 	mass = 1780,
 	wheelbase = 2.76,

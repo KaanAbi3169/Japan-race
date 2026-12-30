@@ -31,7 +31,7 @@ local LaneDriver = {}
 
 local BARRIER = 4 -- m from the middle of the unit to the line where a street is closed for a race
 
--- tsurugane_setsuna_rs in src/vehicles/PerformanceData: 100 km/h in 6.05 s, 39.2 m to stop, 0.93 g, 76 m/s
+-- tsurugane_yoiyami_rs in src/vehicles/PerformanceData: 100 km/h in 6.05 s, 39.2 m to stop, 0.93 g, 76 m/s
 LaneDriver.FIGURES = table.freeze({ accel = 4.2, top = 60, brake = 7, lateral = 6 }) :: Figures
 local EASE = 2.5 -- m/s sideways
 local HARDEST = 13 -- m/s2, the best brakes in the catalogue

@@ -81,7 +81,7 @@ T.test("a family is 'available' exactly when a car of it exists", function()
 end)
 
 T.test("engine figures match hand calculations", function()
-	local spec = (Catalog.get("kobune_piko") :: Catalog.Entry).spec
+	local spec = (Catalog.get("kobune_tomari") :: Catalog.Entry).spec
 	local f = SpecAnalysis.figures(spec)
 	-- 105.5 N*m at 6000 rpm = 66.3 kW = 90 PS
 	T.near(f.peakPower / 1000, 105.5 * 6000 * 2 * math.pi / 60 / 1000, 0.3)
@@ -95,7 +95,7 @@ T.test("engine figures match hand calculations", function()
 end)
 
 T.test("plausibility rules catch broken specs", function()
-	local base = (Catalog.get("kobune_piko") :: Catalog.Entry).spec
+	local base = (Catalog.get("kobune_tomari") :: Catalog.Entry).spec
 	local cases: { { any } } = {
 		{
 			"ride_frequency",

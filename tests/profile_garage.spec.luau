@@ -33,7 +33,7 @@ T.test("buy, choose, tune, sell", function()
 	local function ask(action: unknown, subject: unknown, detail: unknown?): GarageDesk.Answer
 		return GarageDesk.request(p, action, subject, detail, 9, DATE)
 	end
-	T.equal(ask("buy", "tsurugane_setsuna_rs").changed, false)
+	T.equal(ask("buy", "tsurugane_yoiyami_rs").changed, false)
 	local installed = ask("install", "car2", "suspension_coilover")
 	T.equal(installed.code, nil)
 	T.equal(installed.changed, false)

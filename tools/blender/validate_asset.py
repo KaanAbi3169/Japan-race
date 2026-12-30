@@ -115,7 +115,7 @@ def check_loops(where, v, f):
 
 
 def to_skin(v):
-    """Contract frame -> modelling frame of setsuna_design, right half."""
+    """Contract frame -> modelling frame of yoiyami_design, right half."""
     return np.stack([np.abs(v[:, 0]), -v[:, 2], v[:, 1]], 1)
 
 
@@ -288,7 +288,7 @@ def check_collision(manifest):
 def main():
     global ROOT
     ap = argparse.ArgumentParser()
-    ap.add_argument("vehicle", nargs="?", default="tsurugane_setsuna_rs")
+    ap.add_argument("vehicle", nargs="?", default="tsurugane_yoiyami_rs")
     ap.add_argument("--root", default=ROOT)
     args = ap.parse_args()
     vehicle, ROOT = args.vehicle, args.root

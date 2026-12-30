@@ -1,6 +1,6 @@
 --!strict
 --[[
-	Tsurugane Setsuna RS - fictional front-engine, rear-drive turbo coupe.
+	Tsurugane Yoiyami RS - fictional front-engine, rear-drive turbo coupe.
 	First calibration vehicle ("hero car"). Every number below is original game data chosen to
 	be plausible for a 1.3 t, 2.0 l turbo coupe; it does not describe an existing product.
 ]]
@@ -30,7 +30,7 @@ local tire: Types.TireSpec = {
 }
 
 local spec: Types.VehicleSpec = {
-	id = "tsurugane_setsuna_rs",
+	id = "tsurugane_yoiyami_rs",
 	enginePosition = "front",
 	mass = 1310,
 	wheelbase = 2.54,

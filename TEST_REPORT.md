@@ -34,7 +34,7 @@ through the touch controls, a crash with traffic seen by two players, the street
 
 ## Simulated performance of the first car
 
-Tsurugane Setsuna RS on the virtual proving ground (`tests/vehicles_performance.spec.luau`). These are simulated values, not measurements in the game.
+Tsurugane Yoiyami RS on the virtual proving ground (`tests/vehicles_performance.spec.luau`). These are simulated values, not measurements in the game.
 
 | 0-100 km/h | Top speed | 100-0 km/h | Lateral grip |
 |---|---|---|---|
@@ -52,6 +52,7 @@ Tsurugane Setsuna RS on the virtual proving ground (`tests/vehicles_performance.
 | Vehicles, tuning parts (T-04-01, T-04-09) | accepted | offline only |
 | Profile, workshop, race rules | accepted as modules | offline only |
 | Garage, profiles and races on the server, security | review running | |
+| Design sheets of all seven cars (T-04-02) | rejected once (names and resemblances), then accepted | judged by eye and from memory; no trademark check |
 | Hero car model (T-04-03, T-04-06) | accepted | loading, light and look in the engine open |
 | Road network (T-05-01) | accepted in the second review | offline only, first review found eight points |
 | Terrain and world integration (T-05-03) | accepted in the third review | offline only, small points open |

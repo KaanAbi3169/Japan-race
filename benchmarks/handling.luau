@@ -1,7 +1,7 @@
 --!strict
 -- Prints the simulated performance sheet of the calibration car plus the CPU cost of one car.
 local ProvingGround = require("../src/vehicles/ProvingGround")
-local spec = require("../src/vehicles/catalog/tsurugane_setsuna_rs")
+local spec = require("../src/vehicles/catalog/tsurugane_yoiyami_rs")
 
 local a = ProvingGround.acceleration(spec)
 local noTc = ProvingGround.acceleration(spec, { assists = { tractionControl = 0 } })

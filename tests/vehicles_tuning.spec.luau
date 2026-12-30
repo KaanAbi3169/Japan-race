@@ -14,7 +14,7 @@ local Vehicle = require("../src/physics/Vehicle")
 local function spec(id: string): Types.VehicleSpec
 	return (Catalog.get(id) :: Catalog.Entry).spec
 end
-local hero, piko, drover = spec("tsurugane_setsuna_rs"), spec("kobune_piko"), spec("ridgemark_drover_70")
+local hero, tomari, saltpan = spec("tsurugane_yoiyami_rs"), spec("kobune_tomari"), spec("ridgemark_saltpan_70")
 
 local function has(findings: { SpecAnalysis.Finding }, code: string): boolean
 	for _, finding in findings do
@@ -87,8 +87,8 @@ T.test("prerequisites, slots, compatibility and duplicates", function()
 	rejected(hero, { parts = { "turbo_big", "ecu_stage2", "intake_sport", "exhaust_sport" } }, "missing_prerequisite")
 	rejected(hero, { parts = { "tires_sport", "tires_slick" } }, "slot_taken")
 	rejected(hero, { parts = { "tires_sport", "tires_sport" } }, "duplicate_part")
-	rejected(piko, { parts = { "turbo_hybrid" } }, "incompatible")
-	rejected(piko, { parts = { "diff_rear_lsd" } }, "incompatible")
+	rejected(tomari, { parts = { "turbo_hybrid" } }, "incompatible")
+	rejected(tomari, { parts = { "diff_rear_lsd" } }, "incompatible")
 	rejected(hero, { parts = { "diff_front_lsd" } }, "incompatible")
 end)
 
@@ -207,9 +207,9 @@ T.test("ride height: aero force at the same true height is unchanged", function(
 end)
 
 T.test("weight reduction scales mass and inertia together", function()
-	local light = build(piko, { "weight_panels" })
-	T.truthy(light.mass < piko.mass)
-	T.near(light.inertia.y / light.mass, piko.inertia.y / piko.mass, 1e-4)
+	local light = build(tomari, { "weight_panels" })
+	T.truthy(light.mass < tomari.mass)
+	T.near(light.inertia.y / light.mass, tomari.inertia.y / tomari.mass, 1e-4)
 end)
 
 T.test("parts value and street legality are reported", function()
@@ -231,9 +231,9 @@ local function plus(parts: { string }, id: string): { string }
 end
 
 T.test("more torque than the clutch holds: warning, and it really slips", function()
-	local weak = Tuning.apply(drover, { parts = BLOWER })
+	local weak = Tuning.apply(saltpan, { parts = BLOWER })
 	T.truthy(has(weak.warnings, "clutch_overload"), "no warning")
-	local strong = Tuning.apply(drover, { parts = plus(BLOWER, "clutch_race") })
+	local strong = Tuning.apply(saltpan, { parts = plus(BLOWER, "clutch_race") })
 	T.truthy(not has(strong.warnings, "clutch_overload"), "warning in spite of the clutch upgrade")
 	-- 4th gear, full load, engaged clutch: a holding clutch has no slip at all.
 	local function slip(s: Types.VehicleSpec): number
@@ -257,9 +257,9 @@ end)
 
 T.test("more power than the radiator handles: warning, heat, and cooling fixes it", function()
 	local parts = plus(BLOWER, "clutch_race")
-	local hot = Tuning.apply(drover, { parts = parts })
+	local hot = Tuning.apply(saltpan, { parts = parts })
 	T.truthy(has(hot.warnings, "cooling_deficit"), "no warning")
-	local cool = Tuning.apply(drover, { parts = plus(parts, "cooling_race") })
+	local cool = Tuning.apply(saltpan, { parts = plus(parts, "cooling_race") })
 	T.truthy(not has(cool.warnings, "cooling_deficit"), "warning in spite of the radiator")
 	-- Long full-load climb on a 35 degC summer day
 	local summer = Vehicle.defaultEnvironment()
@@ -271,8 +271,8 @@ T.test("more power than the radiator handles: warning, heat, and cooling fixes i
 		return world.sim.telemetry.engineTemperature
 	end
 	local stock, hotEngine, coolEngine =
-		climb(drover), climb(assert(hot.spec, "no spec")), climb(assert(cool.spec, "no spec"))
-	local limit = drover.engine.overheatTemperature
+		climb(saltpan), climb(assert(hot.spec, "no spec")), climb(assert(cool.spec, "no spec"))
+	local limit = saltpan.engine.overheatTemperature
 	print(
 		string.format(
 			"        limit %.0f C: stock %.0f, blower %.0f, + radiator %.0f",
@@ -338,8 +338,8 @@ T.test("no road engine without boost beats a racing engine", function()
 end)
 
 T.test("a tall car on slicks warns that it can roll over", function()
-	local sanpo = assert(Catalog.get("kobune_sanpo_1600")).spec
-	T.truthy(has(Tuning.apply(sanpo, { parts = { "tires_slick" } }).warnings, "rollover_risk"))
+	local hiyori = assert(Catalog.get("kobune_hiyori_1600")).spec
+	T.truthy(has(Tuning.apply(hiyori, { parts = { "tires_slick" } }).warnings, "rollover_risk"))
 	for _, entry in Catalog.list() do
 		T.truthy(not has(Tuning.apply(entry.spec, { parts = {} }).warnings, "rollover_risk"), entry.id)
 	end

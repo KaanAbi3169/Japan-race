@@ -7,12 +7,12 @@
       "enginePhilosophy": "Small naturally aspirated fours, long service intervals, no expensive materials.",
       "families": [
         {
-          "name": "Piko",
+          "name": "Tomari",
           "role": "front-drive city hatchback",
           "status": "available"
         },
         {
-          "name": "Sanpo",
+          "name": "Hiyori",
           "role": "compact saloon, rear-drive until 1994",
           "status": "available"
         },
@@ -41,7 +41,7 @@
       "enginePhilosophy": "Compact turbo fours with strong bottom ends; response is valued above peak output.",
       "families": [
         {
-          "name": "Setsuna",
+          "name": "Yoiyami",
           "role": "rear-drive turbo coupe",
           "status": "available"
         },
@@ -65,7 +65,7 @@
       "pricePosition": "mid",
       "priceRange": [3200000, 7800000],
       "segment": "japanese_sports",
-      "signature": ["Bell-curve shoulder line rising over the rear wheel", "One slim tail lamp per side that repeats the shoulder curve", "Offset intake in the front bumper"],
+      "signature": ["Bell-curve shoulder line rising over the rear wheel", "One slim tail lamp per side that repeats the shoulder curve", "Wide low intake between two upright corner intakes"],
       "tuningCharacter": "The richest tuning tree: turbo, cooling, clutch and differential upgrades build on each other.",
       "vinCode": "TG"
     },
@@ -109,7 +109,7 @@
       "enginePhilosophy": "Large naturally aspirated V8s, low revs, thick castings, superchargers as an option.",
       "families": [
         {
-          "name": "Drover",
+          "name": "Saltpan",
           "role": "rear-drive muscle coupe",
           "status": "available"
         },
@@ -125,7 +125,7 @@
         }
       ],
       "founded": 1939,
-      "history": "A farm-truck builder whose test drivers kept racing the prototypes on dry lakes. The first Drover was a truck engine in the lightest body the factory had left.",
+      "history": "A farm-truck builder whose test drivers kept racing the prototypes on dry lakes. The first Saltpan was a truck engine in the lightest body the factory had left.",
       "id": "ridgemark",
       "logo": "A three-peak ridge line stamped into a horizontal steel bar.",
       "name": "Ridgemark",
@@ -133,7 +133,7 @@
       "pricePosition": "mid",
       "priceRange": [5200000, 11800000],
       "segment": "american_muscle",
-      "signature": ["Full-width shadow-gap grille with recessed lamps", "Twin longitudinal hood ridges", "Fastback roof ending in a short upright tail"],
+      "signature": ["Dark shadow gap in the nose, each lamp outside it in its own bolted box", "Twin longitudinal hood ridges", "Level roof, then one straight slope down to an upright tailgate"],
       "tuningCharacter": "Loves superchargers and drag gearing; needs tires, dampers and brakes to match.",
       "vinCode": "RM"
     },
@@ -162,7 +162,7 @@
       "pricePosition": "luxury",
       "priceRange": [28000000, 62000000],
       "segment": "italian_exotic",
-      "signature": ["Single-arc roof line from windscreen to tail", "Feather-shaped side intakes behind the doors", "Central exhaust trio in a triangular cut-out"],
+      "signature": ["Single-arc roof line from windscreen to tail", "Feather-shaped side intakes behind the doors", "Five exhaust pipes in a falling row, like a pan flute"],
       "tuningCharacter": "Little headroom in the engine; gains come from aero, tires and chassis set-up.",
       "vinCode": "VT"
     },

@@ -4,7 +4,7 @@
 			"file": "car_shrine.webp",
 			"area": "Stadt",
 			"title": "Einfahrt zum Schrein",
-			"text": "Blick von hinten auf den Tsurugane Setsuna RS. Hinter dem Torii beginnt die Straße zum Schrein, im Hintergrund liegt der Berg.",
+			"text": "Blick von hinten auf den Tsurugane Yoiyami RS. Hinter dem Torii beginnt die Straße zum Schrein, im Hintergrund liegt der Berg.",
 			"state": "In der Karte eingebaut",
 			"time": "2026-12-30T00:11:51Z"
 		},
@@ -129,9 +129,25 @@
 			"time": "2026-12-30T17:14:55Z"
 		},
 		{
+			"file": "cars_sheets.webp",
+			"area": "Autos",
+			"title": "Entwürfe der sechs neuen Autos",
+			"text": "Tomari, Hiyori 1600, Saltpan 7.0, Markgraf V8, Falcetta und Isoshigi. Zeichnungen, noch keine 3D-Modelle.",
+			"state": "Entwurf unabhängig geprüft",
+			"time": "2026-12-30T18:11:38Z"
+		},
+		{
+			"file": "cars_lineup.webp",
+			"area": "Autos",
+			"title": "Alle sieben Autos im Größenvergleich",
+			"text": "Alle im gleichen Maßstab, unten nur als Schatten.",
+			"state": "Entwurf unabhängig geprüft",
+			"time": "2026-12-30T18:11:38Z"
+		},
+		{
 			"file": "car_front.webp",
 			"area": "Autos",
-			"title": "Tsurugane Setsuna RS",
+			"title": "Tsurugane Yoiyami RS",
 			"text": "Das erste ausgearbeitete Auto, eigenes Design ohne echte Marke. Die anderen Autos haben noch einfache Kastenformen.",
 			"state": "3D-Modell fertig",
 			"time": "2026-12-30T00:11:51Z"
@@ -139,7 +155,7 @@
 		{
 			"file": "car_rear.webp",
 			"area": "Autos",
-			"title": "Setsuna RS von hinten",
+			"title": "Yoiyami RS von hinten",
 			"text": "Rückleuchten, Flügel und vier Endrohre.",
 			"state": "3D-Modell fertig",
 			"time": "2026-12-30T00:11:51Z"

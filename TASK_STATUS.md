@@ -2,19 +2,18 @@
 
 <!-- Generated from studio/tasks.json by tools/studio/tasks.py. Do not edit. -->
 
-9 of 86 tasks accepted. Only accepted tasks count as progress: accepted means evidence exists and a role other than the owner confirmed it.
+10 of 86 tasks accepted. Only accepted tasks count as progress: accepted means evidence exists and a role other than the owner confirmed it.
 
 ## Next up
 
 1. **T-02-05** Engine, gearbox and differential calibration (Drivetrain Engineer; unlocks 22)
 2. **T-02-03** Tire model review and sweep (Tire Physics Specialist; unlocks 21)
 3. **T-02-02** Independent physics test suite (Vehicle Physics QA Engineer; unlocks 0)
-4. **T-04-02** Design sheets for manufacturers and hero car (Automotive Design Director; unlocks 0)
-5. **T-00-09** Security and permission baseline (Security & Compliance Engineer; unlocks 0)
-6. **T-02-04** Suspension model separated and verified (Suspension Engineer; unlocks 0)
-7. **T-02-06** Aero, brakes and assists verification (Braking & Driving Assists Engineer; unlocks 0)
-8. **T-02-13** Physics performance benchmark (Performance Engineer; unlocks 0)
-9. **T-01-06** Localisation base with German, English, Japanese (Accessibility & Localization Engineer; unlocks 0)
+4. **T-00-09** Security and permission baseline (Security & Compliance Engineer; unlocks 0)
+5. **T-02-04** Suspension model separated and verified (Suspension Engineer; unlocks 0)
+6. **T-02-06** Aero, brakes and assists verification (Braking & Driving Assists Engineer; unlocks 0)
+7. **T-02-13** Physics performance benchmark (Performance Engineer; unlocks 0)
+8. **T-01-06** Localisation base with German, English, Japanese (Accessibility & Localization Engineer; unlocks 0)
 
 ## Waiting for independent review
 
@@ -116,12 +115,12 @@
 | T-03-07 Damage codec and late-join sync | planned | Damage Synchronization Engineer | Multiplayer QA Engineer | T-01-04, T-03-01 |
 | T-03-08 Crash matrix from 5 to 250 km/h | planned | Collision QA Specialist | Vehicle Physics QA Engineer | T-03-02, T-03-03 |
 
-## Phase 4: Vehicle production (4 of 11 accepted)
+## Phase 4: Vehicle production (5 of 11 accepted)
 
 | Task | Status | Owner | Reviewer | Depends on |
 |---|---|---|---|---|
 | T-04-01 Vehicle data schema and catalog of fictional cars | accepted | Vehicle Dynamics Engineer | Automotive Accuracy Reviewer | T-02-01 |
-| T-04-02 Design sheets for manufacturers and hero car | ready | Automotive Design Director | Creative Director | - |
+| T-04-02 Design sheets for manufacturers and hero car | accepted | Automotive Design Director | Creative Director | - |
 | T-04-03 Hero car exterior model | accepted | Exterior Modeling Agent | Asset Topology Inspector | - |
 | T-04-04 Hero car interior and cockpit view | planned | Interior Modeling Agent | Visual Inspector | T-04-03 |
 | T-04-05 Hero car mechanical parts and wheels | planned | Mechanical Modeling Agent | Automotive Accuracy Reviewer | T-04-03 |

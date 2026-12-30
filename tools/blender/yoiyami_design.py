@@ -1,4 +1,4 @@
-"""Styling of the Tsurugane Setsuna RS: every curve that defines the skin. Pure numbers, no Blender."""
+"""Styling of the Tsurugane Yoiyami RS: every curve that defines the skin. Pure numbers, no Blender."""
 
 import numpy as np
 

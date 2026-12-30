@@ -1,6 +1,6 @@
 --!strict
 --[[
-	Kobune Sanpo 1600 (1988) - the tired rear-drive starter saloon.
+	Kobune Hiyori 1600 (1988) - the tired rear-drive starter saloon.
 	Carburetted, softly sprung, barely damped, live rear axle and narrow economy tires. Slow but
 	balanced: the car that teaches weight transfer. Its wear state lives in the vehicle record.
 	Original game data, chosen to be plausible for the class; it describes no existing product.
@@ -9,7 +9,7 @@ local Types = require("../../physics/Types")
 local TireCompounds = require("../TireCompounds")
 
 local spec: Types.VehicleSpec = {
-	id = "kobune_sanpo_1600",
+	id = "kobune_hiyori_1600",
 	enginePosition = "front",
 	mass = 1040,
 	wheelbase = 2.45,

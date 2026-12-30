@@ -134,7 +134,7 @@ T.test("downforce: only winged cars corner much harder on a 150 m than on a 50 m
 	T.truthy(track > 1.18, `track car {track}`)
 	T.between(exotic, 1.1, track, "exotic")
 	T.truthy(gain("kaltenrode_markgraf_v8") < 1.1, "sedan")
-	T.truthy(gain("tsurugane_setsuna_rs") < 1.1, "sport")
+	T.truthy(gain("tsurugane_yoiyami_rs") < 1.1, "sport")
 end)
 
 T.finish()

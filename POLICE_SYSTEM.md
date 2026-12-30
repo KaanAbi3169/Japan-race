@@ -115,7 +115,7 @@ everything else on the server; this costs half a millisecond ten times a second.
 * The core only gives goals (`EmergencyTypes.Goal`): place, heading, place on the road graph, gap to keep, wanted speed,
   speed on arrival, behaviour, lights. Any driver can follow them, so a real chassis can replace this one later.
 * `LaneDriver` stays below a simulated catalogue car (4.2 m/s2, 7 m/s2 braking, 6 m/s2 sideways, 60 m/s;
-  `tsurugane_setsuna_rs`): no unit does what a player's car could not. It ignores the wet road and fuel.
+  `tsurugane_yoiyami_rs`): no unit does what a player's car could not. It ignores the wet road and fuel.
 * The host adds what the rules do not know (`regard`): stop lines without light and siren, closed level crossings always, and
   the vehicle ahead (traffic, wrecks, opponents, other units). With the lamps on it passes a standing queue
   after 3 s if the road is wide enough and nobody comes. `meets` is the last word: a unit never moves into anybody. It knows the true place of a car it is about to touch, and only stands still for it.

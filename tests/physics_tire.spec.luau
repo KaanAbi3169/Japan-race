@@ -3,7 +3,7 @@ local T = require("./support/T")
 local Surfaces = require("../src/physics/Surfaces")
 local Tire = require("../src/physics/Tire")
 local Vehicle = require("../src/physics/Vehicle")
-local spec = require("../src/vehicles/catalog/tsurugane_setsuna_rs")
+local spec = require("../src/vehicles/catalog/tsurugane_yoiyami_rs")
 
 local tire = spec.frontTire
 local env = Vehicle.defaultEnvironment()

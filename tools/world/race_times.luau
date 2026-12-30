@@ -22,11 +22,11 @@ type Car = { index: number, grip: number, brake: number, top: number, accel: { n
 local cars: { Car } = {}
 for _, spec in
 	{
-		require("../../src/vehicles/catalog/kobune_piko") :: any,
-		require("../../src/vehicles/catalog/kobune_sanpo_1600") :: any,
+		require("../../src/vehicles/catalog/kobune_tomari") :: any,
+		require("../../src/vehicles/catalog/kobune_hiyori_1600") :: any,
 		require("../../src/vehicles/catalog/shiranami_isoshigi") :: any,
-		require("../../src/vehicles/catalog/ridgemark_drover_70") :: any,
-		require("../../src/vehicles/catalog/tsurugane_setsuna_rs") :: any,
+		require("../../src/vehicles/catalog/ridgemark_saltpan_70") :: any,
+		require("../../src/vehicles/catalog/tsurugane_yoiyami_rs") :: any,
 		require("../../src/vehicles/catalog/kaltenrode_markgraf_v8") :: any,
 		require("../../src/vehicles/catalog/veltrani_falcetta") :: any,
 	}

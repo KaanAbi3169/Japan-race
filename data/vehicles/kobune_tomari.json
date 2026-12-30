@@ -1,11 +1,11 @@
 {
   "basePriceYen": 1480000,
   "class": "city",
-  "descriptionKey": "vehicle.kobune_piko.description",
-  "displayName": "Kobune Piko 1.2",
-  "family": "Piko",
+  "descriptionKey": "vehicle.kobune_tomari.description",
+  "displayName": "Kobune Tomari 1.2",
+  "family": "Tomari",
   "format": 1,
-  "id": "kobune_piko",
+  "id": "kobune_tomari",
   "initialOdometerKm": 8,
   "initialWear": 0,
   "makerId": "kobune",
@@ -150,7 +150,7 @@
       "upshiftRpm": 6250
     },
     "height": 1.5,
-    "id": "kobune_piko",
+    "id": "kobune_tomari",
     "inertia": {
       "x": 1080,
       "y": 1240,
@@ -203,6 +203,6 @@
     "wheelbase": 2.42,
     "width": 1.66
   },
-  "specFingerprint": "c2a9c3df",
+  "specFingerprint": "b1668702",
   "year": 2019
 }

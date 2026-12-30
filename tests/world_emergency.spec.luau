@@ -499,7 +499,7 @@ T.test("consequences: a small share of the cash, cheapest for whoever stops when
 end)
 
 T.test("the lane driver can do less than the simulated catalogue car", function()
-	local real, figures = PerformanceData.tsurugane_setsuna_rs.result, LaneDriver.FIGURES
+	local real, figures = PerformanceData.tsurugane_yoiyami_rs.result, LaneDriver.FIGURES
 	T.truthy(figures.lateral <= (real.lateralG :: number) * 9.81)
 	T.truthy(figures.brake <= (100 / 3.6) ^ 2 / 2 / (real.braking100 :: number))
 	T.truthy(figures.top <= (real.topSpeed :: number))

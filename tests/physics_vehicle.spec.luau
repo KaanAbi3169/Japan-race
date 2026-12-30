@@ -2,7 +2,7 @@
 local T = require("./support/T")
 local ProvingGround = require("../src/vehicles/ProvingGround")
 local Vehicle = require("../src/physics/Vehicle")
-local spec = require("../src/vehicles/catalog/tsurugane_setsuna_rs")
+local spec = require("../src/vehicles/catalog/tsurugane_yoiyami_rs")
 
 local G = 9.80665
 
@@ -325,7 +325,7 @@ T.test("invalid inputs are rejected, state survives", function()
 end)
 
 T.test("driving off with half steering lock: traction control leaves enough drive", function()
-	local w = ProvingGround.new(require("../src/vehicles/catalog/tsurugane_setsuna_rs"))
+	local w = ProvingGround.new(require("../src/vehicles/catalog/tsurugane_yoiyami_rs"))
 	w.controls.throttle, w.controls.steer = 1, 0.5
 	ProvingGround.run(w, 1.5)
 	T.between(ProvingGround.speed(w), 3.8, 6)
@@ -333,7 +333,7 @@ end)
 
 T.test("pulling away in a corner on snow does not spin a rear-driven car", function()
 	for _, steer in { 0.1, 0.2, 0.5 } do
-		local w = ProvingGround.new(require("../src/vehicles/catalog/kobune_sanpo_1600"), { surface = "snow" })
+		local w = ProvingGround.new(require("../src/vehicles/catalog/kobune_hiyori_1600"), { surface = "snow" })
 		w.controls.throttle, w.controls.steer = 0.4, steer
 		local worst = 0
 		ProvingGround.run(w, 12, function()

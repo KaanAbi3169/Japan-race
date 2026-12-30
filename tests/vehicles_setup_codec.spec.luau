@@ -27,7 +27,7 @@ T.test("malformed texts are refused, unknown parts are left to Tuning", function
 	for _, text in { ";x", "a;b=", "a;b=c", "a;b=1;c", string.rep("a", 5000) } do
 		T.equal(SetupCodec.decode(text), nil, string.sub(text, 1, 10))
 	end
-	local spec = assert(Catalog.get("tsurugane_setsuna_rs")).spec
+	local spec = assert(Catalog.get("tsurugane_yoiyami_rs")).spec
 	T.equal(Tuning.apply(spec, assert(SetupCodec.decode("nothing"))).ok, false)
 	T.equal(Tuning.apply(spec, assert(SetupCodec.decode(","))).ok, false)
 	T.truthy(Tuning.apply(spec, assert(SetupCodec.decode(""))).ok)

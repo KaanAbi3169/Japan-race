@@ -6,7 +6,7 @@ local Drivetrain = require("../src/physics/Drivetrain")
 local Engine = require("../src/physics/Engine")
 local ProvingGround = require("../src/vehicles/ProvingGround")
 local Vehicle = require("../src/physics/Vehicle")
-local spec = require("../src/vehicles/catalog/tsurugane_setsuna_rs")
+local spec = require("../src/vehicles/catalog/tsurugane_yoiyami_rs")
 
 local function with(base: any, changes: { [string]: any }): any
 	local copy = table.clone(base)
@@ -428,7 +428,7 @@ T.test("automatic: shifts up when a climb ends, also with a weak or hot engine",
 			end,
 		} :: { [string]: (ProvingGround.World) -> () }
 	do
-		for _, car in { spec, require("../src/vehicles/catalog/kobune_piko") } do
+		for _, car in { spec, require("../src/vehicles/catalog/kobune_tomari") } do
 			local w = ProvingGround.new(car)
 			w.controls.throttle = 1
 			ProvingGround.run(w, 40, function(x)

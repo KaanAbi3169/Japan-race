@@ -13,7 +13,7 @@ local T = require("./support/T")
 local TestTimers = require("../src/world/TestTimers")
 local Types = require("../src/physics/Types")
 local Vehicle = require("../src/physics/Vehicle")
-local spec = require("../src/vehicles/catalog/tsurugane_setsuna_rs")
+local spec = require("../src/vehicles/catalog/tsurugane_yoiyami_rs")
 
 T.test("inertia box reproduces mass and tensor of the hero car", function()
 	local size, density = InertiaBox.solve(spec.mass, spec.inertia)

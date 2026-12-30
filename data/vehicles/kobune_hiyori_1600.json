@@ -1,11 +1,11 @@
 {
   "basePriceYen": 240000,
   "class": "starter",
-  "descriptionKey": "vehicle.kobune_sanpo_1600.description",
-  "displayName": "Kobune Sanpo 1600",
-  "family": "Sanpo",
+  "descriptionKey": "vehicle.kobune_hiyori_1600.description",
+  "displayName": "Kobune Hiyori 1600",
+  "family": "Hiyori",
   "format": 1,
-  "id": "kobune_sanpo_1600",
+  "id": "kobune_hiyori_1600",
   "initialOdometerKm": 187400,
   "initialWear": 0.45,
   "makerId": "kobune",
@@ -150,7 +150,7 @@
       "upshiftRpm": 5600
     },
     "height": 1.38,
-    "id": "kobune_sanpo_1600",
+    "id": "kobune_hiyori_1600",
     "inertia": {
       "x": 1420,
       "y": 1530,
@@ -203,6 +203,6 @@
     "wheelbase": 2.45,
     "width": 1.65
   },
-  "specFingerprint": "3c082682",
+  "specFingerprint": "12bcb459",
   "year": 1988
 }

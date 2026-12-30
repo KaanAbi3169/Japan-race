@@ -2,7 +2,7 @@
 local MovementValidator = require("../src/network/MovementValidator")
 local ProvingGround = require("../src/vehicles/ProvingGround")
 local T = require("./support/T")
-local spec = require("../src/vehicles/catalog/tsurugane_setsuna_rs")
+local spec = require("../src/vehicles/catalog/tsurugane_yoiyami_rs")
 
 local STEP = 0.1
 local LOW, HIGH = vector.create(-1000, -20, -1000), vector.create(1000, 80, 1000)
@@ -239,7 +239,7 @@ T.test("attack: full speed right after a placement is corrected, an honest launc
 		"correct"
 	)
 
-	for _, id in { "tsurugane_setsuna_rs", "veltrani_falcetta" } do
+	for _, id in { "tsurugane_yoiyami_rs", "veltrani_falcetta" } do
 		local car = (require :: any)(`../src/vehicles/catalog/{id}`)
 		local world = ProvingGround.new(car)
 		local state =

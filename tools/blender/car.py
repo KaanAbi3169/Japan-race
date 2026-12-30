@@ -1,4 +1,4 @@
-"""Assembly of the Setsuna RS: part list, materials and pivots for one level of detail."""
+"""Assembly of the Yoiyami RS: part list, materials and pivots for one level of detail."""
 
 import numpy as np
 
@@ -6,7 +6,7 @@ import details as d
 from cabin import COLUMN_TILT, WHEEL_HUB, cabin, cabin_far, doors, steering_wheel
 from carkit.mesh import Quality, join
 from exterior import FRONT_C, SKIN, exterior
-from setsuna_design import AXLE, TIRE_R, TRACK_F, TRACK_R
+from yoiyami_design import AXLE, TIRE_R, TRACK_F, TRACK_R
 
 HUBS = {
     "FL": np.array([-TRACK_F / 2, AXLE, TIRE_R]),

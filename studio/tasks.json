@@ -1041,10 +1041,14 @@
     "Silhouette, lamp signature and hard points are fixed.",
     "No unintended similarity to a real car."
    ],
-   "status": "ready",
-   "evidence": [],
+   "status": "accepted",
+   "evidence": [
+    "docs/vehicle-design/design-language.md",
+    "docs/vehicle-design/cars",
+    "tools/blender/designs/check.py"
+   ],
    "blocker": null,
-   "acceptedBy": null
+   "acceptedBy": "RJ-004"
   },
   {
    "id": "T-04-03",

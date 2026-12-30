@@ -7,7 +7,7 @@ local Profile = require("../src/damage/Profile")
 local Settings = require("../src/damage/Settings")
 local State = require("../src/damage/State")
 local T = require("./support/T")
-local spec = require("../src/vehicles/catalog/tsurugane_setsuna_rs")
+local spec = require("../src/vehicles/catalog/tsurugane_yoiyami_rs")
 
 local profile = Profile.fromSpec(spec)
 local V = vector.create

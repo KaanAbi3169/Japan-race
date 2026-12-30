@@ -5,7 +5,7 @@ local T = require("./support/T")
 local VehicleRecord = require("../src/vehicles/VehicleRecord")
 
 local NOW = 1790000000
-local HERO = "tsurugane_setsuna_rs"
+local HERO = "tsurugane_yoiyami_rs"
 
 local function new(id: string?): VehicleRecord.Record
 	return VehicleRecord.create(id or HERO, { id = "car-0001", serial = 4711, date = NOW })
@@ -84,7 +84,7 @@ T.test("a new car starts clean, a used car starts with its history", function()
 	T.equal(r.purchase.price, 4600000)
 	T.equal(r.wear.engine, 0)
 	T.equal(r.previousOwnerCount, 0)
-	local used = new("kobune_sanpo_1600")
+	local used = new("kobune_hiyori_1600")
 	T.equal(used.odometer, 187400)
 	T.equal(used.wear.clutch, 0.45)
 	T.equal(used.previousOwnerCount, 1)
@@ -123,7 +123,7 @@ T.test("bookkeeping", function()
 end)
 
 T.test("JSON round trip through the versioned schema", function()
-	for _, r in { new(), new("kobune_sanpo_1600"), busy() } do
+	for _, r in { new(), new("kobune_hiyori_1600"), busy() } do
 		local packed, problem = VehicleRecord.pack(r)
 		T.equal(problem, nil)
 		T.equal((packed :: any).version, 1)
@@ -204,7 +204,7 @@ T.test("damaged or manipulated data is rejected with a reason", function()
 			d.catalogId = "gone"
 		end,
 		otherCar = function(d)
-			d.catalogId = "kobune_piko"
+			d.catalogId = "kobune_tomari"
 		end,
 		partsAsMap = function(d)
 			d.setup.parts = { a = "tires_slick" }
@@ -272,7 +272,7 @@ T.test("market value follows age, distance, wear, accidents and fame", function(
 	T.truthy(VehicleRecord.appraise(VehicleRecord.addAccident(r, NOW, 0.8, "wall"), 2003) < base * 0.85)
 	T.truthy(VehicleRecord.appraise(VehicleRecord.addRace(r, NOW, true), 2003) > base)
 	T.equal(VehicleRecord.appraise(r, 2003, 100000), base + 40000, "40 % of the parts price")
-	T.equal(VehicleRecord.appraise(new("kobune_sanpo_1600"), 2026), 240000)
+	T.equal(VehicleRecord.appraise(new("kobune_hiyori_1600"), 2026), 240000)
 end)
 
 T.finish()

@@ -9,7 +9,7 @@ local RoadSurface = require("../src/world/roads/RoadSurface")
 local RoadTypes = require("../src/world/roads/RoadTypes")
 local Routes = require("../src/world/roads/Routes")
 local T = require("./support/T")
-local spec = require("../src/vehicles/catalog/tsurugane_setsuna_rs")
+local spec = require("../src/vehicles/catalog/tsurugane_yoiyami_rs")
 
 local buildStart = os.clock()
 local net = RoadNetwork.build(FirstDistrict)

@@ -1,4 +1,4 @@
-"""Convex collision proxy of the Setsuna RS in the mesh contract frame (x right, y up, -z forward, metres)."""
+"""Convex collision proxy of the Yoiyami RS in the mesh contract frame (x right, y up, -z forward, metres)."""
 
 # name: list of (y forward, half width, z bottom, z top) stations in modelling space
 HULLS = {

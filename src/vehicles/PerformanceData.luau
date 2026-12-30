@@ -3,8 +3,8 @@
 local Performance = require("./Performance")
 
 local data: { [string]: { specFingerprint: string, result: Performance.Result } } = {
-	kobune_sanpo_1600 = {
-		specFingerprint = "3c082682",
+	kobune_hiyori_1600 = {
+		specFingerprint = "12bcb459",
 		result = {
 			source = "simulated",
 			to100 = 12.8,
@@ -19,8 +19,8 @@ local data: { [string]: { specFingerprint: string, result: Performance.Result } 
 			understeer = 0.8,
 		},
 	},
-	kobune_piko = {
-		specFingerprint = "c2a9c3df",
+	kobune_tomari = {
+		specFingerprint = "b1668702",
 		result = {
 			source = "simulated",
 			to100 = 10.48,
@@ -35,8 +35,8 @@ local data: { [string]: { specFingerprint: string, result: Performance.Result } 
 			understeer = 0.95,
 		},
 	},
-	tsurugane_setsuna_rs = {
-		specFingerprint = "43c8a812",
+	tsurugane_yoiyami_rs = {
+		specFingerprint = "06143bf0",
 		result = {
 			source = "simulated",
 			to100 = 6.05,
@@ -52,8 +52,8 @@ local data: { [string]: { specFingerprint: string, result: Performance.Result } 
 			understeer = 0.69,
 		},
 	},
-	ridgemark_drover_70 = {
-		specFingerprint = "0aec366e",
+	ridgemark_saltpan_70 = {
+		specFingerprint = "a6bc1a37",
 		result = {
 			source = "simulated",
 			to100 = 5.6,

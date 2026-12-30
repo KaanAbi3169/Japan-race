@@ -11,7 +11,7 @@ local T = require("./support/T")
 local Tire = require("../src/physics/Tire")
 local Vehicle = require("../src/physics/Vehicle")
 local Weather = require("../src/world/Weather")
-local spec = require("../src/vehicles/catalog/tsurugane_setsuna_rs")
+local spec = require("../src/vehicles/catalog/tsurugane_yoiyami_rs")
 
 local NOW = 1790000000 -- a Unix time, as GetServerTimeNow returns it
 local FIELDS = {

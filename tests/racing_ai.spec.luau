@@ -16,7 +16,7 @@ local Skill = require("../src/world/racing_ai/Skill")
 local T = require("./support/T")
 local Vehicle = require("../src/physics/Vehicle")
 
-local COUPE = "tsurugane_setsuna_rs"
+local COUPE = "tsurugane_yoiyami_rs"
 local district = Sim.setup("district", { "town_circuit", "river_sprint" })
 local oval = Sim.setup("proving_ground", { "oval_lap" })
 local town, townRoad = district.events.town_circuit :: Events.Event, district.prepared.town_circuit
@@ -286,7 +286,7 @@ end
 T.test("after a spin, or with the nose at a wall, he turns round and drives on", function()
 	for _, case in { { math.pi, 0 }, { math.pi / 2, -1.5 }, { -math.pi / 2, 1.5 } } do
 		local thrown, back = false, false
-		local result = race({ { car = "kobune_sanpo_1600", skill = 0.5, seed = 1 } }, function(o)
+		local result = race({ { car = "kobune_hiyori_1600", skill = 0.5, seed = 1 } }, function(o)
 			o.wall = 1
 			o.each = function(time: number, agents: { Sim.Agent }): boolean?
 				local agent = agents[1]
@@ -329,7 +329,7 @@ end
 
 local function parked(at: number, d: number): Sim.Entry
 	return {
-		car = "kobune_piko",
+		car = "kobune_tomari",
 		skill = 0,
 		seed = 9,
 		script = function()
@@ -432,7 +432,7 @@ T.test("somebody comes towards him: he makes way", function()
 		local result = race({
 			{ car = COUPE, skill = skill, seed = 1 },
 			{
-				car = "kobune_piko",
+				car = "kobune_tomari",
 				skill = 0,
 				seed = 9,
 				script = function(time: number)
@@ -517,7 +517,7 @@ T.test("others he cannot see change nothing: no rubber band, no hidden help", fu
 	local alone = path(nil)
 	local function follow(offset: number): Sim.Entry
 		return {
-			car = "kobune_piko",
+			car = "kobune_tomari",
 			skill = 0,
 			seed = 9,
 			script = function(_time: number, agents: { Sim.Agent })
@@ -567,7 +567,7 @@ T.test("he reacts as late as his skill says, to the lamps and to brakes", functi
 		race({
 			{ car = COUPE, skill = level, seed = 1 },
 			{
-				car = "kobune_piko",
+				car = "kobune_tomari",
 				skill = 0,
 				seed = 9,
 				script = function(time: number, agents: { Sim.Agent })
@@ -828,7 +828,7 @@ end)
 
 T.test("less grip than he knows of: he runs wide, learns and takes it easier", function()
 	local form = 1
-	local result = race({ { car = "kobune_sanpo_1600", skill = 0.6, seed = 1 } }, function(o)
+	local result = race({ { car = "kobune_hiyori_1600", skill = 0.6, seed = 1 } }, function(o)
 		o.event = table.clone(town)
 		o.event.laps, o.event.timeLimit = 6, 2000
 		o.water, o.grip = 0.3, 1 -- a wet road, and nobody told him

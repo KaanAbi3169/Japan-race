@@ -1,11 +1,11 @@
 {
   "basePriceYen": 8900000,
   "class": "muscle",
-  "descriptionKey": "vehicle.ridgemark_drover_70.description",
-  "displayName": "Ridgemark Drover 7.0",
-  "family": "Drover",
+  "descriptionKey": "vehicle.ridgemark_saltpan_70.description",
+  "displayName": "Ridgemark Saltpan 7.0",
+  "family": "Saltpan",
   "format": 1,
-  "id": "ridgemark_drover_70",
+  "id": "ridgemark_saltpan_70",
   "initialOdometerKm": 8,
   "initialWear": 0,
   "makerId": "ridgemark",
@@ -151,7 +151,7 @@
       "upshiftRpm": 6400
     },
     "height": 1.4,
-    "id": "ridgemark_drover_70",
+    "id": "ridgemark_saltpan_70",
     "inertia": {
       "x": 3300,
       "y": 3420,
@@ -204,6 +204,6 @@
     "wheelbase": 2.76,
     "width": 1.92
   },
-  "specFingerprint": "0aec366e",
+  "specFingerprint": "a6bc1a37",
   "year": 2016
 }

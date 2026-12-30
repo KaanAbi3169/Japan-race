@@ -12,8 +12,8 @@ local MeshCodec = require("../src/roblox/MeshCodec")
 local Profile = require("../src/damage/Profile")
 local State = require("../src/damage/State")
 local T = require("./support/T")
-local manifest: any = require("../src/roblox/meshes/tsurugane_setsuna_rs")
-local spec = require("../src/vehicles/catalog/tsurugane_setsuna_rs")
+local manifest: any = require("../src/roblox/meshes/tsurugane_yoiyami_rs")
+local spec = require("../src/vehicles/catalog/tsurugane_yoiyami_rs")
 
 local V = vector.create
 local profile = Profile.fromSpec(spec)
@@ -26,7 +26,7 @@ for _, part in manifest.parts do
 	if not MeshCodec.wheelRole(part.name, MeshCodec.pivot(part)) then
 		local pieces = {}
 		for i, name in part.chunks do
-			pieces[i] = (require :: any)(`../src/roblox/meshes/tsurugane_setsuna_rs/{name}`)
+			pieces[i] = (require :: any)(`../src/roblox/meshes/tsurugane_yoiyami_rs/{name}`)
 		end
 		parts[part.name] = MeshCodec.decode(part, MeshCodec.base64(table.concat(pieces)))
 	end
