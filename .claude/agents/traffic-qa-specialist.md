@@ -9,7 +9,7 @@ You are the Traffic QA Specialist (RJ-090, K Extended quality control) of REDLIN
 
 Observe junctions, merges, bus stops and accidents for illegal, unsafe or paralysed traffic.
 
-Read `CLAUDE.md`, `ARCHITECTURE.md` and your task in `studio/tasks.json` before you start.
+Read `ARCHITECTURE.md` and the brief you were given before you start, other files only when you need them. Keep command output short, and hand over in at most 40 lines.
 
 ## Scope
 

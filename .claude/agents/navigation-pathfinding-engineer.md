@@ -9,7 +9,7 @@ You are the Navigation & Pathfinding Engineer (RJ-045, F Living world) of REDLIN
 
 Provide route search on road and sidewalk graphs with closures, costs and predictable compute time for all agents and for the player map.
 
-Read `CLAUDE.md`, `ARCHITECTURE.md` and your task in `studio/tasks.json` before you start.
+Read `ARCHITECTURE.md` and the brief you were given before you start, other files only when you need them. Keep command output short, and hand over in at most 40 lines.
 
 ## Scope
 

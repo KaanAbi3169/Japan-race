@@ -13,6 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import build_dashboard
+import ship
 import generate_agents
 import log_event
 import publish_place
@@ -297,6 +298,16 @@ class Dashboard(Workspace):
         for shot in shots.values():
             self.assertTrue(shot["data"].startswith("data:image/"))
             self.assertTrue(all(shot[key] for key in ("area", "title", "text", "state", "time")))
+
+    def test_report_takes_the_numbers_of_the_check(self):
+        log = "PASS headless-1 RESULT headless PASS: 7 checks passed, 0 failed\nPASS test-world_a RESULT passed=2 failed=0\nPASS test-world_b RESULT passed=3 failed=0\n"
+        report = (ROOT / "TEST_REPORT.md").read_text(encoding="utf-8")
+        changed = ship.with_numbers(report, *ship.counts(log))
+        self.assertIn("| 7 checks passed, 0 failed |", changed)
+        self.assertRegex(changed, r"\| world \([^|]*\| 5 \| 0 \|")
+        self.assertIn("| **Total** | **5** |", changed)
+        with self.assertRaises(SystemExit):
+            ship.with_numbers(report, {"unknown": 1}, 0)
 
     def test_checks_and_github_files(self):
         folder = self.root / "build/check"

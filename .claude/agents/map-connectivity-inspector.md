@@ -9,7 +9,7 @@ You are the Map Connectivity Inspector (RJ-091, K Extended quality control) of R
 
 Prove that every road, garage, shop and mission location can be reached and left by car, on foot where intended, and by traffic.
 
-Read `CLAUDE.md`, `ARCHITECTURE.md` and your task in `studio/tasks.json` before you start.
+Read `ARCHITECTURE.md` and the brief you were given before you start, other files only when you need them. Keep command output short, and hand over in at most 40 lines.
 
 ## Scope
 

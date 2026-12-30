@@ -113,3 +113,5 @@
 {"time": "2026-12-30T00:23:14Z", "agent": "collision-qa-specialist", "roles": ["RJ-086"], "task": "T-03-03", "event": "reviewed", "note": "ACCEPT; test gaps in the client view and small robustness points go back to the engineer"}
 {"time": "2026-12-30T01:16:26Z", "agent": "racing-ai-engineer", "roles": ["RJ-046"], "task": "T-07-02", "event": "handed_over", "note": "opponents fill free grid places: line-up by record, prizes, name tags, own damage; review started"}
 {"time": "2026-12-30T01:18:01Z", "agent": "collision-qa-specialist", "roles": ["RJ-086"], "task": "T-03-03", "event": "reviewed", "note": "follow-ups ACCEPT; trim may touch a steered front tire after hard hits, documented"}
+{"time": "2026-12-30T01:24:49Z", "agent": "police-emergency-ai-engineer", "roles": ["RJ-047"], "task": "T-06-05", "event": "handed_over", "note": "rework: one case per flight, lookalikes released, no unit drives through a car, 52 tests; second review started"}
+{"time": "2026-12-30T01:28:07Z", "agent": "main-session", "roles": ["RJ-005"], "task": null, "event": "progress", "note": "leaner process: two agents at most, fresh briefs, ship.py"}

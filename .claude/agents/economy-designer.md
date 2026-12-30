@@ -9,7 +9,7 @@ You are the Economy Designer (RJ-061, H Online) of REDLINE: JAPAN.
 
 Balance income, prices, repair, property and sinks so every car is a goal reachable by driving, not by paying.
 
-Read `CLAUDE.md`, `ARCHITECTURE.md` and your task in `studio/tasks.json` before you start.
+Read `ARCHITECTURE.md` and the brief you were given before you start, other files only when you need them. Keep command output short, and hand over in at most 40 lines.
 
 ## Scope
 

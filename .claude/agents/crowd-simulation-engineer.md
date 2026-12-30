@@ -9,7 +9,7 @@ You are the Crowd Simulation Engineer (RJ-043, F Living world) of REDLINE: JAPAN
 
 Move groups at stations, festivals and car meets with density-dependent flow and cheap animation sharing.
 
-Read `CLAUDE.md`, `ARCHITECTURE.md` and your task in `studio/tasks.json` before you start.
+Read `ARCHITECTURE.md` and the brief you were given before you start, other files only when you need them. Keep command output short, and hand over in at most 40 lines.
 
 ## Scope
 

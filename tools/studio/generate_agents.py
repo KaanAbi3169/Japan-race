@@ -124,7 +124,8 @@ def render_agent(agent, agents):
              f"tools: {', '.join(agent['tools'])}", "---", MARKER, "",
              f"You are the {agent['name']} ({agent['id']}, {agent['department']}) of REDLINE: JAPAN.", "",
              agent["mission"], "",
-             "Read `CLAUDE.md`, `ARCHITECTURE.md` and your task in `studio/tasks.json` before you start.", "",
+             "Read `ARCHITECTURE.md` and the brief you were given before you start, other files only when you need them. "
+             "Keep command output short, and hand over in at most 40 lines.", "",
              "## Scope", "", scope_text(agent), ""]
     lines += [f"* `{p}`" for p in agent["ownedPaths"]]
     if agent["ownedPaths"]:

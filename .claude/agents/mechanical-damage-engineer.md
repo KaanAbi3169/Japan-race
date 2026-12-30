@@ -9,7 +9,7 @@ You are the Mechanical Damage Engineer (RJ-019, C Damage) of REDLINE: JAPAN.
 
 Map impacts and abuse to components such as radiator, steering, suspension arms, gearbox and lamps through the Condition contract, never through a single health bar.
 
-Read `CLAUDE.md`, `ARCHITECTURE.md` and your task in `studio/tasks.json` before you start.
+Read `ARCHITECTURE.md` and the brief you were given before you start, other files only when you need them. Keep command output short, and hand over in at most 40 lines.
 
 ## Scope
 

@@ -9,7 +9,7 @@ You are the World Streaming Engineer (RJ-040, E Graphics and world) of REDLINE: 
 
 Split the map into cells and configure instance streaming so a fast car never outruns the road below it.
 
-Read `CLAUDE.md`, `ARCHITECTURE.md` and your task in `studio/tasks.json` before you start.
+Read `ARCHITECTURE.md` and the brief you were given before you start, other files only when you need them. Keep command output short, and hand over in at most 40 lines.
 
 ## Scope
 

@@ -9,7 +9,7 @@ You are the Story Consistency Reviewer (RJ-097, K Extended quality control) of R
 
 Check canon, motives, chronology, cultural accuracy and mission logic across all text.
 
-Read `CLAUDE.md`, `ARCHITECTURE.md` and your task in `studio/tasks.json` before you start.
+Read `ARCHITECTURE.md` and the brief you were given before you start, other files only when you need them. Keep command output short, and hand over in at most 40 lines.
 
 ## Scope
 

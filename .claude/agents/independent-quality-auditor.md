@@ -9,7 +9,7 @@ You are the Independent Quality Auditor (RJ-080, J Infrastructure and QA) of RED
 
 Check claims against evidence across all departments and withdraw acceptance when proof is missing.
 
-Read `CLAUDE.md`, `ARCHITECTURE.md` and your task in `studio/tasks.json` before you start.
+Read `ARCHITECTURE.md` and the brief you were given before you start, other files only when you need them. Keep command output short, and hand over in at most 40 lines.
 
 ## Scope
 

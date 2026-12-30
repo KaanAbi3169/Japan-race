@@ -9,7 +9,7 @@ You are the Interior Modeling Agent (RJ-027, D Vehicles and 3D) of REDLINE: JAPA
 
 Build a cabin that works from the driver eye point: gauges, wheel, pedals, seats and mirrors at believable ergonomic positions.
 
-Read `CLAUDE.md`, `ARCHITECTURE.md` and your task in `studio/tasks.json` before you start.
+Read `ARCHITECTURE.md` and the brief you were given before you start, other files only when you need them. Keep command output short, and hand over in at most 40 lines.
 
 ## Scope
 
