@@ -15,7 +15,7 @@
 	--sodium: #ffc24b; --signal: #45d194; --blue: #74b7ff; --violet: #c9abff; --red: #ff5a4b; --mute: #7f90b5;
 	--face: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 	--gauge: "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", "Liberation Sans Narrow", var(--face);
-	--bar: 60px;
+	--bar: 92px;
 }
 * { box-sizing: border-box; }
 html { scroll-padding-top: 84px; -webkit-text-size-adjust: 100%; }
@@ -36,8 +36,8 @@ button { cursor: pointer; }
 .top small { display: block; font: 600 14px/1.3 var(--face); color: var(--dim); }
 .stamp { text-align: right; font-size: 13px; line-height: 1.35; color: var(--dim); }
 .stamp.old { color: var(--sodium); }
-nav { position: fixed; z-index: 5; inset: auto 0 0 0; display: flex; background: var(--panel); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
-nav button { flex: 1 1 auto; min-width: 44px; height: var(--bar); padding: 0 3px; border: 0; border-top: 4px solid transparent; background: none; color: var(--dim); font: 600 12px/1.2 var(--gauge); letter-spacing: -.01em; }
+nav { position: fixed; z-index: 5; inset: auto 0 0 0; display: grid; grid-template-columns: repeat(4, 1fr); background: var(--panel); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+nav button { min-width: 44px; height: calc(var(--bar) / 2); padding: 0 3px; border: 0; border-top: 4px solid transparent; background: none; color: var(--dim); font: 600 14px/1.2 var(--gauge); }
 nav button[aria-current] { color: var(--text); border-top-color: var(--sodium); background: var(--raised); }
 main { padding: 20px 16px; max-width: 1360px; margin: 0 auto; display: grid; gap: 32px; grid-template-columns: minmax(0, 1fr); }
 main:focus { outline: none; }
@@ -97,6 +97,8 @@ pre { font: 13px/1.5 ui-monospace, Menlo, "DejaVu Sans Mono", monospace; backgro
 code { font-size: .92em; }
 .shots { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
 .shots figure { margin: 0; } .shots img { display: block; width: 100%; height: auto; background: var(--raised); }
+.shots.large { gap: 24px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr)); }
+.shots.large figcaption { font-size: 15px; padding-top: 8px; } .shots.large figcaption strong { color: var(--text); } .shots.large figcaption p { margin: 2px 0 0; }
 figcaption { font-size: 13px; color: var(--dim); overflow-wrap: anywhere; }
 .facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 4px 24px; }
 .facts div { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); padding: 4px 0; }
@@ -106,7 +108,7 @@ figcaption { font-size: 13px; color: var(--dim); overflow-wrap: anywhere; }
 @media (min-width: 700px) {
 	body { padding-bottom: 24px; }
 	h1 { font-size: 28px; } h2 { font-size: 28px; }
-	nav { position: sticky; inset: 0 auto auto 0; border-top: 0; border-bottom: 1px solid var(--line); padding: 0 16px; }
+	nav { display: flex; position: sticky; inset: 0 auto auto 0; border-top: 0; border-bottom: 1px solid var(--line); padding: 0 16px; }
 	nav button { flex: 0 1 auto; min-width: 88px; height: 52px; font-size: 17px; letter-spacing: 0; padding: 0 14px; border-top: 0; border-bottom: 4px solid transparent; }
 	nav button[aria-current] { border-bottom-color: var(--sodium); }
 	main { padding: 28px 24px; gap: 40px; }
@@ -123,7 +125,7 @@ figcaption { font-size: 13px; color: var(--dim); overflow-wrap: anywhere; }
 }
 .pair-side { display: grid; gap: 32px; grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 1099px) { .pair { display: grid; gap: 32px; grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 379px) { nav button { font-size: 11px; letter-spacing: -.02em; padding: 0 2px; } .counts strong { font-size: 20px; } .counts button { gap: 4px; } }
+@media (max-width: 379px) { nav button { font-size: 13px; } .counts strong { font-size: 20px; } .counts button { gap: 4px; } }
 </style>
 </head>
 <body>
@@ -239,6 +241,11 @@ const VIEWS = {
 				h("div", { class: "pair-side" }, panel("Kann jetzt beginnen", "tasks", D.ready.length ? h("div", { class: "rows" }, D.ready.map(id => taskFold(task.get(id), "next-"))) : empty("Keine Aufgabe ist bereit. Zuerst muss eine Abhängigkeit übergeben oder abgenommen werden.")),
 					panel("Blockiert", "tasks", (b => b.length ? h("div", { class: "rows" }, b.map(t => taskFold(t, "stop-"))) : empty("Nichts ist blockiert."))(D.tasks.filter(t => t.status === "blocked")))))];
 	}],
+	screenshots: ["Screenshots", () => [
+		panel("So sieht es bisher aus", "screenshots", D.screenshots.length ? [h("p", null, "Vorschaubilder, am Rechner aus den Spieldaten erzeugt. Sie zeigen Form und Aufbau. Das Spiel lief noch nicht in Roblox, dort werden Licht, Himmel und Oberflächen anders aussehen."),
+			[...new Set(D.screenshots.map(s => s.area))].map(area => h("section", { class: "body" }, h("h3", null, area),
+				h("div", { class: "shots large" }, D.screenshots.filter(s => s.area === area).map(s => h("figure", null, s.data && h("a", { href: s.data, download: s.file }, h("img", { src: s.data, alt: s.title, loading: "lazy" })),
+					h("figcaption", null, h("strong", null, s.title), h("p", null, s.text), h("p", null, `Stand: ${s.state}`), h("p", { class: "num" }, when(s.time)))))))) ] : empty("Es gibt noch keine Bilder."))]],
 	tasks: ["Aufgaben", params => {
 		const out = h("div", { class: "rows" }), count = h("p", { class: "num", role: "status" });
 		const pick = (field, label, options) => h("label", null, label, h("select", { name: field }, h("option", { value: "" }, "Alle"), options.map(([v, t]) => h("option", { value: v, selected: String(v) === params.get(field) }, t))));

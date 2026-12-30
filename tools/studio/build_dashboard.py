@@ -24,6 +24,7 @@ from tasks import ready_queue, unlocks
 
 TEMPLATE = Path(__file__).with_name("dashboard_template.html")
 IMAGE_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
+SCREENSHOTS = "docs/screenshots/index.json"
 MAX_IMAGES, MAX_LOG, MAX_RAW_IMAGE = 24, 4000, 300_000
 
 
@@ -121,6 +122,15 @@ def collect_assets(root):
     return assets
 
 
+def collect_screenshots(root):
+    """Pictures of docs/screenshots with their German captions, as listed in index.json."""
+    path = root / SCREENSHOTS
+    if not path.exists():
+        return []
+    shots = json.loads(path.read_text(encoding="utf-8"))["screenshots"]
+    return [{**shot, "data": thumbnail(path.parent / shot["file"])} for shot in shots]
+
+
 def collect_vehicles(root):
     """Vehicle specs in the catalog folder; display names come from src/vehicles/Catalog.luau when listed there."""
     index = root / "src/vehicles/Catalog.luau"
@@ -174,6 +184,7 @@ def collect(root=ROOT, github_dir=None):
     events, event_problems = log_event.read(root)
     checks, assets, vehicles, history = collect_checks(root), collect_assets(root), collect_vehicles(root), collect_git(root)
     decisions, issues = collect_docs(root)
+    screenshots = collect_screenshots(root)
     runs, pulls = collect_github(github_dir)
     bench_files = [p for d in ("build/benchmarks", "benchmarks/results") for p in sorted((root / d).glob("*")) if p.suffix in (".json", ".txt", ".csv", ".md", ".log")]
     benchmarks = [{"name": p.name, "file": p.relative_to(root).as_posix(), "text": tail(p, 8000), "time": iso(p.stat().st_mtime)} for p in bench_files]
@@ -185,13 +196,14 @@ def collect(root=ROOT, github_dir=None):
         "generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "phases": graph["phases"], "gates": graph["gates"], "tasks": graph["tasks"], "unlocks": weight,
         "ready": [t["id"] for t in ready_queue(graph["tasks"])], "agents": agents, "events": events, "eventProblems": event_problems,
-        "checks": checks, "runs": runs, "pulls": pulls, "benchmarks": benchmarks, "assets": assets, "vehicles": vehicles,
+        "checks": checks, "runs": runs, "pulls": pulls, "benchmarks": benchmarks, "assets": assets, "vehicles": vehicles, "screenshots": screenshots,
         "decisions": decisions, "issues": issues, "git": history,
         "sources": {
             "tasks": source(TASKS, True, mtime(TASKS)), "agents": source(AGENTS, True, mtime(AGENTS)),
             "events": source(EVENTS, events, mtime(EVENTS)), "checks": source("build/check, geschrieben von tools/check.sh", checks, latest(checks)),
             "runs": source("gespeicherte Antwort der GitHub-API in build/github", runs or pulls), "benchmarks": source("build/benchmarks und benchmarks/results", benchmarks, latest(benchmarks)),
             "assets": source("assets/manifests und Vorschaubilder in assets", assets, latest(assets)), "vehicles": source("src/vehicles/catalog und src/roblox/meshes", vehicles),
+            "screenshots": source("docs/screenshots", screenshots, max((s["time"] for s in screenshots), default=None)),
             "decisions": source("MASTER_PLAN.md und docs/tech-decisions (englisch)", decisions, mtime("MASTER_PLAN.md")),
             "issues": source("KNOWN_ISSUES.md (englisch)", issues, mtime("KNOWN_ISSUES.md")), "git": source("git log und git branch", history["commits"])}}
 

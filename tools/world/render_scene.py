@@ -1,8 +1,12 @@
 """Preview of the generated world outside Roblox: python with bpy, tools/world/render_scene.py <scene.txt> <out dir> [views].
 
+A view is a name below, "x,y,z,tx,ty,tz,lens", or "drive:name:x,z,dx,dz[,back,side,up]": the hero car on the road at x z,
+heading dx dz, seen from behind (negative back: from the front).
+
 Shows shape and proportions of the generated parts only. Lighting, materials and terrain look different in Roblox.
 """
 import sys
+from pathlib import Path
 import bpy
 import numpy as np
 from mathutils import Vector
@@ -13,6 +17,9 @@ STYLES = {
     "line_white": (0.8, 0.79, 0.76), "line_yellow": (0.75, 0.42, 0.04), "rail": (0.4, 0.42, 0.43),
     "rail_post": (0.25, 0.26, 0.27), "concrete_wall": (0.24, 0.235, 0.22), "ballast": (0.14, 0.12, 0.1),
     "lamp": (1, 0.85, 0.6), "tunnel": (0.005, 0.005, 0.006),
+    "signal_pole": (0.55, 0.56, 0.54), "signal_arm": (0.55, 0.56, 0.54), "signal_housing": (0.05, 0.055, 0.06),
+    "crossing_post": (0.78, 0.52, 0.02), "crossing_yellow": (0.78, 0.52, 0.02), "crossing_black": (0.013, 0.013, 0.014),
+    "crossing_machine": (0.62, 0.63, 0.6),
 }
 # eye, target in game coordinates (x, y, z), focal length
 VIEWS = {
@@ -53,6 +60,37 @@ BOX = np.array([[x, y, z] for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)]) /
 BOX_FACES = np.array([[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]])
 # keeps bottom (-y) and back (+z): no corner at top front
 WEDGE_FACES = np.array([[0, 1, 3, 3], [4, 7, 5, 5], [0, 4, 5, 1], [1, 5, 7, 3], [0, 3, 7, 4]])
+
+
+CAR = Path(__file__).parents[2] / "assets/exported/tsurugane_setsuna_rs_LOD0.glb"
+
+
+def drive(spec, camera):
+    """Puts the hero car on the road and the camera near it; returns the name of the picture."""
+    _, name, numbers = spec.split(":")
+    x, z, dx, dz, *rest = map(float, numbers.split(","))
+    back, side, up = rest or (6.5, 1.6, 1.9)
+    car = bpy.data.objects.get("hero")
+    if car is None:
+        before = set(bpy.data.objects)
+        bpy.ops.import_scene.gltf(filepath=str(CAR))
+        car = bpy.data.objects.new("hero", None)
+        bpy.context.scene.collection.objects.link(car)
+        for ob in set(bpy.data.objects) - before - {car}:
+            if ob.parent is None:
+                ob.parent = car
+    car.location = (0, 0, -1000)
+    bpy.context.view_layer.update()
+    ahead = Vector((dx, -dz, 0)).normalized()
+    right = Vector((ahead.y, -ahead.x, 0))
+    graph = bpy.context.evaluated_depsgraph_get()
+    hit = bpy.context.scene.ray_cast(graph, Vector((x, -z, 400)), Vector((0, 0, -1)))[1]
+    car.location, car.rotation_euler = hit, (0, 0, np.arctan2(-ahead.x, ahead.y))
+    camera.location = hit - ahead * back + right * side + Vector((0, 0, up))
+    aim = hit + ahead * (3.0 if back > 0 else 0) + Vector((0, 0, 0.9))
+    camera.rotation_euler = (aim - camera.location).to_track_quat("-Z", "Y").to_euler()
+    camera.data.lens = 26
+    return name
 
 
 def main():
@@ -118,6 +156,10 @@ def main():
     scene.render.resolution_x, scene.render.resolution_y = 1200, 675
     scene.view_settings.view_transform = "AgX"
     for name in wanted:
+        if name.startswith("drive:"):
+            scene.render.filepath = f"{out}/{drive(name, camera)}.png"
+            bpy.ops.render.render(write_still=True)
+            continue
         view = VIEWS.get(name)
         if view is None and "," in name:
             v = [float(c) for c in name.split(",")]

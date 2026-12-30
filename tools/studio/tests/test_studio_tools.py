@@ -290,6 +290,14 @@ class Dashboard(Workspace):
         self.assertEqual((found["checks"], found["assets"], found["benchmarks"], found["events"]), ([], [], [], []))
         self.assertFalse(found["sources"]["checks"]["found"])
 
+    def test_screenshots_carry_caption_and_picture(self):
+        shots = {s["file"]: s for s in build_dashboard.collect_screenshots(ROOT)}
+        listed = {p.name for p in (ROOT / "docs/screenshots").glob("*.webp")}
+        self.assertEqual(set(shots), listed)
+        for shot in shots.values():
+            self.assertTrue(shot["data"].startswith("data:image/"))
+            self.assertTrue(all(shot[key] for key in ("area", "title", "text", "state", "time")))
+
     def test_checks_and_github_files(self):
         folder = self.root / "build/check"
         folder.mkdir(parents=True)

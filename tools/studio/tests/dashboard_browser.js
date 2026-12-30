@@ -2,7 +2,7 @@
 // Samples the rendered needle on every frame from the first one, and checks all views for overflow.
 const { chromium } = require("playwright");
 
-const VIEWS = ["overview", "tasks", "agents", "tests", "cars", "issues", "history"];
+const VIEWS = ["overview", "screenshots", "tasks", "agents", "tests", "cars", "issues", "history"];
 const [file, expected] = [process.argv[2], Number(process.argv[3])];
 
 function sample() {
@@ -53,7 +53,7 @@ function sample() {
 						if (/BUTTON|SUMMARY|SELECT|INPUT/.test(el.tagName) && (box.height < 43.9 || box.width < 43.9)) found.push(`${name} is smaller than 44 px`);
 					}
 					const labels = [...document.querySelectorAll("nav button")].map(b => { const r = document.createRange(); r.selectNodeContents(b); return r.getBoundingClientRect(); });
-					labels.forEach((box, i) => { if (i && box.left - labels[i - 1].right < 5) found.push(`navigation labels ${i} and ${i + 1} touch`); });
+					labels.forEach((box, i) => { if (i && box.top < labels[i - 1].bottom && box.left - labels[i - 1].right < 5) found.push(`navigation labels ${i} and ${i + 1} touch`); });
 					done(found.slice(0, 5));
 				}, 60));
 			}).then(list => list.map(p => `${width} ${view}: ${p}`)));

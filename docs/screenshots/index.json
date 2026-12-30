@@ -1,0 +1,132 @@
+{
+	"screenshots": [
+		{
+			"file": "car_shrine.webp",
+			"area": "Stadt",
+			"title": "Einfahrt zum Schrein",
+			"text": "Blick von hinten auf den Tsurugane Setsuna RS. Hinter dem Torii beginnt die Straße zum Schrein, im Hintergrund liegt der Berg.",
+			"state": "In der Karte eingebaut",
+			"time": "2026-12-30T00:11:51Z"
+		},
+		{
+			"file": "car_station.webp",
+			"area": "Stadt",
+			"title": "Bahnhofstraße",
+			"text": "Läden, Stromleitungen und Getränkeautomaten. Gefahren wird links wie in Japan.",
+			"state": "In der Karte eingebaut",
+			"time": "2026-12-30T00:11:51Z"
+		},
+		{
+			"file": "car_market.webp",
+			"area": "Stadt",
+			"title": "Marktstraße",
+			"text": "Enge Ladenstraße mit Markisen und Schildern. Die Schrift auf den Schildern fehlt nur im Vorschaubild.",
+			"state": "In der Karte eingebaut",
+			"time": "2026-12-30T00:11:51Z"
+		},
+		{
+			"file": "town.webp",
+			"area": "Stadt",
+			"title": "Stadt von oben",
+			"text": "Häuser, Läden, Bahnhof und Parkplätze an echten Straßenzügen. Bäume und mehr Bepflanzung fehlen noch.",
+			"state": "In der Karte eingebaut",
+			"time": "2026-12-30T00:11:51Z"
+		},
+		{
+			"file": "car_bypass.webp",
+			"area": "Straßen und Landschaft",
+			"title": "Umgehungsstraße",
+			"text": "Mehrspurige schnelle Strecke rund um die Stadt.",
+			"state": "In der Karte eingebaut",
+			"time": "2026-12-30T00:11:51Z"
+		},
+		{
+			"file": "car_pass.webp",
+			"area": "Straßen und Landschaft",
+			"title": "Bergpass",
+			"text": "Kurvige Bergstraße für Touge-Rennen, bis 227 Meter hoch. Bäume fehlen noch.",
+			"state": "In der Karte eingebaut",
+			"time": "2026-12-30T00:11:51Z"
+		},
+		{
+			"file": "crossing.webp",
+			"area": "Straßen und Landschaft",
+			"title": "Bahnübergang",
+			"text": "Mit Warnkreuz und Schranke. Einen fahrenden Zug, gegen den man prallen kann, gibt es noch nicht.",
+			"state": "In der Karte eingebaut",
+			"time": "2026-12-30T00:11:51Z"
+		},
+		{
+			"file": "bridge.webp",
+			"area": "Straßen und Landschaft",
+			"title": "Flussbrücke",
+			"text": "Die Uferstraße überquert den Fluss.",
+			"state": "In der Karte eingebaut",
+			"time": "2026-12-30T00:11:51Z"
+		},
+		{
+			"file": "overview.webp",
+			"area": "Straßen und Landschaft",
+			"title": "Der erste Bezirk",
+			"text": "Die ganze Karte: Stadt, Umgehungsstraße, Fluss und Berg.",
+			"state": "In der Karte eingebaut",
+			"time": "2026-12-30T00:11:51Z"
+		},
+		{
+			"file": "map.webp",
+			"area": "Straßen und Landschaft",
+			"title": "Straßenplan",
+			"text": "Alle Straßen mit Höhenprofil des Passes, gezeichnet aus den Straßendaten (Beschriftung englisch).",
+			"state": "In der Karte eingebaut",
+			"time": "2026-12-30T00:11:51Z"
+		},
+		{
+			"file": "car_front.webp",
+			"area": "Autos",
+			"title": "Tsurugane Setsuna RS",
+			"text": "Das erste ausgearbeitete Auto, eigenes Design ohne echte Marke. Die anderen Autos haben noch einfache Kastenformen.",
+			"state": "3D-Modell fertig",
+			"time": "2026-12-30T00:11:51Z"
+		},
+		{
+			"file": "car_rear.webp",
+			"area": "Autos",
+			"title": "Setsuna RS von hinten",
+			"text": "Rückleuchten, Flügel und vier Endrohre.",
+			"state": "3D-Modell fertig",
+			"time": "2026-12-30T00:11:51Z"
+		},
+		{
+			"file": "car_cockpit.webp",
+			"area": "Autos",
+			"title": "Cockpit",
+			"text": "Einfacher Innenraum. Die ausgearbeitete Fassung kommt noch.",
+			"state": "Erste Fassung",
+			"time": "2026-12-30T00:11:51Z"
+		},
+		{
+			"file": "dent_front.webp",
+			"area": "Schaden",
+			"title": "Frontaufprall mit 100 km/h",
+			"text": "Haube und Stoßstange werden wirklich eingedrückt. Nach der Reparatur ist die Form wieder wie vorher.",
+			"state": "Fertig gebaut, unabhängige Prüfung läuft",
+			"time": "2026-12-30T00:11:51Z"
+		},
+		{
+			"file": "dent_side.webp",
+			"area": "Schaden",
+			"title": "Seitenaufprall mit 50 km/h",
+			"text": "Die Tür ist eingedrückt. Der Platz für die Insassen bleibt immer frei.",
+			"state": "Fertig gebaut, unabhängige Prüfung läuft",
+			"time": "2026-12-30T00:11:51Z"
+		},
+		{
+			"file": "dent_rear.webp",
+			"area": "Schaden",
+			"title": "Heckaufprall mit 100 km/h",
+			"text": "Heck und Flügel sind zerknittert.",
+			"state": "Fertig gebaut, unabhängige Prüfung läuft",
+			"time": "2026-12-30T00:11:51Z"
+		}
+	]
+}
