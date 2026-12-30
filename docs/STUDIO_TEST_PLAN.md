@@ -159,3 +159,9 @@ Needs "Allow Mesh / Image APIs" in Studio. Studio has no memory limit for editab
 | 8 | Phone: 50 times crash and repair | Memory returns to about the starting value |  |  |
 | 9 | Switch the mesh API off, restart, crash | Panels pushed in and discoloured or box car with shorter boxes; no error in the output |  |  |
 | 10 | Drive 100 m away from a damaged car and back | Dents gone unnoticed in the distance, back when near |  |  |
+
+## Kerbs
+
+| # | Do | Expected | Measured | OK? |
+|---|---|---|---|---|
+| 1 | Scrape along the kerb of the town circuit at 30, 60 and 90 km/h for 200 m, each side of the street | The car slides along, no sudden stop at the joints of the pavement. If it does stop: put car bodies and pavement into collision groups that do not touch |  |  |

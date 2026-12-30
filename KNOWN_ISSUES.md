@@ -108,3 +108,15 @@ time of that are unknown. See `docs/world-design/streaming.md`.
 * Who drives off more than 3 s after green can meet a vehicle that already turns right. Braking avoids it.
 * Several player cars that wait in a queue at a green light for more than 8 s can be taken for parked cars and passed.
 * How much slower traffic drives in rain is a chosen value, not a measured one.
+
+## Kerbs
+
+* In the stand-in a car that scrapes along a kerb can be stopped dead at the joint of two pavement parts (from 57 to
+  11 km/h, seen once in six races, body 2 cm below the top of the kerb). Such snagging at joints is known from physics
+  engines with separate boxes. Whether Roblox does it here has to be measured: test plan, "Kerbs". **NOT RUN IN STUDIO.**
+
+## Police (rules only, not in the game yet)
+
+* Balance is measured with simulated drivers only. Flat out 96 to 100 % get away, because these drivers never make a mistake in a
+  bend; at 1.4 times the limit without stopping 8 to 21 %. Measure again with real driving, the settings are in `EmergencyConfig`.
+* At the speed limit there is still about one stop per hour. Its causes are not checked by a test.
