@@ -99,6 +99,15 @@ priority on map and text line.
 the seed once, after that nothing is sent. The same state goes to the tires (`ChassisAdapter.weather`) and to the picture
 (`src/client/weather`), so a road that is wet for the tires never looks dry. The proving ground stays dry.
 
+### Police
+
+`src/world/emergency` holds the rules (pure), `src/server/PoliceHost.luau` runs them in the district before each snapshot of the
+traffic. Units are vehicles of the traffic to everybody else (`TrafficHost.units`, kind `police_car`): same snapshots, same
+crash report, same wrecks, but every player only gets those he can see or hear. Whoever moves a player's car does it through
+`GameServer.place` and says whether the player asked for it; that settles an open case. Edges closed
+for a race (`TrafficHost.close`) are closed for units too (`TrafficHost.barriers`). Fines are taken in
+`GameServer.charge` alone. Details and limits: `POLICE_SYSTEM.md`.
+
 ## 5. Condition / damage contract
 
 `Types.Condition` is the ONLY channel from damage and wear into physics. `src/damage` writes it, `src/physics` reads it.

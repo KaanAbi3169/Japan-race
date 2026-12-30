@@ -10,6 +10,7 @@ local EmergencyTypes = require("../src/world/emergency/EmergencyTypes")
 local Offences = require("../src/world/emergency/Offences")
 local Perception = require("../src/world/emergency/Perception")
 local Sim = require("./world_emergency_sim")
+local Signals = require("../src/world/traffic/Signals")
 local Streets = require("../src/world/emergency/Streets")
 local T = require("./support/T")
 
@@ -598,11 +599,15 @@ T.test("nobody is asked to stop on a level crossing or in a tunnel, and a stop t
 end)
 
 T.test("M3: whoever was struck is excused for some seconds, reported or not", function()
-	local function run(struck: boolean?, jump: boolean): any
+	-- before: his speed until then. From 1 s on he speeds up, at once or as fast as an engine may.
+	local function run(struck: boolean?, jump: boolean, before: number?): any
 		local watch, found = Offences.new(), {} :: { [string]: boolean }
 		for i = 0, 100 do
 			local time = i * 0.1
-			local speed = if time < 1 then (if jump then 0 else FAST) else FAST
+			local speed = if time < 1
+				then before or 0
+				elseif jump then FAST
+				else math.min((before or 0) + (time - 1) * 24, FAST)
 			local seen = car(1, 100 + math.max(time - 1, 0) * FAST, speed)
 			seen.time = time
 			seen.struck = if struck and i == 10 then true else nil
@@ -616,6 +621,115 @@ T.test("M3: whoever was struck is excused for some seconds, reported or not", fu
 	T.truthy(run(nil, false).dangerous, "without a blow it counts")
 	T.equal(next(run(true, false)), nil)
 	T.equal(next(run(nil, true)), nil, "from 0 to that speed in a tenth of a second")
+	T.truthy(run(true, false, FAST).dangerous, "whoever drove like that before the blow goes on answering for it")
+end)
+
+T.test("a push excuses what it causes, never his own speed", function()
+	local function run(pushed: boolean, speed: number, impact: number): any
+		local watch, found = Offences.new(), {} :: { [string]: boolean }
+		for i = 0, 60 do
+			local seen = car(1, 60 + i * 0.1 * speed, speed)
+			seen.time, seen.pushed, seen.impact = i * 0.1, pushed, if i == 30 then impact else 0
+			local offence = Offences.watch(watch, streets, Sim.program, seen)
+			if offence then
+				found[offence] = true
+			end
+		end
+		return found
+	end
+	T.truthy(run(true, FAST, 0).dangerous, "two friends bumper to bumper")
+	T.truthy(run(true, BRISK, 0).speeding)
+
+	-- One blow every 5 s, while he drives as he likes and rams somebody now and then
+	local chain, chained = Offences.new(), {} :: { [string]: boolean }
+	for i = 0, 600 do
+		local speed = math.min(8 + math.max(i - 5, 0) * 0.4, FAST)
+		local seen = car(1, 60 + (i * speed * 0.1) % 60, speed)
+		seen.time, seen.struck = i * 0.1, if i % 50 == 4 then true else nil
+		seen.impact = if i % 100 == 99 then 12 else 0
+		local offence = Offences.watch(chain, streets, Sim.program, seen)
+		if offence then
+			chained[offence] = true
+		end
+	end
+	T.truthy(chained.dangerous and chained.collision, "a chain of blows is no free pass")
+
+	-- Struck and pushed into a unit in one and the same look
+	local watch = Offences.new()
+	local seen = car(1, 60, 5)
+	seen.time = 0
+	Offences.watch(watch, streets, Sim.program, seen)
+	seen = car(1, 60.5, 5)
+	seen.time, seen.struck, seen.impact = 0.1, true, 11
+	T.equal(Offences.watch(watch, streets, Sim.program, seen), nil)
+	seen = car(1, 61, 5)
+	seen.time, seen.impact = Config.STRUCK_TIME + 1, 11
+	T.equal(Offences.watch(watch, streets, Sim.program, seen), "collision", "later it is his")
+
+	-- Over a red light, pushed and on his own
+	local ways = {}
+	for _, item in streets.list do
+		if streets.graph.net.nodes[item.node].control == "signal" and item.length > 60 then
+			table.insert(ways, item)
+		end
+	end
+	for _, item in ways do
+		for _, pushed in { false, true } do
+			local light, run2 = Offences.new(), nil :: string?
+			local start = 0
+			while Signals.aspect(Sim.program, item.node, item.group, start) ~= "red" do
+				start += 1
+			end
+			start += 3
+			for i = 0, 20 do
+				local at = car(1, math.min(item.stop - 8 + i, item.length), 10, nil, item)
+				at.time, at.pushed = start + i * 0.1, pushed
+				run2 = run2 or Offences.watch(light, streets, Sim.program, at)
+			end
+			if
+				Signals.aspect(Sim.program, item.node, item.group, start + 2) == "red"
+				and item.length - item.stop > 2
+			then
+				T.equal(run2, if pushed then nil else "red_light")
+			end
+		end
+	end
+
+	-- What Perception makes of it: neither the officer nor a caller
+	local position, heading = Streets.place(streets, { way = way.index, along = 60 })
+	local eye = { id = 1, position = (Streets.place(streets, { way = way.index, along = 40 })), heading = heading }
+	for own, blamed in { [11] = false, [20] = true } do
+		local p = Perception.new(streets, Sim.lines, {}, 1)
+		local calls = 0
+		for i = 0, 400 do
+			local result = Perception.observe(p, i * 0.1, {
+				{
+					id = 1,
+					position = position,
+					velocity = vector.zero,
+					heading = heading,
+					body = "coupe",
+					colour = "white",
+					plate = "AAA",
+					lamps = true,
+					pushed = 10,
+					contact = if i == 0
+						then {
+							with = "unit" :: "unit",
+							toward = vector.create(0, 0, -1),
+							own = vector.create(0, 0, -own),
+							other = vector.zero,
+						}
+						else nil,
+				},
+			}, { eye }, { position + vector.create(3, 0, 3) }, { daylight = 1, rain = 0, fog = 0 })
+			calls += #result.reports
+			if i == 0 then
+				T.equal(result.sightings[1].impact > 0, blamed, `{own} m/s with a push of 10`)
+			end
+		end
+		T.equal(calls > 0, blamed, "the caller")
+	end
 end)
 
 T.test("M4: only cars and people count, and the one who drives into the other", function()

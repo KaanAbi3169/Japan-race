@@ -44,7 +44,7 @@ PLANTED = [
     ("M4: walls count", "Perception.luau", 'contact.with == "vehicle" or', 'contact.with == "object" or contact.with == "vehicle" or', LAW, "M4"),
     ("M4: the struck one is the culprit", "Perception.luau", "if other >= own then", "if other < own then", LAW, "M4"),
     ("M4: braking in front of a player is a weapon", "Perception.luau", 'contact.with == "vehicle" or', 'contact.with == "player" or contact.with == "vehicle" or', LAW, "M4"),
-    ("M5: a reset is a free escape", "Cases.luau", 'elseif forced then "excused" else "abandoned"', 'else "released"', LAW, "M5"),
+    ("M5: a reset is a free escape", "Cases.luau", 'elseif not forced or (case.fled and evasion == "wish") then "abandoned"', 'elseif not forced then "released"', LAW, "M5"),
     ("M5: a reset keeps the track", "Perception.luau", "self._known[player] = nil", "", LAW, "M5"),
     ("M5: a leap keeps the track", "Perception.luau", "if contact.track ~= 0 and gap <= HANDOVER and leap >", "if false and leap >", LAW, "M5: a leap"),
     ("N1: a leaver in doubt pays the small account", "Cases.luau", "if isWanted and isSeen then", "if false then", LAW, "N1"),

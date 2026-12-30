@@ -108,8 +108,10 @@ function World.load(id: Id): World
 	return if id == "district" then district() else provingGround()
 end
 
--- The parts of the world, and its terrain and plants if it has some. Only the server needs them.
-function World.build(world: World): ({ Primitives.Primitive }, Ground.Ground?, Vegetation.Planting?)
+-- The parts of the world, its terrain and plants if it has some, and the houses alone (they block the view). Only the server needs them.
+function World.build(
+	world: World
+): ({ Primitives.Primitive }, Ground.Ground?, Vegetation.Planting?, { Primitives.Primitive }?)
 	local net, layout = world.network, world.provingGround
 	if net then
 		local ground = Ground.build(net, FirstDistrictGround)
@@ -123,9 +125,9 @@ function World.build(world: World): ({ Primitives.Primitive }, Ground.Ground?, V
 		local plants = Vegetation.generate(net, ground, primitives, town.plots)
 		table.move(plants.primitives, 1, #plants.primitives, #primitives + 1, primitives)
 		ground.cover = plants.cover
-		return primitives, ground, plants.planting
+		return primitives, ground, plants.planting, town.primitives
 	end
-	return (layout :: ProvingGroundLayout.Layout).primitives, nil, nil
+	return (layout :: ProvingGroundLayout.Layout).primitives, nil, nil, nil
 end
 
 -- One per car: roads remember where each wheel was.

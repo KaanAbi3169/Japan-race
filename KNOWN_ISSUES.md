@@ -115,8 +115,12 @@ time of that are unknown. See `docs/world-design/streaming.md`.
   narrower than the wheels, so the wheels climb first. A car that lies on its side or is pressed down hard can still snag.
   How it feels on Roblox has to be tried: test plan, "Kerbs". **NOT RUN IN STUDIO.**
 
-## Police (rules only, not in the game yet)
+## Police (in the game, NOT RUN IN STUDIO)
 
 * Balance is measured with simulated drivers only. Flat out 96 to 100 % get away, because these drivers never make a mistake in a
   bend; at 1.4 times the limit without stopping 8 to 21 %. Measure again with real driving, the settings are in `EmergencyConfig`.
+* Pushing is recognised from delayed poses (shapes within 0.35 m). With real delay a slow push may be missed and the pushed one
+  billed. A friend can push another car into units and nobody pays. **Next:** row 11 of the police test plan.
+* "opponents idle" depends on the drawn opponents: with other random numbers and no unit on the map they pass a standing car at
+  1.95 m (limit of the test 2.2 m). The police no longer draw a number of their own, the cause lies with the opponents.
 * At the speed limit there is still about one stop per hour. Its causes are not checked by a test.

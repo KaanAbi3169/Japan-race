@@ -19,6 +19,8 @@ Protocol.GARAGE = "Garage"
 Protocol.RACE = "Race"
 Protocol.TRAFFIC = "Traffic" -- unreliable, server -> client: TrafficCodec buffer
 Protocol.TRAFFIC_HIT = "TrafficHit" -- client -> server: TrafficReport buffer (a claim)
+-- server -> client: PoliceMessage, only to the driver it is about; clients never send it
+Protocol.POLICE = "Police"
 
 -- Attributes on a car model
 Protocol.ATTRIBUTE_VEHICLE = "VehicleId"
@@ -35,13 +37,14 @@ Protocol.WORLD_FOLDER = "ProvingGround"
 Protocol.VEHICLE_FOLDER = "Vehicles"
 Protocol.TRAFFIC_FOLDER = "TrafficWrecks"
 Protocol.ATTRIBUTE_TRAFFIC_ON = "Traffic" -- on the workspace: false = empty streets, for tests
+Protocol.ATTRIBUTE_POLICE_ON = "Police" -- on the workspace: false = no units; without a word empty streets have none either
 
 Protocol.ATTRIBUTE_WEATHER = "WeatherSeed" -- on the remotes folder; missing = dry, 20 degrees, midday
 Protocol.ATTRIBUTE_WEATHER_SHIFT = "WeatherShift" -- s added to the shared time, for tests
 
 -- m around a placed car that traffic leaves at once, on the server and on the screen of its driver
 function Protocol.clearance(reason: unknown): number
-	if reason == "released" then
+	if reason == "released" or reason == "held" then
 		return 0
 	end
 	return if reason == "reset" or reason == "corrected" or reason == "returned" then 7 else 25
@@ -54,6 +57,8 @@ export type GarageUpdate = {
 	rating: string?,
 	answer: { action: string, code: string? }?,
 }
+-- key: of a text in shared/localization/Police. stays: until the next message. reason: police.reason.<reason>, what he did
+export type PoliceMessage = { key: string, fine: number?, stays: boolean?, reason: string? }
 export type ResetKind = "upright" | "station"
 export type ResetRequest = { kind: ResetKind, station: number }
 

@@ -29,6 +29,8 @@ export type Car = {
 
 local LaneDriver = {}
 
+local BARRIER = 4 -- m from the middle of the unit to the line where a street is closed for a race
+
 -- tsurugane_setsuna_rs in src/vehicles/PerformanceData: 100 km/h in 6.05 s, 39.2 m to stop, 0.93 g, 76 m/s
 LaneDriver.FIGURES = table.freeze({ accel = 4.2, top = 60, brake = 7, lateral = 6 }) :: Figures
 local EASE = 2.5 -- m/s sideways
@@ -258,6 +260,9 @@ function LaneDriver.follow(car: Car, streets: Streets.Streets, goal: EmergencyTy
 			if car.exit == 0 and way.length - car.along < car.speed * car.speed / 10 and #way.exits > 0 then
 				car.exit = 1
 			end
+			if car.exit == 0 and goal.onward then
+				car.exit = Streets.onward(streets, way)
+			end
 		elseif car.exit == 0 then
 			car.exit = if #streets.ways[car.way].exits > 0 then 1 else 0
 		end
@@ -274,7 +279,19 @@ function LaneDriver.follow(car: Car, streets: Streets.Streets, goal: EmergencyTy
 	elseif ahead then
 		speed = math.min(speed, LaneDriver.safe(car.figures.brake, ahead))
 	end
-	LaneDriver.advance(car, streets, dt, speed, rest - goal.gap, goal.arrive, round)
+	local stopIn, arrive = rest - goal.gap, goal.arrive
+	local way = streets.ways[car.way]
+	local exit = if car.link == 0 then way.exits[car.exit] else nil
+	if exit and not streets.closed[way.edge] and Streets.barred(streets, way, exit) then
+		local line = way.stop - BARRIER - car.along
+		if line < stopIn then
+			stopIn, arrive = line, 0
+		end
+	end
+	if round and goal.wait then
+		speed, round = 0, false
+	end
+	LaneDriver.advance(car, streets, dt, speed, stopIn, arrive, round)
 end
 
 return table.freeze(LaneDriver)

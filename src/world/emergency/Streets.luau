@@ -2,7 +2,8 @@
 --!native
 --[[
 	The road graph as an officer knows it: WAYS (a street in one direction, edge * 2 along rising s, edge * 2 - 1
-	against it), travel times between all of them and the speed bends allow. Built once per map, read-only.
+	against it), travel times between all of them and the speed bends allow. Built once per map; only
+	the barriers of a race change it (`close`).
 	Turning round in the street is possible anywhere and costs TURN seconds.
 ]]
 local Alignment = require("../roads/Alignment")
@@ -32,6 +33,9 @@ export type Streets = {
 	list: { Way },
 	after: { [number]: { [number]: number } }, -- s from the end of a way to the start of another
 	first: { [number]: { [number]: number } }, -- exit to take there, 0 = turn round
+	closed: { [number]: boolean }, -- edges, for an organised race
+	blocked: { [number]: boolean }, -- junctions a race passes through
+	stale: number, -- rows of `after` and `first` that do not know the present barriers yet
 }
 type Spot = EmergencyTypes.Spot
 
@@ -39,10 +43,27 @@ local Streets = {}
 
 Streets.STEP = 5 -- m
 Streets.TURN = 8 -- s
+Streets.SHUT = 600 -- s a way through a barrier costs: only where there is no other, and nobody drives it
 local REACHES = { 15, 50 } -- m to look for a street
 local LINK = 2 -- s, a junction
 local CROSSING = 15 -- m beside the tracks
 local PORTAL = 10 -- m before and behind a tunnel
+
+-- Is the way through this exit closed for a race?
+function Streets.barred(streets: Streets, from: Way, exit: Exit): boolean
+	return streets.blocked[from.node] == true or streets.closed[streets.ways[exit.way].edge] == true
+end
+
+-- An exit nobody has closed, straight on if there is one; 0 = none
+function Streets.onward(streets: Streets, way: Way): number
+	local best = 0
+	for i, exit in way.exits do
+		if exit.way ~= way.opposite and not Streets.barred(streets, way, exit) then
+			best = if best == 0 or exit.movement == "straight" then i else best
+		end
+	end
+	return best
+end
 
 local function search(streets: Streets, from: Way)
 	local after: { [number]: number }, first: { [number]: number } = {}, {}
@@ -54,7 +75,8 @@ local function search(streets: Streets, from: Way)
 	end
 	local function expand(way: Way, cost: number, exit: number?)
 		for i, item in way.exits do
-			offer(item.way, cost + LINK, exit or i)
+			local shut = if Streets.barred(streets, way, item) then Streets.SHUT else 0
+			offer(item.way, cost + LINK + shut, exit or i)
 		end
 		if way.opposite then
 			offer(way.opposite, cost + Streets.TURN, exit or 0)
@@ -63,10 +85,9 @@ local function search(streets: Streets, from: Way)
 	expand(from, 0)
 	while true do
 		local best, cost = 0, math.huge
-		for _, way in streets.list do
-			local c = open[way.index]
-			if c and c < cost then
-				best, cost = way.index, c
+		for index, c in open do
+			if c < cost or (c == cost and index < best) then
+				best, cost = index, c
 			end
 		end
 		if best == 0 then
@@ -82,7 +103,8 @@ end
 
 function Streets.new(graph: LaneGraph.LaneGraph): Streets
 	local net = graph.net
-	local streets: Streets = { graph = graph, ways = {}, list = {}, after = {}, first = {} }
+	local streets: Streets =
+		{ graph = graph, ways = {}, list = {}, after = {}, first = {}, closed = {}, blocked = {}, stale = 0 }
 	local function index(lane: RoadTypes.Lane): number
 		return lane.edge * 2 - (if lane.direction > 0 then 0 else 1)
 	end
@@ -154,6 +176,23 @@ function Streets.new(graph: LaneGraph.LaneGraph): Streets
 		search(streets, way)
 	end
 	return streets
+end
+
+-- Barriers for a race. The routes follow with `refresh`; nobody drives past a barrier meanwhile either.
+function Streets.close(streets: Streets, edges: { [number]: boolean }, nodes: { [number]: boolean })
+	streets.closed, streets.blocked, streets.stale = table.clone(edges), table.clone(nodes), #streets.list
+end
+
+-- Finds the routes of some streets anew, spread over several steps.
+function Streets.refresh(streets: Streets, count: number)
+	for _ = 1, math.min(count, streets.stale) do
+		search(streets, streets.list[streets.stale])
+		streets.stale -= 1
+	end
+end
+
+function Streets.isClosed(streets: Streets, spot: Spot): boolean
+	return streets.closed[streets.ways[spot.way].edge] == true
 end
 
 --[[

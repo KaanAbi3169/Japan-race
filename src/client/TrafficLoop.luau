@@ -7,6 +7,7 @@
 local Convert = require("@game/ReplicatedStorage/Redline/roblox/Convert")
 local Footprint = require("@game/ReplicatedStorage/Redline/shared/Footprint")
 local Protocol = require("@game/ReplicatedStorage/Redline/network/Protocol")
+local TouchWatch = require("@game/ReplicatedStorage/Redline/network/TouchWatch")
 local TrafficBody = require("@game/ReplicatedStorage/Redline/roblox/TrafficBody")
 local TrafficCodec = require("@game/ReplicatedStorage/Redline/world/traffic/TrafficCodec")
 local TrafficReport = require("@game/ReplicatedStorage/Redline/network/TrafficReport")
@@ -36,6 +37,7 @@ local ANSWER = 2.5 -- s until a struck copy without a wreck is given back to the
 local AHEAD = 0.05 -- s, longer when frames are
 local MARGIN = 0.1 -- m
 local CONTACT_SPEED = 0.5 -- m/s of one against the other
+local UNIT_SPEED = 4.5 -- the same straight against a car of the police: slower it stays as solid as a wall and drives on
 local CLEAR_TIME = 0.8 -- s: snapshots from before the server made room are still on their way
 local POOL = 4 -- spare models of one look
 
@@ -174,7 +176,8 @@ function TrafficLoop.update(
 	dt: number,
 	night: boolean,
 	root: BasePart?,
-	size: vector
+	size: vector,
+	calm: boolean? -- reduced motion
 )
 	local view, now = self._view, os.clock()
 	TrafficView.update(view, sharedTime)
@@ -210,6 +213,7 @@ function TrafficLoop.update(
 		end
 		if
 			root
+			and item.kind ~= VehicleKinds.POLICE -- the server leaves those where they are
 			and now < self._clearUntil
 			and vector.magnitude(item.position - Convert.meters(root.Position)) < self._clearance
 		then
@@ -236,7 +240,7 @@ function TrafficLoop.update(
 			shown.model:PivotTo(frame)
 			shown.frame = frame
 		end
-		TrafficBody.set(shown.model, item, dt, night)
+		TrafficBody.set(shown.model, item, dt, night, calm)
 		if mine and math.abs(item.position.y - mine.position.y) < 2.5 then
 			local kind = VehicleKinds.KINDS[item.kind]
 			local gap = item.position - mine.position
@@ -251,6 +255,11 @@ function TrafficLoop.update(
 					halfWidth = kind.width / 2,
 					halfLength = kind.length / 2,
 				}
+				local hard = item.kind ~= VehicleKinds.POLICE
+					or vector.dot(relative, TouchWatch.normal(mine, theirs)) > UNIT_SPEED
+				if not hard then
+					continue
+				end
 				if Footprint.touching(mine, theirs, MARGIN) or Footprint.touching(soon, theirs, MARGIN) then
 					strike(self, item, now)
 				end

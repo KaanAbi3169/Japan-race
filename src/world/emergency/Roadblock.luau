@@ -99,6 +99,9 @@ function Roadblock.find(
 	local spot, passed = from, 0
 	for _ = 1, 8 do
 		local way = streets.ways[spot.way]
+		if streets.closed[way.edge] then
+			return nil
+		end
 		local pace = math.max(speed, way.limit * EAGER)
 		if Roadblock.section(streets, spot.way) then
 			local clear = 0

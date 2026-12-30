@@ -22,6 +22,9 @@ export type Role =
 	| "left" -- indicators, each reaching from bow to stern
 	| "right"
 	| "sign"
+	| "band" -- livery along the doors
+	| "beacon_left" -- lamps on the roof
+	| "beacon_right"
 export type Piece = {
 	name: string,
 	role: Role,
@@ -33,7 +36,7 @@ export type Piece = {
 
 local VehicleShapes = {}
 
-VehicleShapes.MAX_PIECES = 14
+VehicleShapes.MAX_PIECES = 17 -- 14 without the livery of the police
 
 -- hull: height of the painted lower half; cabin: from, to (m from the bow) and glass top of a separate cabin
 type Plan = {
@@ -44,6 +47,7 @@ type Plan = {
 	cab: { length: number, floor: number, cargo: number }?, -- lorry: cab, height of the load bed, height of the box
 	sign: boolean?,
 	stripe: boolean?,
+	police: boolean?,
 	lamp: number, -- m, height of the front lamps
 }
 local PLANS: { [string]: Plan } = {
@@ -58,6 +62,14 @@ local PLANS: { [string]: Plan } = {
 		cab = { length = 1.5, floor = 0.72, cargo = 1.3 },
 	},
 	bus = { tire = 0.4, hull = 1.25, roof = 0.22, lamp = 0.7, stripe = true },
+	police_car = {
+		tire = 0.32,
+		hull = 0.88,
+		roof = 0.07,
+		lamp = 0.64,
+		cabin = { from = 1.35, to = 3.95 },
+		police = true,
+	},
 	taxi = { tire = 0.3, hull = 0.98, roof = 0.09, lamp = 0.7, sign = true },
 }
 
@@ -105,6 +117,12 @@ local function build(kind: VehicleKinds.Kind, plan: Plan): { Piece }
 	end
 	if plan.sign then
 		add("Sign", "sign", kind.height + skin, kind.height + 0.16, -0.75, -0.6, 0.55)
+	end
+
+	if plan.police then
+		add("Band", "band", 0.5, 0.74, -half + 1.2, half - 1.2, width + 2 * skin)
+		add("BeaconLeft", "beacon_left", kind.height, kind.height + 0.1, -0.2, 0, 0.55, -0.3)
+		add("BeaconRight", "beacon_right", kind.height, kind.height + 0.1, -0.2, 0, 0.55, 0.3)
 	end
 
 	local tireWidth = if kind.length > 6 then 0.24 else 0.18

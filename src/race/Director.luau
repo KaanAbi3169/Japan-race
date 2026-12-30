@@ -173,6 +173,12 @@ function Director.isBusy(self: Director, id: string): boolean
 	return sessionOf(self, id) ~= nil
 end
 
+-- On the grid or driving; waiting for the start does not count.
+function Director.isRacing(self: Director, id: string): boolean
+	local session = sessionOf(self, id)
+	return session ~= nil and session.heat ~= nil and not table.find(session.waiting, id)
+end
+
 -- Events whose streets are closed: with a waiting list, on the grid, driving or rolling out
 function Director.running(self: Director): { string }
 	local out: { string } = {}

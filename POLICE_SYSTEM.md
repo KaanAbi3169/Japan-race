@@ -1,8 +1,8 @@
 # Police system
 
-State: **pure core written and tested in the CLI, reworked after the first review, waiting for the second (T-06-05). No
-Roblox adapter: nothing of it is in the game yet. NOT RUN IN STUDIO.** Code: `src/world/emergency`. Fire and ambulance
-do not exist.
+State: **the rules (T-06-05, `src/world/emergency`) run in the district through `src/server/PoliceHost.luau`. Written and
+tested in the CLI and the headless stand-in, waiting for review. NOT RUN IN STUDIO, not seen by any player.** Fire and
+ambulance do not exist.
 
 ## Rule above all others
 
@@ -64,7 +64,17 @@ racing game: brisk driving is normal, being stopped is an event. Offences are me
 | red light, rail barrier | over the line faster than 9 m/s | red for 1.5 s |
 | collision | 4 m/s his car brought into a car or person | |
 
-Nothing is held against a car for 6 s after it was struck, and nothing during an organised event.
+Nothing during an organised event. For 6 s after it was struck nothing is held against a car, except a speed it drove before
+the blow; another blow does not extend this, and only 6 s after it the next one can excuse anything. Whoever
+hardly moved himself (under 4 m/s) is excused by every blow. **Whoever is pushed** (another car touches him and drives towards him at least as fast as he moves, and 2 s
+after) is excused only from what the push causes:
+
+* a collision he is pushed into, for officers and callers, if he was not more than 2 m/s faster than the push explains;
+* a red light he is pushed over, under the same condition; being slow to stop, for 30 s in one case, then his time runs on;
+* never speeding or dangerous driving. So two friends bumper to bumper win 30 s to stop, and the one in
+  front may cross a red light as long as he is pushed: only the one behind answers for it.
+
+Nobody is charged in place of the one who is pushed: that would let a car brake in front of another and make him pay.
 
 | Level | Reason | Units | Pace, times the limit | Search ends after | Broken off after, in view |
 |---|---|---|---|---|---|
@@ -80,6 +90,10 @@ are fictional; no real force, badge or livery.
 
 ## Fairness
 
+* Who is asked to stop is told why (speed, red light, collision, dangerous driving, or that his car looks like a wanted one).
+* Nobody hears of a search, a find or a level before he himself was asked to stop. If it then turns out that he was only
+  similar, he is told that he may go.
+
 * The search ends by the last time a unit had him in view. Cameras and callers move its centre, never its end.
 * A pursuit in view that nobody can end is broken off; then the pause under Identity begins. If the plate was read a fine
   comes by mail.
@@ -94,16 +108,23 @@ are fictional; no real force, badge or livery.
 
 ## How units drive
 
-Decision: **full vehicle physics near players, lanes when far and unseen.**
+Decision: **units are moved along the lanes everywhere, also in view, and become physical when they are hit.** (Before the
+host existed the plan was full vehicle physics near players.) Six more simulated chassis would cost more than
+everything else on the server; this costs half a millisecond ten times a second.
 
 * The core only gives goals (`EmergencyTypes.Goal`): place, heading, place on the road graph, gap to keep, wanted speed,
-  speed on arrival, behaviour, lights. Any driver can follow them.
-* Within 250 m of a player or in his view a unit has to be a real chassis with the physics, damage and fuel of player cars,
-  steered by a driver like `src/world/racing_ai`. Not written.
-* Otherwise `LaneDriver` moves it along the lanes. It stays below a simulated catalogue car (4.2 m/s2, 7 m/s2 braking, 6
-  m/s2 sideways, 60 m/s; `tsurugane_setsuna_rs`), so nothing is gained by being unseen. It ignores traffic, grip and
-  fuel, and turns round by changing the lane after 6 s of standing. Change between the two only where
-  `Perception.hidden` allows.
+  speed on arrival, behaviour, lights. Any driver can follow them, so a real chassis can replace this one later.
+* `LaneDriver` stays below a simulated catalogue car (4.2 m/s2, 7 m/s2 braking, 6 m/s2 sideways, 60 m/s;
+  `tsurugane_setsuna_rs`): no unit does what a player's car could not. It ignores the wet road and fuel.
+* The host adds what the rules do not know (`regard`): stop lines without light and siren, closed level crossings always, and
+  the vehicle ahead (traffic, wrecks, opponents, other units). With the lamps on it passes a standing queue
+  after 3 s if the road is wide enough and nobody comes. `meets` is the last word: a unit never moves into anybody. It knows the true place of a car it is about to touch, and only stands still for it.
+* **Race streets.** Edges closed for a race and the junctions it passes through (`TrafficHost.barriers`) are barriers for units
+  too: no patrol, search, post, roadblock or station there, routes lead round them, and `LaneDriver` stops 4 m before the
+  line if there is no other way. A unit inside when they close (the lobby, 8 s before the grid) goes as soon as nobody
+  sees it, after 5 s in any case. A pursuit ends at the barrier; whoever hides in a closed street is searched outside.
+* Turning round, with the lamps on the roof lit as a sign, begins only when no traffic comes within 7 s (after 20 s without a gap it drives on
+  to the next junction instead), takes the 6 s the rules plan, but the car swings round in the width of the road: tighter than a real one.
 * **Room.** Units react 0.6 s after what they see and keep a gap from which they can stop behind the best brakes of the
   catalogue (13 m/s2). No goal leads through a car the unit knows of, whatever its role: `Goal.ahead` names the next one on
   its way. The car a unit follows is never overtaken; a unit behind him never becomes a post or a roadblock.
@@ -112,21 +133,45 @@ Decision: **full vehicle physics near players, lanes when far and unseen.**
   (`Goal.ahead.aside`), if the road is wide enough and free for 60 m; otherwise it takes another way after 12 s.
 * `Goal.turn` = false: somebody is too near to turn round here. Any driver has to obey `ahead` and `turn`.
 
-## What the host has to do
+## What the host does
 
-* Once per step (10 per second) `Perception.observe` with **every** player on the server. Who is not named any more has
-  left.
-* `Truth.contact`: the hardest contact since the last step, from the side of each car, with both velocities from **before**
-  the touch. `toward` is the normal of the contact pointing into the other, not the line between the middles: cars that
-  scrape along each other did not ram. Cars and people count, walls and poles never. Guilty is who drives into the other, by
-  relative speed. Between two players nobody is made a case (braking in front of somebody would be a weapon), but the struck
-  one is excused.
-* `Perception.reset(player, forced)` the moment a player is moved. **Not forced: everything he asks for**, also a respawn,
-  the station button, the garage, joining a race. Forced: moved by the server on its own (streaming wait, rescue). The open
-  case ends: `abandoned` (price of a stop, if he had been asked) or `excused` (small fine). In doubt he answers for the
-  wanted car if it was his. A leap in view that was not announced counts as forced; the host logs each one, it is a bug.
-* `Truth.permit` during an organised event. Starting one with a case open ends it as `abandoned`.
-* On `closed`, charge `Perception.owner(event.track)`. Players who left can be resolved for 10 s.
+`PoliceHost` is called by `TrafficHost` right before each snapshot (10 per second), only in the world `district`.
+`workspace` attribute `Police` = false switches it off. With `Traffic` = false (empty streets, for tests) there are no
+units either unless `Police` = true.
+
+* **Observes** every player with a car, also held and waiting ones. Opponents of the server are cars in the way, never
+  observed and never charged. Whoever waits for his ground or is held by the server has a permit.
+* **Contacts** (`Truth.contact`): with traffic and units from the crash report of the driver's device, which the server
+  checks (`TrafficReport`), or from a lasting overlap on the server. Between players, and with opponents, from
+  `network/TouchWatch`: shapes that are close and a leap of a velocity over 2.5 m/s within 0.1 s. Velocities are those
+  before the leap, `toward` is the side that was hit. A wreck that is pushed again does not count.
+* **Permit** in a race from the grid on, and after it until he is slower than 12 m/s, 12 s at most. The waiting list gives
+  none.
+* **Moves**: `GameServer.place` and `removeCar` announce every one before it happens.
+
+| Moved by | Counts as |
+|---|---|
+| reset, station button, start of a race he entered, leaving a race on the grid, another or tuned car, exit | his wish |
+| correction by the validator, no ground, ghost with somebody in it, parked on a grid, no start in time, fell out of the world | forced; for whoever had already fled, because he can bring it about: parked on a grid or no start in time is **his wish**, everything else is **recorded** (3 %), with a text that the game moved his car |
+| repeated errors, profile replaced | forced |
+
+  A lost connection cannot be told from leaving, so it is his wish: leaving must not be cheaper than stopping.
+
+  The account is settled at that moment with `Cases.preview`, because the rules decide 0.6 s later and by then his profile may
+  be closed. What was settled so is not charged again. When the server shuts down nobody is charged.
+* **Money**: `GameServer.charge` -> `Consequences.of` with his cash -> `Profile.debit` ("police_fine"), which refuses what is
+  not there. Then he is held for `wait` seconds where he stands, or towed to the first station.
+* **Units on screen**: vehicle kind `police_car` in the snapshots of the traffic (ids 241 to 255), solid, with the text POLICE 警察 in a
+  fictional livery without any crest. Driving into one at 4 m/s, measured straight against it, makes it a physical wreck
+  and is a collision: one threshold for both (the device asks for 4.5). The unit is then out of service for 60 s. Slower, or
+  scraping along it, it stays as solid as a wall and drives on. Placing a car removes no unit either: whoever is put onto
+  one waits as a ghost until it has gone, 10 s at most, then he is moved to the station.
+* **Secrets**: a player's snapshot has only units he sees (line of sight from above his car, now or in 0.7 s, kept 1 s) and those
+  within 60 m, which he would hear. `Police` (remote) carries a text key, a reason and an amount, only to the driver it is about. Nothing comes back from clients.
+* **Lamps**: two red lamps in turn, 1 Hz, all units in step with the shared clock: two flashes a second for the whole screen.
+  Reduced motion: an even, darker glow. **No siren: the project has no sound yet.**
+* Errors: five steps with an error in a row take the police off the road, the traffic goes on. Open cases end without a bill
+  and whoever had been spoken to is told that he may go.
 
 ## Consequences
 
@@ -141,6 +186,8 @@ Plain data from `Consequences.of(outcome, level, cash)`; the server applies it. 
 | stopped after fleeing, level 1 to 4 | 2, 4, 7, 10 % (10 000 to 120 000) | 8 to 15 s | from level 3 towed to the garage as it is |
 | abandoned (reset, garage, race or exit after being asked) | as stopped | none | stays |
 | released, escaped | none | none | stays |
+
+If the share comes to less than one yen the notice says that there is nothing to pay.
 
 Whoever is known never gets off cheaper than by pulling over. Getting away before anybody read the plate is free.
 
@@ -170,6 +217,9 @@ broken off in view, 3 %. Only 13 roadblocks stood in time in 120 chases at level
 Requests to stop without any staging (four drivers per server, turning at random, 64 driver hours each): 1.0 per driver and
 hour at the limit, all for red lights, 1.2 at 1.4 times the limit. At 1.8 to 2.2 times about 6.
 
+Host, stand-in, build machine: 12 players, 6 units, a case at level 4, 24 cars of traffic, 150 s: 0.5 ms per step on
+average, worst 6 to 7 ms, 3 of 1500 steps above 2 ms ("police many"). One step in six frames.
+
 Cost: about 30 us per step (10 per second) with 12 players and 6 units, at most 0.3 to 0.6 ms, on the build machine. Building
 the travel times takes about 70 ms once.
 
@@ -184,6 +234,13 @@ the travel times takes about 70 ms once.
 4. For each level an escape exists on the district graph, found by search (8 starts per level).
 5. A stationary, compliant player is never rammed.
 
+What the police must not do to players (`tests/headless/PoliceFair.luau`): "police shoved", "pushed on", "lookalike",
+"scrape", "errors", "race streets", "driving", "notice", "copy", "beside", "evasion", "shutdown".
+
+The host: `tests/world_emergency_host.spec.luau`, `tests/network_touch.spec.luau`, and in the stand-in (`tests/headless/Police.luau`,
+`PoliceHostAlone.luau`) the scenarios "police stop", "reset", "race", "off", "escape", "two players", "contacts", "many",
+with 53 planted errors in `tests/headless/mutations.py` (95 to 147).
+
 `tests/world_emergency_mutations.py` plants 58 defects in a copy and expects the specs to fail; run it by hand.
 
 ## Open: balance
@@ -191,20 +248,28 @@ the travel times takes about 70 ms once.
 Measure with real driving before anything is tuned: flat out nearly everybody gets away, at 1.4 x the limit without ever
 stopping hardly anybody does (table above). Driving faster must not be the better way out of a case.
 
+A race is one too: units stop at its barriers, so whoever is chased and drives into the closed streets, or has a friend start a
+race there, loses them, and the search outside ends by its time. Decide after real play whether that is wanted.
+
 ## Not done
 
-* Roblox adapter: host step, unit chassis and driver, remotes, lights and sound, HUD, applying fines, tire strip as damage.
-* Traffic yielding to units, and units avoiding traffic they pass and each other; they keep behind players' cars only.
-* Closing junctions for traffic. Today a unit stands at one and is seen.
-* Fuel, damage and grip of units. A unit that loses its pose is out for 60 s.
+* Anything in Studio: feel of the crash into a unit, readability of the notice, smoothness at a real delay.
+* Siren (no sound in the project). A map of the searched streets (`Dispatcher.searchArea` is ready).
+* Tire strip as damage: roadblocks are units standing across, the strip is neither visible nor felt.
+* Traffic yielding to units. They queue and pass standing ones only, so in dense streets they are slower than in the table
+  above; those figures are without traffic.
+* A friend who pushes another car into a unit takes the unit off the road for 60 s and nobody pays (see Phases and levels).
+* A unit still inside a closed street vanishes after 5 s, also in view.
+* A drive around a unit that stands across the road is up to the player; no unit is a physical body before it is hit.
+* Wet road, fuel and damage of units.
+* Collision of two player cars is recognised on the server from delayed poses; thresholds need real network conditions.
+* The lamp switch of a car comes from the client: with lamps off at night he is seen from 60 m instead of 120 m, for everybody.
+* All cars of one model look alike to a witness, there is no paint yet: doubt is more frequent than planned.
 * Places beside the road graph (car parks, yards): units come as near as the road goes.
 * Fire and ambulance dispatch.
 * Ideas for more ways out: multi-storey car parks and tunnels as places without view, waiting among parked cars of the same
   colour, a paint shop as an unseen change, a train at the level crossing as a barrier.
 
-## Localisation keys needed
+## Texts
 
-`police.stop_request`, `police.lost`, `police.found`, `police.level.2`, `police.level.3`, `police.level.4`,
-`police.outcome.complied`, `police.outcome.stopped`, `police.outcome.recorded`, `police.outcome.released`,
-`police.outcome.escaped`, `police.outcome.escaped_known`, `police.outcome.abandoned`, `police.outcome.excused`. Tone:
-calm and factual, for example "Please pull over".
+`src/shared/localization/Police.luau`, English, German, Japanese: calm and factual. The client adds the amount.

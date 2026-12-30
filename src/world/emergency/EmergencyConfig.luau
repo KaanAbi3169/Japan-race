@@ -13,6 +13,7 @@ local EmergencyConfig = {
 	RED_SPEED = 9, -- m/s; whoever creeps over the line is spoken to by nobody
 	COLLISION = 4, -- m/s his car brought into it
 	STRUCK_TIME = 6, -- s after being struck in which nothing is held against him
+	STRUCK_REST = 6, -- s after that in which another blow excuses nothing
 
 	-- After a case
 	PAUSE = 300, -- s in which a car is left alone after a stop, a broken off pursuit or a check

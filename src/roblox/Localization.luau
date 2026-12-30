@@ -1,7 +1,8 @@
 --!strict
--- Text of the interface; names and descriptions of cars and parts are in shared/localization/Garage, opponents in Drivers. Add a language by adding a column; missing entries fall back to English.
+-- Text of the interface; names and descriptions of cars and parts are in shared/localization/Garage, opponents in Drivers, the police in Police. Add a language by adding a column; missing entries fall back to English.
 local Drivers = require("../shared/localization/Drivers")
 local Garage = require("../shared/localization/Garage")
+local Police = require("../shared/localization/Police")
 
 local Localization = {}
 
@@ -314,7 +315,7 @@ end
 
 -- Unknown keys are returned unchanged: numbers and units on signs need no translation.
 function Localization.text(key: string, language: Language): string
-	local entry = STRINGS[key] or Garage[key] or Drivers[key]
+	local entry = STRINGS[key] or Garage[key] or Drivers[key] or Police[key]
 	return if entry then entry[language] or entry.en else key
 end
 

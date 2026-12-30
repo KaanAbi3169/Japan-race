@@ -59,6 +59,9 @@ export type Case = {
 	close: number, -- s a unit has been near enough to ask him
 	still: number, -- s he has stood in view with a unit beside him
 	careUntil: number, -- bystanders at risk: keep distance until then
+	shoved: boolean, -- somebody else's car moves him just now
+	ownSpeed: number, -- m/s, his last one without being moved
+	mercy: number, -- s for which that has kept him from stopping
 }
 export type Event = {
 	kind: "opened" | "stop_request" | "level" | "lost" | "found" | "closed",
@@ -67,6 +70,7 @@ export type Event = {
 	track: number?, -- whom to tell, see Perception.owner; nil if no unit ever had him in view
 	outcome: Consequences.Outcome?,
 	message: string?, -- localisation key
+	reason: string?, -- what it is about: an offence, or "check" if he only looks like somebody
 }
 -- A car nobody opens a case about: dealt with
 type Settled = {
@@ -101,6 +105,8 @@ local ROLLING = 1 -- m/s
 local STOP_REACH, STOP_TIME = 18, 3 -- m, s
 local WALK_TIME = 12 -- s until an officer has walked over from where the unit had to stay
 local NO_STOP_TIME = 20 -- s; whoever stands on a crossing or in a tunnel that long has stopped, too
+local MERCY = 30 -- s in one case for which being pushed excuses that he does not stop; longer, and two friends do it
+local GRAVEST: { Offence } = { "collision", "dangerous", "red_light", "speeding" }
 local STALE = 60 -- s a watch is kept after the last look
 local LEVEL = { speeding = 1, red_light = 1, refusal = 2, dangerous = 3, collision = 3 }
 
@@ -134,7 +140,12 @@ local function tell(self: Cases, case: Case, kind: any, message: string?, outcom
 			track = math.max(last, track or 0)
 		end
 	end
+	local reason: string? = nil
+	for _, offence in GRAVEST do
+		reason = reason or (if case.offences[offence] then offence else nil)
+	end
 	table.insert(self.events, {
+		reason = reason or (if case.wanted then "check" else nil),
 		kind = kind,
 		case = case.id,
 		level = if outcome then math.max(1, case.level) else Cases.force(case),
@@ -173,6 +184,9 @@ local function open(self: Cases, record: Record, track: number?): Case
 		close = 0,
 		still = 0,
 		careUntil = -math.huge,
+		shoved = false,
+		ownSpeed = 0,
+		mercy = 0,
 	}
 	self._nextId += 1
 	table.insert(self.list, case)
@@ -397,7 +411,14 @@ end
 	He is out of it: moved away, or in an organised event. Not a way to get off cheaper than by stopping. `tracks`: all
 	numbers the one who left is known under; the host tells, so here no plate is needed.
 ]]
-local function leave(self: Cases, case: Case, tracks: { number }, forced: boolean, time: number)
+local function leave(
+	self: Cases,
+	case: Case,
+	tracks: { number },
+	forced: boolean,
+	time: number,
+	evasion: EmergencyTypes.Evasion?
+)
 	local wanted = case.wanted
 	if wanted then
 		local isWanted, isSeen = false, false
@@ -419,7 +440,11 @@ local function leave(self: Cases, case: Case, tracks: { number }, forced: boolea
 		end
 	end
 	local due = case.asked or case.fled or case.level >= 3
-	local outcome: Consequences.Outcome = if not due then "released" elseif forced then "excused" else "abandoned"
+	local outcome: Consequences.Outcome = if not due
+		then "released"
+		elseif not forced or (case.fled and evasion == "wish") then "abandoned"
+		elseif case.fled and evasion == "mail" then "recorded"
+		else "excused"
 	close(self, case, outcome, time, false, due)
 end
 
@@ -488,6 +513,8 @@ local function view(self: Cases, seen: Sighting, inView: { [number]: boolean })
 			end
 		end
 	end
+	case.shoved = seen.pushed == true or seen.time < watch.excusedUntil
+	case.ownSpeed = if case.shoved then case.ownSpeed else seen.speed
 	if seen.bystanders >= CARE_BYSTANDERS and seen.speed > Cases.CARE_SPEED then
 		case.careUntil = seen.time + CARE_TIME
 	end
@@ -552,12 +579,54 @@ local function getAway(self: Cases, case: Case, time: number)
 	close(self, case, if known and (case.fled or case.level >= 3) then "escaped_known" else "escaped", time)
 end
 
+local function depart(self: Cases, departure: EmergencyTypes.Departure, time: number)
+	for _, case in table.clone(self.list) do
+		for _, track in departure.tracks do
+			if case.tracks[track] or (case.wanted and case.wanted.tracks[track]) then
+				leave(self, case, departure.tracks, departure.forced, time, departure.evasion)
+				break
+			end
+		end
+	end
+end
+
+local function deepClone(value: any, done: { [any]: any }): any
+	if type(value) ~= "table" then
+		return value
+	elseif done[value] then
+		return done[value]
+	end
+	local copy = {}
+	done[value] = copy
+	for key, item in value do
+		copy[key] = deepClone(item, done)
+	end
+	return copy
+end
+
+--[[
+	For the host: how a departure is going to end, before the next step decides it. Whoever leaves the server pays before
+	his profile is closed. Changes nothing here.
+]]
+function Cases.preview(self: Cases, departure: EmergencyTypes.Departure, time: number): { Event }
+	local copy: any = table.clone(self)
+	copy.events = {}
+	local done = {}
+	for _, key in { "list", "_escaped", "_settled", "_watches" } do
+		copy[key] = deepClone((self :: any)[key], done)
+	end
+	depart(copy, departure, time)
+	return copy.events
+end
+
 local function progress(self: Cases, case: Case, mine: { [number]: Pose }, time: number, dt: number)
 	case.age += dt
 	local unseen = time - case.record.seenAt
 	local request = case.request
 	if unseen >= Cases.LOST and case.phase ~= "search" then
-		local fast = request and request.seen >= HEARD and case.record.speed > math.max(request.speed * SLOWING, 6)
+		-- Pushed out of view: what counts is how he drove before
+		local speed = if case.shoved and case.mercy < MERCY then case.ownSpeed else case.record.speed
+		local fast = request and request.seen >= HEARD and speed > math.max(request.speed * SLOWING, 6)
 		if case.phase == "stop_request" and fast then
 			case.fled = true -- drove off instead
 			charge(self, case, "refusal", time)
@@ -611,6 +680,8 @@ local function progress(self: Cases, case: Case, mine: { [number]: Pose }, time:
 				return
 			end
 		end
+	elseif request and case.shoved and case.mercy < MERCY then
+		case.mercy += dt
 	elseif request and mayStop then
 		request.seen += dt
 		local slowing = record.speed < math.max(request.speed * SLOWING, 6)
@@ -650,14 +721,7 @@ function Cases.step(
 	end
 	self._time = time
 	for _, departure in observations.departures or {} do
-		for _, case in table.clone(self.list) do
-			for _, track in departure.tracks do
-				if case.tracks[track] or (case.wanted and case.wanted.tracks[track]) then
-					leave(self, case, departure.tracks, departure.forced, time)
-					break
-				end
-			end
-		end
+		depart(self, departure, time)
 	end
 	local inView: { [number]: boolean } = {}
 	for _, seen in observations.sightings do

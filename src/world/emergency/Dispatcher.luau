@@ -207,6 +207,9 @@ local function call(world: World, unit: Unit, near: Spot?, time: number)
 		if near and away < ENTER_AWAY then
 			away += 1000
 		end
+		if Streets.isClosed(world.streets, item.spot) then
+			away += 2000 -- a race is on there
+		end
 		if unit.state == "entering" and i == unit.station then
 			away += 500 -- just tried
 		end
@@ -369,7 +372,7 @@ end
 
 local function done(world: World, unit: Unit, time: number): boolean
 	local target, pose = unit.target, unit.pose
-	if not target or not pose or time - unit.chosenAt > TARGET_TIME then
+	if not target or not pose or time - unit.chosenAt > TARGET_TIME or Streets.isClosed(world.streets, target) then
 		return true
 	end
 	return vector.magnitude((Streets.place(world.streets, target)) - pose.position) < ARRIVED
@@ -387,8 +390,12 @@ local function patrol(world: World, unit: Unit, time: number): Goal
 		for _ = 1, 4 do
 			local way = list[world._rng:int(1, #list)]
 			local value = math.min(time - (world._looked[way.edge] or -math.huge), 1e6)
+			local middle = { way = way.index, along = way.length / 2 }
+			if world.streets.closed[way.edge] or Streets.travel(world.streets, unit.spot, middle) >= Streets.SHUT then
+				continue
+			end
 			if value > score then
-				best, score = { way = way.index, along = way.length / 2 }, value
+				best, score = middle, value
 			end
 		end
 		unit.target, unit.chosenAt = best, time
@@ -431,8 +438,11 @@ local function postFor(world: World, unit: Unit, from: Spot): Spot?
 		way = streets.ways[onward]
 	end
 	local best, cost = nil :: Spot?, math.huge
+	if streets.blocked[way.node] then
+		return nil
+	end
 	for _, arm in streets.list do
-		if arm.node == way.node and arm.edge ~= way.edge then
+		if arm.node == way.node and arm.edge ~= way.edge and not streets.closed[arm.edge] then
 			local spot = { way = arm.index, along = math.max(arm.stop - 4, 0) }
 			local time = Streets.travel(streets, unit.spot, spot)
 			if time < cost then
@@ -591,7 +601,10 @@ local function onCase(world: World, unit: Unit, case: Cases.Case, rank: number, 
 		result.place, result.heading = block.place, block.heading
 		return result
 	elseif unit.role == "post" then
-		if done(world, unit, time) and not (unit.target and distance < 150) then
+		if
+			done(world, unit, time)
+			and not (unit.target and distance < 150 and not Streets.isClosed(streets, unit.target))
+		then
 			unit.target, unit.chosenAt = postFor(world, unit, from), time
 		end
 		if unit.target then
@@ -615,7 +628,7 @@ local function keepBlocks(world: World, time: number)
 	for id, block in world.blocks do
 		local unit = world.units[id]
 		local case, pose = unit.case, unit.pose
-		if not case or not pose or not case.record.spot then
+		if not case or not pose or not case.record.spot or Streets.isClosed(world.streets, block.spot) then
 			world.blocks[id] = nil
 			continue
 		end

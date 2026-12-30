@@ -5,6 +5,7 @@
 	becomes a physical wreck in the workspace that everybody sees, until nobody is near any more.
 ]]
 local Convert = require("@game/ReplicatedStorage/Redline/roblox/Convert")
+local EmergencyConfig = require("@game/ReplicatedStorage/Redline/world/emergency/EmergencyConfig")
 local Footprint = require("@game/ReplicatedStorage/Redline/shared/Footprint")
 local Protocol = require("@game/ReplicatedStorage/Redline/network/Protocol")
 local RoadTypes = require("@game/ReplicatedStorage/Redline/world/roads/RoadTypes")
@@ -12,12 +13,31 @@ local Sight = require("@game/ReplicatedStorage/Redline/world/racing_ai/Sight")
 local Traffic = require("@game/ReplicatedStorage/Redline/world/traffic/Traffic")
 local TrafficBody = require("@game/ReplicatedStorage/Redline/roblox/TrafficBody")
 local TrafficCodec = require("@game/ReplicatedStorage/Redline/world/traffic/TrafficCodec")
+local TouchWatch = require("@game/ReplicatedStorage/Redline/network/TouchWatch")
 local TrafficReport = require("@game/ReplicatedStorage/Redline/network/TrafficReport")
 local TrafficTypes = require("@game/ReplicatedStorage/Redline/world/traffic/TrafficTypes")
+local VehicleKinds = require("@game/ReplicatedStorage/Redline/world/traffic/VehicleKinds")
 local WreckGuard = require("@game/ReplicatedStorage/Redline/network/WreckGuard")
 
 -- player: nil for a car of the server; it is an obstacle, but nobody watches from there.
 export type Driver = { player: Player?, root: BasePart, size: vector, id: number }
+-- A car of the police. It looks like a vehicle of the traffic to clients, opponents and other vehicles, but PoliceHost
+-- moves it. indicator: 0 = no light, 1 = lamps on the roof, 2 = and siren
+export type PatrolCar = {
+	id: number, -- FIRST_UNIT..255
+	kind: number,
+	colour: number,
+	position: vector,
+	heading: number,
+	pitch: number,
+	roll: number,
+	speed: number,
+	brake: boolean,
+	indicator: number,
+	body: VehicleKinds.Kind,
+}
+-- A player's car met a vehicle; seen from above, velocity of the vehicle before
+export type Hit = { player: number, unit: boolean, shape: Footprint.Footprint, velocity: vector }
 type Wreck = {
 	model: Model,
 	root: BasePart,
@@ -35,6 +55,13 @@ type Fields = {
 	_wrecks: { Wreck },
 	_since: number,
 	_closed: string,
+	units: { PatrolCar },
+	hits: { Hit }, -- until PoliceHost takes them; none while it does not run
+	-- Set by PoliceHost: called right before each step; may this player be told about the unit; the velocity of his car
+	-- before it met the unit
+	before: ((sharedTime: number, now: number, dt: number) -> ())?,
+	shows: ((player: number, unit: number) -> boolean)?,
+	impactVelocity: ((player: number, unit: PatrolCar) -> vector)?,
 }
 
 local TrafficHost = {}
@@ -47,6 +74,10 @@ local WRECK_TIME, WRECK_CLEAR = 45, 40 -- s a wreck stays; m without players tha
 local WRECK_LIMIT = 180 -- s, then it goes in any case
 local WRECK_MAX = 8
 local OWNER_TIME = 5 -- s the driver who hit it moves the wreck, then the server
+TrafficHost.FIRST_UNIT = 241 -- ids below belong to the traffic, see Population
+-- m/s against each other: slower nobody pushes a unit out of service, whatever does counts as a collision. The client asks
+-- for a little more.
+local UNIT_CLOSING = EmergencyConfig.COLLISION
 local OWNER_CLEAR = 8 -- m to the car of anybody else; closer the server moves it
 
 -- The clients wait for it, also when the streets are empty.
@@ -61,17 +92,20 @@ function TrafficHost.new(
 	net: RoadTypes.Network,
 	seed: number,
 	remote: UnreliableRemoteEvent,
-	parent: Instance
+	parent: Instance,
+	empty: boolean? -- no traffic, only what PoliceHost adds
 ): TrafficHost
 	local folder = TrafficHost.folder(parent)
 	return setmetatable(
 		{
-			_world = Traffic.new(net, { seed = seed }),
+			_world = Traffic.new(net, { seed = seed, cap = if empty then 0 else nil }),
 			_remote = remote,
 			folder = folder,
 			_wrecks = {},
 			_since = 0,
 			_closed = "",
+			units = {},
+			hits = {},
 		} :: Fields,
 		TrafficHost
 	)
@@ -137,7 +171,7 @@ end
 
 local function wreck(
 	self: TrafficHost,
-	v: TrafficTypes.Vehicle,
+	v: TrafficTypes.Vehicle | PatrolCar,
 	position: vector,
 	heading: number,
 	velocity: vector,
@@ -194,6 +228,32 @@ local function clean(self: TrafficHost, drivers: { Driver }, now: number, dt: nu
 	end
 end
 
+local function shapeOfVehicle(v: TrafficTypes.Vehicle | PatrolCar): Footprint.Footprint
+	return {
+		position = v.position,
+		heading = v.heading,
+		halfWidth = v.body.width / 2,
+		halfLength = v.body.length / 2,
+	}
+end
+
+-- What one player may be told, the units first: a full snapshot must not lose them
+local function listFor(self: TrafficHost, player: number): { TrafficTypes.Vehicle }
+	local shows = self.shows
+	if not shows or #self.units == 0 then
+		return self._world.vehicles
+	end
+	local list: { any } = {}
+	for _, unit in self.units do
+		if shows(player, unit.id) then
+			table.insert(list, unit)
+		end
+	end
+	return if #list == 0
+		then self._world.vehicles
+		else table.move(self._world.vehicles, 1, #self._world.vehicles, #list + 1, list)
+end
+
 -- sharedTime: workspace:GetServerTimeNow(), the clock of signals and trains.
 function TrafficHost.step(self: TrafficHost, sharedTime: number, now: number, dt: number, drivers: { Driver })
 	self._since += dt
@@ -202,6 +262,10 @@ function TrafficHost.step(self: TrafficHost, sharedTime: number, now: number, dt
 	end
 	local elapsed = self._since
 	self._since = 0
+	local before = self.before
+	if before then
+		before(sharedTime, now, elapsed)
+	end
 	clean(self, drivers, now, elapsed)
 	local viewers: { vector }, obstacles: { TrafficTypes.Obstacle } = {}, {}
 	local byId: { [number]: Driver } = {}
@@ -226,10 +290,26 @@ function TrafficHost.step(self: TrafficHost, sharedTime: number, now: number, dt
 	for _, item in self._wrecks do
 		add(item.root, item.size)
 	end
+	for _, unit in self.units do
+		local body = unit.body
+		table.insert(obstacles, {
+			id = -1000 - unit.id, -- like a car whose own screen reports: only a lasting overlap is a crash
+			position = unit.position,
+			velocity = Footprint.axes(unit.heading) * unit.speed,
+			size = vector.create(body.width, body.height, body.length),
+			heading = unit.heading,
+		})
+	end
 	Traffic.step(self._world, sharedTime, elapsed, viewers, obstacles)
 	for _, event in self._world.events do
 		local v = event.vehicle
 		local driver = if event.obstacleId then byId[event.obstacleId] else nil
+		if driver and driver.player and self.before then
+			table.insert(
+				self.hits,
+				{ player = driver.id, unit = false, shape = shapeOfVehicle(v), velocity = event.velocity }
+			)
+		end
 		local own = if driver then vector.magnitude(Convert.meters(driver.root.AssemblyLinearVelocity)) else 0
 		local speed = math.max(own, v.speed, vector.magnitude(event.velocity))
 		wreck(
@@ -249,7 +329,7 @@ function TrafficHost.step(self: TrafficHost, sharedTime: number, now: number, dt
 			local position = Convert.meters(driver.root.Position)
 			self._remote:FireClient(
 				driver.player,
-				TrafficCodec.encode(sharedTime, self._world.vehicles, position, REACH)
+				TrafficCodec.encode(sharedTime, listFor(self, driver.id), position, REACH)
 			)
 		end
 	end
@@ -265,6 +345,18 @@ local function shapeOf(driver: Driver): Footprint.Footprint
 	}
 end
 
+-- Does it stand in a car of the police?
+function TrafficHost.onUnit(self: TrafficHost, driver: Driver): boolean
+	local mine = shapeOf(driver)
+	for _, unit in self.units do
+		local theirs = shapeOfVehicle(unit)
+		if math.abs(theirs.position.y - mine.position.y) < 3 and Footprint.touching(mine, theirs, 0.2) then
+			return true
+		end
+	end
+	return false
+end
+
 -- The driver's screen shows a collision. True when the vehicle is a wreck now.
 function TrafficHost.report(
 	self: TrafficHost,
@@ -278,15 +370,15 @@ function TrafficHost.report(
 	if not report then
 		return false
 	end
-	for _, v in self._world.vehicles do
+	local index: number? = nil
+	for i, unit in self.units do
+		index = if unit.id == report.id then i else index
+	end
+	local candidates: { any } = if index then { self.units[index] } else self._world.vehicles
+	for _, v in candidates :: { TrafficTypes.Vehicle } do
 		if v.id == report.id then
 			local vehicle: TrafficReport.Body = {
-				shape = {
-					position = v.position,
-					heading = v.heading,
-					halfWidth = v.body.width / 2,
-					halfLength = v.body.length / 2,
-				},
+				shape = shapeOfVehicle(v),
 				velocity = Footprint.axes(v.heading) * v.speed,
 			}
 			local others: { Footprint.Footprint } = {}
@@ -297,11 +389,29 @@ function TrafficHost.report(
 			end
 			local car: TrafficReport.Body =
 				{ shape = shapeOf(driver), velocity = Convert.meters(driver.root.AssemblyLinearVelocity) }
+			local impactVelocity = self.impactVelocity
+			if index and impactVelocity then
+				car.velocity = impactVelocity(driver.id, self.units[index])
+			end
 			if not TrafficReport.isPlausible(report, vehicle, car, others) then
 				return false
 			end
+			if index then
+				local toward = TouchWatch.normal(car.shape, vehicle.shape)
+				if vector.dot(car.velocity - vehicle.velocity, toward) < UNIT_CLOSING then
+					return false
+				end
+				table.remove(self.units, index) -- out of service, PoliceHost misses it in its next step
+			else
+				Traffic.release(self._world, v.id)
+			end
+			if self.before then
+				table.insert(
+					self.hits,
+					{ player = driver.id, unit = index ~= nil, shape = shapeOfVehicle(v), velocity = vehicle.velocity }
+				)
+			end
 			local forward = Footprint.axes(report.heading)
-			Traffic.release(self._world, v.id)
 			wreck(
 				self,
 				v,
@@ -320,6 +430,7 @@ function TrafficHost.report(
 end
 
 -- Makes room for a car that is about to be placed here.
+-- Units stay: nobody takes them off the road by placing a car beside them.
 function TrafficHost.clear(self: TrafficHost, position: vector, radius: number)
 	for i = #self._world.vehicles, 1, -1 do
 		local v = self._world.vehicles[i]
@@ -335,12 +446,27 @@ function TrafficHost.clear(self: TrafficHost, position: vector, radius: number)
 	end
 end
 
+-- Is this number still on a wreck?
+function TrafficHost.isWreck(self: TrafficHost, id: number): boolean
+	for _, item in self._wrecks do
+		if item.id == id then
+			return true
+		end
+	end
+	return false
+end
+
 -- Highest speed of traffic within `radius`, nil when there is none.
 function TrafficHost.near(self: TrafficHost, position: vector, radius: number): number?
 	local fastest: number? = nil
 	for _, v in self._world.vehicles do
 		if vector.magnitude(v.position - position) < radius then
 			fastest = math.max(fastest or 0, v.speed)
+		end
+	end
+	for _, unit in self.units do
+		if vector.magnitude(unit.position - position) < radius then
+			fastest = math.max(fastest or 0, unit.speed)
 		end
 	end
 	for _, item in self._wrecks do
@@ -354,7 +480,7 @@ end
 -- What an opponent sees of the traffic: vehicles and wrecks as in world/racing_ai/Sight.
 function TrafficHost.bodies(self: TrafficHost): { Sight.Car }
 	local out: { Sight.Car } = {}
-	for _, v in self._world.vehicles do
+	local function add(v: TrafficTypes.Vehicle | PatrolCar)
 		local forward = Footprint.axes(v.heading)
 		table.insert(out, {
 			id = `traffic:{v.id}`,
@@ -364,6 +490,12 @@ function TrafficHost.bodies(self: TrafficHost): { Sight.Car }
 			halfWidth = v.body.width / 2,
 			halfLength = v.body.length / 2,
 		})
+	end
+	for _, v in self._world.vehicles do
+		add(v)
+	end
+	for _, unit in self.units do
+		add(unit)
 	end
 	for _, item in self._wrecks do
 		table.insert(out, {
@@ -385,6 +517,11 @@ function TrafficHost.close(self: TrafficHost, edges: { number })
 		self._closed = key
 		Traffic.setClosed(self._world, edges)
 	end
+end
+
+-- For the police: changes with every new set of barriers; closed edges, blocked junctions
+function TrafficHost.barriers(self: TrafficHost): (string, { [number]: boolean }, { [number]: boolean })
+	return self._closed, self._world.closed, self._world.blockedNode
 end
 
 -- Water on the road, 0 = dry to 1 = soaked

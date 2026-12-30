@@ -113,6 +113,22 @@
 			"time": "2026-12-30T00:11:51Z"
 		},
 		{
+			"file": "police_day.webp",
+			"area": "Polizei",
+			"title": "Streifenwagen",
+			"text": "Weiß mit grünem Band und der Aufschrift POLICE. Verkehr und Polizei sind noch einfache Kastenformen. Vorschau, nicht in Roblox aufgenommen.",
+			"state": "Eingebaut und unabhängig geprüft",
+			"time": "2026-12-30T17:14:55Z"
+		},
+		{
+			"file": "police_night.webp",
+			"area": "Polizei",
+			"title": "Streife bei Nacht",
+			"text": "Das Rotlicht blinkt zweimal pro Sekunde. Mit reduzierter Bewegung leuchtet es ruhig.",
+			"state": "Eingebaut und unabhängig geprüft",
+			"time": "2026-12-30T17:14:55Z"
+		},
+		{
 			"file": "car_front.webp",
 			"area": "Autos",
 			"title": "Tsurugane Setsuna RS",

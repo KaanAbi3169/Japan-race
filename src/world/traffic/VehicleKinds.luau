@@ -133,7 +133,24 @@ local KINDS: { Kind } = {
 		colours = { 8, 3 },
 		narrow = true,
 	},
+	{
+		id = "police_car", -- never part of the traffic (share 0); server/PoliceHost puts it on the road
+		length = 4.6,
+		width = 1.75,
+		height = 1.45,
+		wheelbase = 2.7,
+		clearance = 0.16,
+		mass = 1550,
+		accel = 4.2,
+		comfort = 5,
+		brake = 7,
+		corner = 1.6,
+		share = 0,
+		colours = { 1 },
+		narrow = true,
+	},
 }
+VehicleKinds.POLICE = #KINDS
 for _, kind in KINDS do
 	table.freeze(kind.colours)
 	table.freeze(kind)

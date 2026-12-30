@@ -2,7 +2,8 @@
 --[[
 	What an officer can say after having watched a car: one `Watch` per track, fed with sightings only. Speed and side of
 	the road have to last, so that one bad step or a car avoiding something is no offence. Whoever was struck is excused
-	for some seconds, also when nobody reported it but his car jumped as no engine moves it.
+	for some seconds, also when nobody reported it but his car jumped as no engine moves it; not from a speed he drove
+	before. Whoever is pushed along is excused from the red light he is pushed over, never from his speed.
 ]]
 local Config = require("./EmergencyConfig")
 local EmergencyTypes = require("./EmergencyTypes")
@@ -18,6 +19,7 @@ export type Watch = {
 	reckless: number,
 	wrongSide: number,
 	excusedUntil: number,
+	fast: boolean, -- was too fast of his own accord when he was struck: that goes on counting
 }
 
 local Offences = {}
@@ -37,6 +39,7 @@ function Offences.new(): Watch
 		reckless = 0,
 		wrongSide = 0,
 		excusedUntil = -math.huge,
+		fast = false,
 	}
 end
 
@@ -91,17 +94,22 @@ function Offences.watch(
 	local before = watch.spot
 	local spot, side = Streets.locate(streets, seen.position, seen.heading, before)
 	if seen.struck or seen.speed - watch.speed > JOLT + ENGINE * dt then
-		watch.excusedUntil = seen.time + Config.STRUCK_TIME
+		watch.fast = before ~= nil and Offences.tooFast(streets.ways[before.way].limit, watch.speed)
+		-- One blow after the other is no free pass: a running excuse is not extended, and the next one needs a pause
+		if seen.time >= watch.excusedUntil + Config.STRUCK_REST then
+			watch.excusedUntil = seen.time + Config.STRUCK_TIME
+		end
 	end
 	watch.time, watch.spot, watch.speed = seen.time, spot, seen.speed
 	watch.plate = seen.description.plate or watch.plate
 	if seen.permit then
 		return nil
 	end
-	if seen.impact >= Config.COLLISION then
+	local excused = seen.time < watch.excusedUntil
+	if seen.impact >= Config.COLLISION and not excused then
 		return "collision"
 	end
-	if not spot or seen.time < watch.excusedUntil then
+	if not spot or (excused and not watch.fast) then
 		watch.speeding, watch.reckless, watch.wrongSide = 0, 0, 0
 		return nil
 	end
@@ -117,7 +125,12 @@ function Offences.watch(
 	watch.wrongSide = if wrong then watch.wrongSide + dt else 0
 	if watch.reckless >= Config.RECKLESS_TIME or watch.wrongSide >= Config.RECKLESS_TIME then
 		return "dangerous"
-	elseif before and seen.speed > Config.RED_SPEED and ranRed(streets, program, before, spot, seen.time) then
+	elseif
+		before
+		and not (excused or seen.pushed)
+		and seen.speed > Config.RED_SPEED
+		and ranRed(streets, program, before, spot, seen.time)
+	then
 		return "red_light"
 	elseif watch.speeding >= Config.SPEEDING_TIME then
 		return "speeding"

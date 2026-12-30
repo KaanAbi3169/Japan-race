@@ -176,3 +176,22 @@ Needs "Allow Mesh / Image APIs" in Studio. Studio has no memory limit for editab
 | 4 | Join on a slow connection | Plants arrive after the road; note the time until the crowns stand |  |  |
 | 5 | Switch the mesh API off, restart | Crowns are balls, one warning, no error |  |  |
 | 6 | Leave the road into a trunk at 50 km/h, near the road and deep in the forest | The car stops; damage shows; no refusal of the position |  |  |
+
+## Police (`POLICE_SYSTEM.md`)
+
+Set the workspace attribute `Police` to true, `Traffic` to false for rows 1 to 4. A patrol is met on the bypass or the arterial roads.
+
+| # | Do | Expected | Measured | OK? |
+|---|---|---|---|---|
+| 1 | Race past a patrol at 110 km/h on the bypass, pull over when asked | Red lamps in the mirror, one notice, stop, held 4 s, 1 % of the cash (at most ¥5,000) once |  |  |
+| 2 | Phone in landscape: read each notice in English, German, Japanese | Readable with the reason, at most three lines, covers no pedal, button, map or steering strip |  |  |
+| 3 | Look at a unit at 5, 50 and 200 m by day and by night; switch on reduced motion in the settings of Roblox | Text and livery fictional; lamps in turn once a second; with reduced motion an even dark glow |  |  |
+| 4 | Drive next to and behind a moving unit for a minute, also with 150 ms delay | Smooth, no jumps; note its turn on the road |  |  |
+| 5 | Drive into a unit at walking pace, then at 50 km/h | First it stands like a wall and drives on; then both cars are damaged, the unit stays as a wreck, level 3. Scraping along it leaves it on the road |  |  |
+| 6 | Get away through the town; stay out of sight until the notice | The search ends within 60 to 180 s, no unit drives straight to a hidden car |  |  |
+| 7 | Reset, change the car, enter a race and leave the game, each with an open case | One bill each time; after joining again the money is what the notice said |  |  |
+| 8 | Two players bump into each other at 10 and 50 km/h in front of a patrol | Nobody is charged for it |  |  |
+| 9 | 8 players with traffic, one at level 4, MicroProfiler on the server | Step of the police below 2 ms; note the worst |  |  |
+| 10 | Race on a circuit while a patrol is there | No notice, no bill; no unit on the closed streets from the grid on, units wait or turn at the barriers |  |  |
+| 11 | A friend pushes you into a unit, once hard and once slowly, with real delay | You pay nothing and get no notice; note every case in which you do |  |  |
+| 12 | Reset with a unit beside and right on your car | The unit stays; the car stands until it has gone, then it is solid |  |  |

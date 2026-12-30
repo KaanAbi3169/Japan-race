@@ -19,10 +19,14 @@
 local CarDamage = require("./CarDamage")
 local ChassisBuilder = require("@game/ReplicatedStorage/Redline/roblox/ChassisBuilder")
 local CollectionService = game:GetService("CollectionService")
+local Consequences = require("@game/ReplicatedStorage/Redline/world/emergency/Consequences")
 local Convert = require("@game/ReplicatedStorage/Redline/roblox/Convert")
 local Director = require("@game/ReplicatedStorage/Redline/race/Director")
+local RollOut = require("@game/ReplicatedStorage/Redline/race/RollOut")
 local DriverState = require("@game/ReplicatedStorage/Redline/network/DriverState")
+local EmergencyTypes = require("@game/ReplicatedStorage/Redline/world/emergency/EmergencyTypes")
 local Events = require("@game/ReplicatedStorage/Redline/race/Events")
+local Ground = require("@game/ReplicatedStorage/Redline/world/ground/Ground")
 local GarageDesk = require("@game/ReplicatedStorage/Redline/profile/GarageDesk")
 local Localization = require("@game/ReplicatedStorage/Redline/roblox/Localization")
 local Log = require("@game/ReplicatedStorage/Redline/core/Log")
@@ -31,6 +35,7 @@ local LookAhead = require("@game/ReplicatedStorage/Redline/world/streaming/LookA
 local Opponents = require("./Opponents")
 local PhysicsTypes = require("@game/ReplicatedStorage/Redline/physics/Types")
 local PlayerData = require("./PlayerData")
+local PoliceHost = require("./PoliceHost")
 local Players = game:GetService("Players")
 local Profile = require("@game/ReplicatedStorage/Redline/profile/Profile")
 local Protocol = require("@game/ReplicatedStorage/Redline/network/Protocol")
@@ -121,6 +126,7 @@ type Visit = {
 	impactLimiter: RateLimiter.Limiter,
 	trafficLimiter: RateLimiter.Limiter,
 	menuLimiter: RateLimiter.Limiter,
+	permitUntil: number, -- organised race, or rolling out after it
 	raceCars: { [string]: string }, -- event -> car that started in it
 }
 
@@ -158,6 +164,7 @@ local function createRemotes(world: World.Id): { [string]: RemoteEvent | Unrelia
 			Protocol.GARAGE,
 			Protocol.RACE,
 			Protocol.TRAFFIC_HIT,
+			Protocol.POLICE,
 		}
 	do
 		local remote = Instance.new("RemoteEvent")
@@ -214,9 +221,11 @@ function GameServer.start()
 	vehicles.Name = Protocol.VEHICLE_FOLDER
 	vehicles.Parent = workspace
 
-	-- Clients never send these two; without a listener the engine would queue such events.
+	local policeRemote = remotes[Protocol.POLICE] :: RemoteEvent
+	-- Clients never send these; without a listener the engine would queue such events.
 	placed.OnServerEvent:Connect(function() end)
 	damage.OnServerEvent:Connect(function() end)
+	policeRemote.OnServerEvent:Connect(function() end)
 
 	local barrierRay = RaycastParams.new()
 	barrierRay.FilterType = Enum.RaycastFilterType.Include
@@ -231,17 +240,25 @@ function GameServer.start()
 
 	local data: PlayerData.PlayerData
 	local director: Director.Director
-	local clearStart: (racer: string) -> ()
+	local clearStart: (racer: string, asked: boolean?) -> ()
 	local events = Events.list(world)
 	local opponents: Opponents.Opponents
 	-- Only the district has streets for others.
-	local traffic: TrafficHost.TrafficHost? = if world.network
-			and workspace:GetAttribute(Protocol.ATTRIBUTE_TRAFFIC_ON) ~= false
+	local empty = workspace:GetAttribute(Protocol.ATTRIBUTE_TRAFFIC_ON) == false
+	local patrolled = workspace:GetAttribute(Protocol.ATTRIBUTE_POLICE_ON)
+	if type(patrolled) ~= "boolean" then
+		patrolled = not empty -- empty streets are asked for by tests
+	end
+	-- One draw for both, so that the police change nothing in the numbers of anybody else
+	local streetSeed = if world.network and (patrolled or not empty) then math.random(1, 2 ^ 30) else 0
+	-- The cars of the police travel in the snapshots of the traffic.
+	local traffic: TrafficHost.TrafficHost? = if world.network and (patrolled or not empty)
 		then TrafficHost.new(
 			world.network,
-			math.random(1, 2 ^ 30),
+			streetSeed,
 			remotes[Protocol.TRAFFIC] :: UnreliableRemoteEvent,
-			workspace
+			workspace,
+			empty
 		)
 		else nil
 	if world.network and not traffic then
@@ -250,6 +267,7 @@ function GameServer.start()
 	if traffic then
 		trackRay.FilterDescendantsInstances = { vehicles, traffic.folder }
 	end
+	local police: PoliceHost.PoliceHost? = nil
 	local ratings: Ratings.Ratings
 
 	local function racerId(player: Player): string
@@ -354,14 +372,28 @@ function GameServer.start()
 		end)
 	end
 
+	-- Does it stand in a car of the police?
+	local function onUnit(car: Car): boolean
+		return traffic ~= nil and traffic:onUnit({ root = car.root, size = car.size, id = 0 })
+	end
+
 	--[[
 		Moves a car. The server's pose is the authority for validation, but the owning client keeps
 		simulating its own copy: it gets the frame and has to move the car as well.
+		asked: he wanted it himself (reset, station, race). It decides what leaving an open police case costs.
 	]]
-	local function place(visit: Visit, car: Car, frame: CFrame, reason: string)
+	local function place(visit: Visit, car: Car, frame: CFrame, reason: string, asked: boolean?)
 		local root, now = car.root, os.clock()
 		car.damage:placed(now)
 		local freed = reason == "released" or reason == "returned"
+		if police and reason ~= "held" and not freed then
+			-- On a grid, over a barrier or through a wall he can bring himself; see PoliceHost.moved
+			local evasion: EmergencyTypes.Evasion? = if reason == "cleared"
+				then "wish"
+				elseif reason == "corrected" then "mail"
+				else nil
+			police:moved(visit.player.UserId, not asked, evasion)
+		end
 		if reason ~= "grid" and not freed then
 			director:moved(racerId(visit.player))
 		end
@@ -386,6 +418,10 @@ function GameServer.start()
 			return
 		end
 		root.Anchored = true -- nobody computes the suspension meanwhile
+		if onUnit(car) and not car.ghost then
+			car.ghost = true -- the unit stays, so he waits until it has driven on
+			setSolid(car, false)
+		end
 		visit.placements += 1
 		local same = before ~= nil and Convert.studs(vector.create(SAME_PLACE, 0, 0)).X > moved
 		car.waiting = {
@@ -403,6 +439,12 @@ function GameServer.start()
 		for _, other in visits do
 			local car = other.car
 			if car and car ~= except and vector.magnitude(Convert.meters(car.root.Position) - position) < 6 then
+				return false
+			end
+		end
+		local units: { TrafficHost.PatrolCar } = if traffic then traffic.units else {}
+		for _, unit in units do
+			if vector.magnitude(unit.position - position) < 6 then
 				return false
 			end
 		end
@@ -483,7 +525,11 @@ function GameServer.start()
 				end
 			end
 		end
-		return opponents:near(Convert.meters(car.root.Position), vector.magnitude(car.size)) ~= nil
+		if onUnit(car) then
+			return true
+		end
+		local position, reach = Convert.meters(car.root.Position), vector.magnitude(car.size)
+		return opponents:near(position, reach) ~= nil
 	end
 
 	-- Both reasons to stand have to be over: the hold (race, violations) and the wait for the ground.
@@ -568,6 +614,37 @@ function GameServer.start()
 		end
 	end
 
+	local function hasPermit(visit: Visit, car: Car, now: number): boolean
+		local racing = director:isRacing(racerId(visit.player))
+		local speed = vector.magnitude(Convert.meters(car.root.AssemblyLinearVelocity))
+		local allowed, till = RollOut.permit(visit.permitUntil, racing, speed, now)
+		visit.permitUntil = till
+		return allowed or stands(car)
+	end
+
+	-- Every player with a car, for the police. Opponents of the server are not among them.
+	local function suspects(): { PoliceHost.Suspect }
+		local out: { PoliceHost.Suspect } = {}
+		local now = os.clock()
+		for player, visit in visits do
+			local car = visit.car
+			if car and car.released and car.root:IsDescendantOf(workspace) then
+				table.insert(out, {
+					id = player.UserId,
+					root = car.root,
+					size = car.size,
+					body = car.vehicleId,
+					colour = "as built", -- cars have one colour each so far
+					plate = `{player.UserId}/{car.id}`,
+					lamps = car.model:GetAttribute(Protocol.ATTRIBUTE_LIGHTS) == true,
+					permit = hasPermit(visit, car, now),
+					solid = not car.ghost,
+				})
+			end
+		end
+		return out
+	end
+
 	-- What the player may see of the garage, with the answer to the last request.
 	local function showGarage(visit: Visit, action: string?, code: string?)
 		local profile, car = data:profile(visit.player), visit.car
@@ -593,11 +670,17 @@ function GameServer.start()
 		end
 	end
 
-	local function removeCar(visit: Visit)
+	-- forced: it was not the player who wanted that
+	local function removeCar(visit: Visit, forced: boolean, evasion: EmergencyTypes.Evasion?)
 		local car = visit.car
 		if not car then
 			return
 		end
+		attempt(visit, "police", function()
+			if police and not closing then
+				police:moved(visit.player.UserId, forced, evasion)
+			end
+		end)
 		attempt(visit, "race", function()
 			director:leave(racerId(visit.player), os.clock())
 		end)
@@ -696,6 +779,7 @@ function GameServer.start()
 			impactLimiter = RateLimiter.new(30, 30, now),
 			trafficLimiter = RateLimiter.new(4, 8, now),
 			menuLimiter = RateLimiter.new(3, 8, now),
+			permitUntil = 0,
 			raceCars = {},
 		}
 		visits[player] = visit
@@ -712,7 +796,7 @@ function GameServer.start()
 			attempt(visit, "race", function()
 				director:settle(racerId(player))
 			end)
-			removeCar(visit)
+			removeCar(visit, false) -- also settles an open police case, before the profile is closed
 			ratings:forget(player)
 			visits[player] = nil
 			data:close(player)
@@ -745,11 +829,45 @@ function GameServer.start()
 		if #problems == 0 then
 			log:info("chassis", `{car.spec.id}: mass, centre of mass and gravity match the spec`)
 		end
-		place(visit, car, stationFrame(car.spec, car, 1), "spawn")
+		place(visit, car, stationFrame(car.spec, car, 1), "spawn", true)
 		-- The complete state is for the driver only. The dents, which everybody sees, are an attribute of the model.
 		damage:FireClient(player, car.model, car.damage.encoded)
 		showGarage(visit)
 	end)
+
+	-- The end of a police case. Returns what he paid; the money moves here and nowhere else.
+	local function charge(userId: number, outcome: Consequences.Outcome, level: number): number?
+		local visit = visitOf(tostring(userId))
+		local profile = if visit then data:profile(visit.player) else nil
+		if closing or not visit or not profile then
+			return nil
+		end
+		local due = Consequences.of(outcome, level, profile.money)
+		if due.fine > 0 then
+			local problem = Profile.debit(profile, due.fine, "police_fine", os.time())
+			if problem then
+				log:warn("police", `{userId}: fine of {due.fine} refused, {problem}`)
+				return nil
+			end
+			showGarage(visit)
+		end
+		local car = visit.car
+		if
+			due.wait > 0
+			and car
+			and car.released
+			and not stands(car)
+			and not director:isRacing(racerId(visit.player))
+		then
+			car.heldUntil = os.clock() + due.wait
+			if due.towed then
+				place(visit, car, stationFrame(car.spec, car, 1), "towed")
+			else
+				place(visit, car, car.root.CFrame, "held")
+			end
+		end
+		return due.fine
+	end
 
 	-- Actions on the driven car need it to stand in peace; buying does not touch it.
 	local function refusal(visit: Visit, action: unknown): string?
@@ -791,7 +909,7 @@ function GameServer.start()
 				if car.id == profile.activeCar and car.setup == setupOf(active) then
 					car.damage:adopt(active.damage)
 				else
-					removeCar(visit)
+					removeCar(visit, false)
 					visit.lastSpawn = -math.huge -- the next frame builds the other car
 				end
 			end
@@ -821,7 +939,7 @@ function GameServer.start()
 		elseif kind == "leave" then
 			visit.grid = nil
 			if director:quit(racerId(player), now) then
-				clearStart(racerId(player))
+				clearStart(racerId(player), true)
 			end
 		end
 	end)
@@ -837,9 +955,9 @@ function GameServer.start()
 		end
 		if request.kind == "station" then
 			director:quit(racerId(player), os.clock())
-			place(visit, car, stationFrame(car.spec, car, request.station), "station")
+			place(visit, car, stationFrame(car.spec, car, request.station), "station", true)
 		else
-			place(visit, car, uprightFrame(visit, car), "reset")
+			place(visit, car, uprightFrame(visit, car), "reset", true)
 		end
 	end)
 
@@ -963,7 +1081,7 @@ function GameServer.start()
 			return
 		end
 		if not isIntact(car) then
-			removeCar(visit)
+			removeCar(visit, true, "mail")
 			return
 		end
 		if not car.released then
@@ -1070,7 +1188,7 @@ function GameServer.start()
 		if car then
 			car.failures += 1
 			if car.failures >= MAX_FAILURES then
-				removeCar(visit)
+				removeCar(visit, true)
 			end
 		end
 	end
@@ -1082,7 +1200,7 @@ function GameServer.start()
 			if visit and car then
 				car.distance, car.runTime = 0, 0 -- driven with the temporary car
 				table.clear(visit.raceCars)
-				removeCar(visit)
+				removeCar(visit, true)
 				visit.lastSpawn = -math.huge
 			end
 		end,
@@ -1152,17 +1270,19 @@ function GameServer.start()
 		traffic = traffic,
 	})
 	-- Takes a car that is in the way at the start of a race to the first station
-	function clearStart(racer: string)
+	function clearStart(racer: string, asked: boolean?)
 		local visit = visitOf(racer)
 		local car = if visit then visit.car else nil
 		if visit and car and car.released then
 			car.heldUntil = nil
-			place(visit, car, stationFrame(car.spec, car, 1), "cleared")
+			place(visit, car, stationFrame(car.spec, car, 1), "cleared", asked)
 		end
 	end
 	director = Director.new(events, {
 		guests = opponents.guests,
-		idle = clearStart,
+		idle = function(racer)
+			clearStart(racer)
+		end,
 		tries = function(racer)
 			local visit = visitOf(racer)
 			local car = if visit then visit.car else nil
@@ -1195,7 +1315,7 @@ function GameServer.start()
 			visit.raceCars[event.id] = car.id
 			car.heldUntil, car.gas = greenAt, 0
 			local normal = World.normal(world, spot.position)
-			place(visit, car, ChassisBuilder.restFrame(car.spec, spot.position, spot.heading, normal), "grid")
+			place(visit, car, ChassisBuilder.restFrame(car.spec, spot.position, spot.heading, normal), "grid", true)
 		end,
 		position = function(racer)
 			local visit = visitOf(racer)
@@ -1307,7 +1427,7 @@ function GameServer.start()
 		data:closeAll()
 	end)
 	local started = os.clock()
-	local primitives, ground, planting = World.build(world)
+	local primitives, ground, planting, houses = World.build(world)
 	local folder = WorldBuilder.build(primitives, workspace)
 	if planting then
 		VegetationView.publish(planting, ReplicatedStorage)
@@ -1352,6 +1472,43 @@ function GameServer.start()
 				`terrain: {chunks} chunks, {math.round(busy * 1000)} ms of work in {math.round(os.clock() - began)} s`
 			)
 		end)
+	end
+	if patrolled and traffic and world.network and ground and houses then
+		police = PoliceHost.new(
+			world.network,
+			houses,
+			function(x, z)
+				return Ground.height(ground, x, z)
+			end,
+			streetSeed,
+			traffic,
+			{
+				suspects = suspects,
+				others = function()
+					local out: { TrafficHost.Driver } = {}
+					opponents:obstacles(out)
+					return out
+				end,
+				conditions = function()
+					local now = if climate
+						then Weather.at(climate, workspace:GetServerTimeNow() + weatherShift)
+						else nil
+					return if now
+						then { daylight = now.daylight, rain = now.rain, fog = now.fog }
+						else { daylight = 1, rain = 0, fog = 0 }
+				end,
+				fine = charge,
+				tell = function(userId, message)
+					local visit = visitOf(tostring(userId))
+					if visit then
+						policeRemote:FireClient(visit.player, message)
+					end
+				end,
+				report = function(message)
+					log:error("police", message)
+				end,
+			}
+		)
 	end
 	Players.PlayerAdded:Connect(join)
 	for _, player in Players:GetPlayers() do

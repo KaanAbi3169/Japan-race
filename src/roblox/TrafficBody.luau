@@ -4,12 +4,13 @@
 
 	  local model = TrafficBody.new(kind, colour)              anchored, without parent
 	  model:PivotTo(TrafficBody.frame(kind, item.position, item.heading, item.pitch, item.roll))
-	  TrafficBody.set(model, item, dt, night)                  after moving: lamps, wheels
+	  TrafficBody.set(model, item, dt, night, calm)            after moving: lamps, wheels; calm = reduced motion
 	  TrafficBody.release(model, velocity)                     in workspace: from now on the engine simulates it
 
 	The box "Body" (PrimaryPart) carries the whole mass and is the only part that collides. A released vehicle also
 	stands on its tires. Its centre of mass is the middle of that box, which is higher than in a real car.
 ]]
+local Beacon = require("../world/emergency/Beacon")
 local Convert = require("./Convert")
 local SurfaceTags = require("./SurfaceTags")
 local TrafficView = require("../world/traffic/TrafficView")
@@ -38,12 +39,17 @@ local LOOKS: { [VehicleShapes.Role]: Look } = {
 	left = { color = rgb(170, 98, 24), material = Enum.Material.SmoothPlastic },
 	right = { color = rgb(170, 98, 24), material = Enum.Material.SmoothPlastic },
 	sign = { color = rgb(236, 230, 210), material = Enum.Material.SmoothPlastic },
+	band = { color = rgb(24, 92, 88), material = Enum.Material.SmoothPlastic },
+	beacon_left = { color = rgb(92, 18, 20), material = Enum.Material.SmoothPlastic },
+	beacon_right = { color = rgb(92, 18, 20), material = Enum.Material.SmoothPlastic },
 }
 local HEAD_LIT = rgb(255, 246, 224)
 local TAIL_LIT = rgb(150, 20, 18)
 local BRAKE_LIT = rgb(255, 42, 30)
 local TURN_LIT = rgb(255, 150, 30)
 local SIGN_LIT = rgb(255, 232, 170)
+local BEACON_LIT = rgb(255, 44, 40)
+local LIVERY = "POLICE 警察" -- the name of the service on the doors in both scripts, like a road sign; no crest, no real force
 
 type Axle = { part: BasePart, offset: CFrame }
 type State = {
@@ -57,6 +63,25 @@ type State = {
 	blink: number, -- periods
 }
 local states: { [Model]: State } = {}
+
+local function letter(part: Part)
+	for _, face in { Enum.NormalId.Left, Enum.NormalId.Right } do
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = face
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 40
+		gui.LightInfluence = 0.6
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.fromScale(1, 1)
+		label.BackgroundTransparency = 1
+		label.TextColor3 = rgb(240, 240, 236)
+		label.Font = Enum.Font.BuilderSansBold
+		label.TextScaled = true
+		label.Text = LIVERY
+		label.Parent = gui
+		gui.Parent = part
+	end
+end
 
 local function indexOf(kind: number): number
 	return if VehicleKinds.KINDS[kind] then kind else 1
@@ -121,10 +146,19 @@ function TrafficBody.new(kind: number, colour: number): Model
 		elseif piece.role == "tire" then
 			radius = piece.size.y / 2
 			part.CustomPhysicalProperties = PhysicalProperties.new(0.01, 0.8, 0.05, 100, 1)
-		elseif piece.role == "front" or piece.role == "rear" or piece.role == "left" or piece.role == "right" then
+		elseif
+			piece.role == "front"
+			or piece.role == "rear"
+			or piece.role == "left"
+			or piece.role == "right"
+			or piece.role == "beacon_left"
+			or piece.role == "beacon_right"
+		then
 			lamps[piece.role] = part
 		elseif piece.role == "sign" then
 			lamps.sign = part
+		elseif piece.role == "band" then
+			letter(part)
 		end
 		part.Parent = model
 	end
@@ -171,7 +205,18 @@ local function lamp(state: State, name: string, value: number, color: Color3?)
 	part.Material = if color then Enum.Material.Neon else off.material
 end
 
-function TrafficBody.set(model: Model, item: TrafficView.Item, dt: number, night: boolean)
+-- For a unit the field of the indicator says what is switched on: 0 nothing, 1 the lamps on the roof, 2 also the siren.
+local function beacons(state: State, signal: number, calm: boolean)
+	local left, right = 0, 0
+	if signal > 0 then
+		left, right = Beacon.at(workspace:GetServerTimeNow(), calm)
+	end
+	for name, value in { beacon_left = left, beacon_right = right } :: { [string]: number } do
+		lamp(state, name, value, if value > 0 then LOOKS[name :: any].color:Lerp(BEACON_LIT, value) else nil)
+	end
+end
+
+function TrafficBody.set(model: Model, item: TrafficView.Item, dt: number, night: boolean, calm: boolean?)
 	local state = states[model]
 	if not state then
 		return
@@ -183,14 +228,19 @@ function TrafficBody.set(model: Model, item: TrafficView.Item, dt: number, night
 	else
 		lamp(state, "rear", if night then 1 else 0, if night then TAIL_LIT else nil)
 	end
-	if item.indicator == 0 then
+	local indicator = item.indicator
+	if state.lamps.beacon_left then
+		beacons(state, indicator, calm == true)
+		indicator = 0
+	end
+	if indicator == 0 then
 		state.blink = 0
 	else
 		state.blink = (state.blink + math.min(dt, 0.25) * BLINK) % 1
 	end
-	local on = item.indicator ~= 0 and state.blink < 0.5
+	local on = indicator ~= 0 and state.blink < 0.5
 	for i, name in { "left", "right" } do
-		local lit = on and item.indicator == i
+		local lit = on and indicator == i
 		lamp(state, name, if lit then 1 else 0, if lit then TURN_LIT else nil)
 	end
 	if item.speed > 0.05 and dt > 0 then

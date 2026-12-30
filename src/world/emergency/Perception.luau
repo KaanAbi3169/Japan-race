@@ -28,6 +28,7 @@ export type Truth = {
 	lamps: boolean,
 	permit: boolean?, -- drives in an organised event
 	contact: Contact?, -- the hardest collision since the last step, nil = none
+	pushed: number?, -- m/s: so fast somebody else's car makes him go, now or a moment ago; nil = nobody does
 }
 --[[
 	Both cars get one, each from its own side. Velocities just BEFORE they touched (m/s, world), not after.
@@ -82,6 +83,7 @@ local BYSTANDER = 30 -- m
 local TRACKS = Config.LONGEST // HANDOVER + 40 -- numbers remembered of one player: all he can get during a case
 local OWNER_TIME = 10 -- s a track of somebody who left can still be resolved
 local STRUCK = 1.5 -- m/s
+local PUSH_SPARE = 2 -- m/s above the push; whoever is faster drives himself
 local LEAP = 40 -- m in one step: a reset, not a drive
 local FASTEST = 120 -- m/s, on top of it after a pause between steps
 local NEVER_NEAR, ALWAYS_FAR = 120, 450 -- m, see hidden
@@ -195,10 +197,10 @@ local function photograph(self: Perception, truth: Truth, before: vector, speed:
 end
 
 -- The host has moved this player (respawn, station, garage, grid, waiting for streaming). forced: not of his own will.
-function Perception.reset(self: Perception, player: number, forced: boolean)
+function Perception.reset(self: Perception, player: number, forced: boolean, evasion: EmergencyTypes.Evasion?)
 	local known = self._known[player]
 	if known then
-		table.insert(self._departures, { tracks = known.tracks, forced = forced })
+		table.insert(self._departures, { tracks = known.tracks, forced = forced, evasion = evasion })
 		for _, track in known.tracks do
 			self._left[track] = { player = player, time = math.huge } -- until the next step names it
 		end
@@ -253,6 +255,10 @@ function Perception.observe(
 		self._known[truth.id] = contact
 		local impact, struck = blame(truth.contact)
 		local speed = vector.magnitude(truth.velocity)
+		local push = if truth.pushed then truth.pushed + PUSH_SPARE else 0
+		if truth.contact and vector.magnitude(truth.contact.own) <= push then
+			impact = 0 -- pushed into it: neither the officer nor a caller blames him
+		end
 
 		local range, nearest, best = Perception.range(weather, truth.lamps), math.huge, 0
 		for _, eye in eyes do
@@ -307,6 +313,7 @@ function Perception.observe(
 				permit = truth.permit == true,
 				impact = impact,
 				struck = struck,
+				pushed = truth.pushed ~= nil and speed <= push,
 				bystanders = bystanders,
 			})
 		end
@@ -345,6 +352,12 @@ function Perception.observe(
 		end
 	end
 	return { time = time, sightings = sightings, reports = reports, departures = departures }
+end
+
+-- For the host alone: the numbers this player had, to settle his account before he is moved or gone.
+function Perception.tracks(self: Perception, player: number): { number }
+	local known = self._known[player]
+	return if known then table.clone(known.tracks) else {}
 end
 
 -- For the host alone: the player behind a track, to charge him or to tell him that he is meant.

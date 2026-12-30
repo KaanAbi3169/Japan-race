@@ -30,6 +30,7 @@ local Localization = require("@game/ReplicatedStorage/Redline/roblox/Localizatio
 local LogService = game:GetService("LogService")
 local Menu = require("./Menu")
 local Minimap = require("./Minimap")
+local PoliceNotice = require("./PoliceNotice")
 local PhysicsTypes = require("@game/ReplicatedStorage/Redline/physics/Types")
 local NameTag = require("./NameTag")
 local Players = game:GetService("Players")
@@ -228,6 +229,8 @@ local function run(playerGui: Instance, loading: ScreenGui, progress: Progress)
 	local trafficRemote = remotes:WaitForChild(Protocol.TRAFFIC) :: UnreliableRemoteEvent
 	local trafficHit = remotes:WaitForChild(Protocol.TRAFFIC_HIT) :: RemoteEvent
 
+	local policeRemote = remotes:WaitForChild(Protocol.POLICE) :: RemoteEvent
+
 	local worldId = remotes:GetAttribute(Protocol.ATTRIBUTE_WORLD)
 	assert(World.isId(worldId), "the server names no world")
 	local world = World.load(worldId :: any)
@@ -273,6 +276,7 @@ local function run(playerGui: Instance, loading: ScreenGui, progress: Progress)
 	local hud = Hud.new(playerGui, spec, language)
 	TouchControls.new(hud.touchArea, input, language)
 	local events = Events.list(world)
+	local police = PoliceNotice.new(hud.content, policeRemote, t)
 	local minimap: Minimap.Minimap? = nil
 	local route: RouteGuide.RouteGuide? = nil
 	if world.network then
@@ -497,7 +501,8 @@ local function run(playerGui: Instance, loading: ScreenGui, progress: Progress)
 				dt,
 				weather ~= nil and weather.carLamps,
 				adapter.root,
-				bodySize
+				bodySize,
+				GuiService.ReducedMotionEnabled
 			)
 			adapter.loose = traffic:loose()
 		end
@@ -649,6 +654,7 @@ local function run(playerGui: Instance, loading: ScreenGui, progress: Progress)
 				minimap:update(adapter.root, route.edges, route.target, route.chosen ~= nil, dt)
 			end
 		end
+		police:update()
 		local raceLine = guide:line()
 		hud:update({
 			telemetry = telemetry,

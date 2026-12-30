@@ -51,7 +51,7 @@ function Search.next(
 	local area = Search.area(streets, from, age)
 	for _, way in streets.list do
 		local reach = area[way.index]
-		if not reach then
+		if not reach or streets.closed[way.edge] then
 			continue
 		end
 		local spot = { way = way.index, along = way.length / 2 }

@@ -4407,7 +4407,7 @@ scenario("streaming pause", function(place)
 	noErrors(rig)
 end)
 
-require("./OpponentRaces")({
+local kit = {
 	scenario = scenario,
 	check = check,
 	f = f,
@@ -4430,7 +4430,17 @@ require("./OpponentRaces")({
 	noErrors = noErrors,
 	eventGates = eventGates,
 	dryDay = dryDay,
-})
+	goTo = goTo,
+	text = text,
+	showsText = showsText,
+	worldOf = worldOf,
+	Services = Services,
+}
+kit.pose = function(rig: any, client: any, p: any)
+	jump(rig, client, p)
+end
+require("./OpponentRaces")(kit)
+require("./Police")(kit)
 
 return function(place: any, ...: string)
 	local wanted = { ... }

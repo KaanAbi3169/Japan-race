@@ -19,7 +19,7 @@ local Population = {}
 local SLOT = 20 -- m between possible places
 local TRIES = 12 -- per step
 local STUCK = 90 -- s without moving after which an unseen vehicle is replaced
-local MAX_ID = 255
+local MAX_ID = 240 -- the rest of a byte belongs to the police, see server/PoliceHost
 
 function Population.slots(graph: LaneGraph.LaneGraph): ({ number }, { number })
 	local slots: { number }, weights: { number } = {}, {}

@@ -62,7 +62,9 @@ return function(place: any)
 				T.truthy(part == body or part.Massless)
 			end
 			T.equal(solid, 1)
-			T.truthy(count <= 14, `{data.id}: {count} parts`)
+			-- The bar, its lamps and the stripes of the police: at most six of these are on the road
+			local most = if kind == Kinds.POLICE then 17 else 14
+			T.truthy(count <= most, `{data.id}: {count} parts`)
 			local pose = item(kind, 1)
 			model:PivotTo(Body.frame(kind, pose.position, pose.heading, pose.pitch, pose.roll))
 			-- The lowest points of the tires lie on the plane of the road under the vehicle.
