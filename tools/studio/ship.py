@@ -13,7 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from common import ROOT
 
-ROWS = {"localization": "localization, shared", "shared": "localization, shared", "traffic-view": "traffic view", "world": "world ("}
+ROWS = {"racing": "race", "localization": "localization, shared", "shared": "localization, shared", "traffic-view": "traffic view", "world": "world ("}
 
 
 def run(*command, **options):

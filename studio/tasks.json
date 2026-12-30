@@ -1473,7 +1473,7 @@
     "No use of the hidden player position.",
     "Escape is always possible."
    ],
-   "status": "planned",
+   "status": "in_progress",
    "evidence": [],
    "blocker": null,
    "acceptedBy": null
@@ -1535,7 +1535,7 @@
     "No hidden grip or power.",
     "Lap spread per skill is measured."
    ],
-   "status": "planned",
+   "status": "in_progress",
    "evidence": [],
    "blocker": null,
    "acceptedBy": null

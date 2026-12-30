@@ -1,5 +1,6 @@
 --!strict
 local Catalog = require("../src/vehicles/Catalog")
+local Drivers = require("../src/shared/localization/Drivers")
 local Garage = require("../src/shared/localization/Garage")
 local Interface = require("../src/roblox/Localization")
 local T = require("./support/T")
@@ -8,7 +9,8 @@ local Tuning = require("../src/vehicles/Tuning")
 local LANGUAGES = { "en", "de", "ja" }
 
 T.test("every text exists in every language", function()
-	local files: { [string]: { [string]: { [string]: string } } } = { Garage = Garage, Interface = Interface.STRINGS }
+	local files: { [string]: { [string]: { [string]: string } } } =
+		{ Garage = Garage, Drivers = Drivers, Interface = Interface.STRINGS }
 	for name, strings in files do
 		for key, entry in strings do
 			for _, language in LANGUAGES do

@@ -28,6 +28,7 @@ local Localization = require("@game/ReplicatedStorage/Redline/roblox/Localizatio
 local Log = require("@game/ReplicatedStorage/Redline/core/Log")
 local MovementValidator = require("@game/ReplicatedStorage/Redline/network/MovementValidator")
 local LookAhead = require("@game/ReplicatedStorage/Redline/world/streaming/LookAhead")
+local Opponents = require("./Opponents")
 local PhysicsTypes = require("@game/ReplicatedStorage/Redline/physics/Types")
 local PlayerData = require("./PlayerData")
 local Players = game:GetService("Players")
@@ -93,6 +94,7 @@ type Car = {
 	waiting: Waiting?,
 	ghost: boolean?, -- waited too long: not solid, neither for cars nor for traffic, until it may drive again
 	blockedSince: number?, -- somebody stands in the ghost
+	gas: number, -- pedal of the driver as last reported, 0..1
 	nearCarUntil: number,
 	pushSpeed: number, -- m/s, fastest that was close until then
 	peakSpeed: number, -- m/s since the last validation
@@ -229,9 +231,12 @@ function GameServer.start()
 
 	local data: PlayerData.PlayerData
 	local director: Director.Director
+	local clearStart: (racer: string) -> ()
 	local events = Events.list(world)
+	local opponents: Opponents.Opponents
 	-- Only the district has streets for others.
 	local traffic: TrafficHost.TrafficHost? = if world.network
+			and workspace:GetAttribute(Protocol.ATTRIBUTE_TRAFFIC_ON) ~= false
 		then TrafficHost.new(
 			world.network,
 			math.random(1, 2 ^ 30),
@@ -239,6 +244,9 @@ function GameServer.start()
 			workspace
 		)
 		else nil
+	if world.network and not traffic then
+		TrafficHost.folder(workspace)
+	end
 	if traffic then
 		trackRay.FilterDescendantsInstances = { vehicles, traffic.folder }
 	end
@@ -274,6 +282,27 @@ function GameServer.start()
 			end
 		end
 		return drivers
+	end
+
+	-- The same with the opponents
+	local function obstacles(): { TrafficHost.Driver }
+		local out = trafficDrivers()
+		opponents:obstacles(out)
+		return out
+	end
+
+	-- Highest recent speed of any vehicle near: what could have caused a hit
+	local function fastestNear(position: vector, radius: number, except: BasePart): number
+		local nearby = opponents:near(position, radius, except) or 0
+		for _, other in visits do
+			local car = other.car
+			if car and car.root ~= except and car.released then
+				if vector.magnitude(Convert.meters(car.root.Position) - position) < radius then
+					nearby = math.max(nearby, car.damage.recentSpeed)
+				end
+			end
+		end
+		return if traffic then math.max(nearby, traffic:near(position, radius) or 0) else nearby
 	end
 
 	local function noteNear(car: Car, speed: number, now: number)
@@ -377,7 +406,7 @@ function GameServer.start()
 				return false
 			end
 		end
-		return true
+		return opponents:near(position, 6) == nil
 	end
 
 	-- First free place on pavement: in line behind the station, then in lines beside it.
@@ -454,7 +483,7 @@ function GameServer.start()
 				end
 			end
 		end
-		return false
+		return opponents:near(Convert.meters(car.root.Position), vector.magnitude(car.size)) ~= nil
 	end
 
 	-- Both reasons to stand have to be over: the hold (race, violations) and the wait for the ground.
@@ -620,6 +649,7 @@ function GameServer.start()
 			setup = setup,
 			distance = 0,
 			runTime = 0,
+			gas = 0,
 			model = model,
 			root = root,
 			size = high - low,
@@ -790,7 +820,9 @@ function GameServer.start()
 			end
 		elseif kind == "leave" then
 			visit.grid = nil
-			director:leave(racerId(player), now)
+			if director:quit(racerId(player), now) then
+				clearStart(racerId(player))
+			end
 		end
 	end)
 
@@ -804,7 +836,7 @@ function GameServer.start()
 			return
 		end
 		if request.kind == "station" then
-			director:leave(racerId(player), os.clock())
+			director:quit(racerId(player), os.clock())
 			place(visit, car, stationFrame(car.spec, car, request.station), "station")
 		else
 			place(visit, car, uprightFrame(visit, car), "reset")
@@ -817,20 +849,7 @@ function GameServer.start()
 		if not visit or not car or not RateLimiter.allow(visit.impactLimiter, now) then
 			return
 		end
-		local nearby = 0
-		for _, other in visits do
-			local otherCar = other.car
-			if otherCar and otherCar ~= car and otherCar.released then
-				local gap = vector.magnitude(Convert.meters(otherCar.root.Position - car.root.Position))
-				if gap < CLAIM_RADIUS then
-					nearby = math.max(nearby, otherCar.damage.recentSpeed)
-				end
-			end
-		end
-		if traffic then
-			nearby = math.max(nearby, traffic:near(Convert.meters(car.root.Position), CLAIM_RADIUS) or 0)
-		end
-		car.damage:claim(payload, now, nearby)
+		car.damage:claim(payload, now, fastestNear(Convert.meters(car.root.Position), CLAIM_RADIUS, car.root))
 	end)
 
 	-- An untouched vehicle is not in the workspace; the report turns it into a wreck, and that is what `claim` finds.
@@ -843,7 +862,7 @@ function GameServer.start()
 		if
 			car.released
 			and not car.root.Anchored
-			and traffic:report(payload, trafficDriver(visit, car), car.damage.recentSpeed, trafficDrivers(), now)
+			and traffic:report(payload, trafficDriver(visit, car), car.damage.recentSpeed, obstacles(), now)
 		then
 			noteNear(car, traffic:near(Convert.meters(car.root.Position), NEAR_CAR) or 0, now)
 		end
@@ -861,6 +880,7 @@ function GameServer.start()
 		end
 		visit.lastSequence = state.sequence
 		car.damage:driverState(state)
+		car.gas = state.throttle
 		-- Attributes only replicate when the value changes, hence the coarse steps.
 		car.model:SetAttribute(Protocol.ATTRIBUTE_STEER, math.round(state.steer * 20) / 20)
 		car.model:SetAttribute(Protocol.ATTRIBUTE_BRAKE, state.brake > 0.05)
@@ -1009,10 +1029,14 @@ function GameServer.start()
 					noteNear(b, a.damage.recentSpeed, now)
 				end
 			end
-			local others = traffic
-			local speed = if others then others:near(Convert.meters(a.root.Position), NEAR_CAR) else nil
+			local others, position = traffic, Convert.meters(a.root.Position)
+			local speed = if others then others:near(position, NEAR_CAR) else nil
 			if speed then
 				noteNear(a, speed, now)
+			end
+			local rival = opponents:near(position, NEAR_CAR)
+			if rival then
+				noteNear(a, rival, now)
 			end
 		end
 	end
@@ -1033,7 +1057,7 @@ function GameServer.start()
 			nextWetness = now + 1
 			host:setWetness(wetness(sharedTime))
 		end
-		host:step(sharedTime, now, dt, trafficDrivers())
+		host:step(sharedTime, now, dt, obstacles())
 	end
 
 	-- An error with one car must never stop the others.
@@ -1079,7 +1103,71 @@ function GameServer.start()
 	end, function(message)
 		log:error("rating", message)
 	end)
+	-- Sends the cars away that do not start from here.
+	local function clearGrid(position: vector, greenAt: number, except: Car?)
+		for _, other in visits do
+			local parked = other.car
+			if
+				parked
+				and parked ~= except
+				and parked.released
+				and parked.heldUntil ~= greenAt
+				and vector.magnitude(Convert.meters(parked.root.Position) - position) < GRID_CLEARANCE
+			then
+				place(other, parked, stationFrame(parked.spec, parked, 1), "cleared")
+			end
+		end
+	end
+	opponents = Opponents.new(world, events, {
+		drivers = trafficDrivers,
+		fastest = fastestNear,
+		record = function(racer): (number, number)
+			local visit = visitOf(racer)
+			local profile = if visit then data:profile(visit.player) else nil
+			local races, wins = 0, 0
+			for _, owned in if profile then profile.cars else {} do
+				races += owned.record.races
+				wins += owned.record.wins
+			end
+			return races, wins
+		end,
+		weather = function()
+			return if climate then Weather.at(climate, workspace:GetServerTimeNow() + weatherShift) else nil
+		end,
+		clearGrid = function(position, greenAt)
+			clearGrid(position, greenAt)
+		end,
+		moved = function(racer)
+			director:moved(racer)
+		end,
+		gone = function(racer, fault)
+			director:leave(racer, os.clock(), fault)
+		end,
+		report = function(message)
+			log:error("opponent", message)
+		end,
+		note = function(message)
+			log:info("opponent", message)
+		end,
+		traffic = traffic,
+	})
+	-- Takes a car that is in the way at the start of a race to the first station
+	function clearStart(racer: string)
+		local visit = visitOf(racer)
+		local car = if visit then visit.car else nil
+		if visit and car and car.released then
+			car.heldUntil = nil
+			place(visit, car, stationFrame(car.spec, car, 1), "cleared")
+		end
+	end
 	director = Director.new(events, {
+		guests = opponents.guests,
+		idle = clearStart,
+		tries = function(racer)
+			local visit = visitOf(racer)
+			local car = if visit then visit.car else nil
+			return car ~= nil and car.gas > 0.1
+		end,
 		ticket = function(racer): (Director.Ticket?, string?)
 			local visit = visitOf(racer)
 			local car = if visit then visit.car else nil
@@ -1103,20 +1191,9 @@ function GameServer.start()
 			if not visit or not car then
 				error("no car")
 			end
-			for _, other in visits do
-				local parked = other.car
-				if
-					parked
-					and parked ~= car
-					and parked.released
-					and parked.heldUntil ~= greenAt
-					and vector.magnitude(Convert.meters(parked.root.Position) - spot.position) < GRID_CLEARANCE
-				then
-					place(other, parked, stationFrame(parked.spec, parked, 1), "cleared")
-				end
-			end
+			clearGrid(spot.position, greenAt, car)
 			visit.raceCars[event.id] = car.id
-			car.heldUntil = greenAt
+			car.heldUntil, car.gas = greenAt, 0
 			local normal = World.normal(world, spot.position)
 			place(visit, car, ChassisBuilder.restFrame(car.spec, spot.position, spot.heading, normal), "grid")
 		end,
@@ -1200,6 +1277,7 @@ function GameServer.start()
 			lastRaceError = now
 			log:error("race", tostring(problem))
 		end
+		opponents:step(now, dt)
 		if traffic then
 			local fine, trouble = pcall(stepTraffic, traffic, now, dt)
 			if not fine and now - lastTrafficError >= LOG_PAUSE then

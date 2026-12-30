@@ -111,9 +111,9 @@ time of that are unknown. See `docs/world-design/streaming.md`.
 
 ## Kerbs
 
-* In the stand-in a car that scrapes along a kerb can be stopped dead at the joint of two pavement parts (from 57 to
-  11 km/h, seen once in six races, body 2 cm below the top of the kerb). Such snagging at joints is known from physics
-  engines with separate boxes. Whether Roblox does it here has to be measured: test plan, "Kerbs". **NOT RUN IN STUDIO.**
+* A car that scraped along a kerb was stopped dead at the joints of the pavement in the stand-in. The underside is now
+  narrower than the wheels, so the wheels climb first. A car that lies on its side or is pressed down hard can still snag.
+  How it feels on Roblox has to be tried: test plan, "Kerbs". **NOT RUN IN STUDIO.**
 
 ## Police (rules only, not in the game yet)
 

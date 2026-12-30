@@ -65,7 +65,7 @@ local function phone(rig: any, name: string, id: number, more: any?): any
 		(config :: any)[key] = v
 	end
 	if not config.fresh then
-		seed(rig, id, CAR, 1_000_000)
+		seed(rig, id, CAR, 1_000_000, config.edit)
 	end
 	return rig:join(name, id, config)
 end
@@ -502,6 +502,33 @@ scenario("steer", function(place)
 	rig:run(1)
 	check("losing focus releases GAS", rig:car(client).speed <= speed + 0.05)
 	noErrors(rig)
+end)
+
+scenario("underside", function(place)
+	-- A kerb is 0.15 m high. What hangs lower than that has to stay between the wheels, or the car stops at a joint of the kerb.
+	local rig = start(place)
+	local server = rig.server
+	local redline = "@game/ReplicatedStorage/Redline/"
+	local catalog = server:require(server.game, redline .. "vehicles/Catalog")
+	local builder = server:require(server.game, redline .. "roblox/ChassisBuilder")
+	local count, bad, bare = 0, {}, {}
+	for _, entry in catalog.list() do
+		local spec = entry.spec
+		local lowest = math.huge
+		count += 1
+		for _, box in builder.shell(spec) do
+			local height = box.center.y - box.size.y / 2 + spec.cgHeight
+			lowest = math.min(lowest, height)
+			if height < 0.18 and box.size.x > math.min(spec.trackFront, spec.trackRear) - 0.1 then
+				table.insert(bad, `{spec.id} {box.name}`)
+			end
+		end
+		if math.abs(lowest - math.clamp(spec.aero.referenceHeight, 0.08, 0.35)) > 0.01 then
+			table.insert(bare, `{spec.id} {lowest}`)
+		end
+	end
+	check("every car has an underside at its clearance", count == 7 and #bare == 0, table.concat(bare, ", "))
+	check("a kerb reaches the wheels first", count == 7 and #bad == 0, `{count} cars, {table.concat(bad, ", ")}`)
 end)
 
 scenario("same physics", function(place)
@@ -2146,7 +2173,13 @@ scenario("prize when leaving", function(place)
 		remotesOf(b).Race:FireServer("enter", "quarter_mile")
 		local log = toGrid(rig, a, "quarter_mile")
 		press(a, "touch.gas", 0.5, 0.05)
-		rig:run(30, function()
+		-- The other one gets over the start line and dawdles, otherwise the race ends with the first
+		local gas: any = press(b, "touch.gas", 0.5, 0.5)
+		rig:run(30, function(t)
+			if gas and t > 3 then
+				release(b, gas)
+				gas = nil
+			end
 			return log.racing ~= nil and log.racing.status == "finished"
 		end)
 		check(
@@ -2648,8 +2681,11 @@ scenario("district plants", function(place)
 end)
 
 scenario("district drive", function(place)
-	-- A thumb on the steering strip follows the town circuit, no assistance beyond that of the game.
-	local rig = start(place, "district")
+	-- A thumb on the steering strip follows the town circuit, no assistance beyond that of the game. It does not look out for
+	-- traffic, so the streets are empty but for the opponents.
+	local rig = start(place, "district", nil, function(server)
+		server.workspace:SetAttribute("Traffic", false)
+	end)
 	local client = phone(rig, "phone", 101)
 	ready(rig, client)
 	local peer, world = client.peer, worldOf(client)
@@ -2676,8 +2712,12 @@ scenario("district drive", function(place)
 	local strip = press(client, nil, 0.5, 0.5)
 	local pedal, pressed = nil, nil
 	local widest, lowest, highest = 0, math.huge, -math.huge
+	-- An opponent in his way can stop him with a blow, which lifts the car for a moment
+	local before, struck, hop = 0, 0, 0
 	local took = rig:run(260, function()
 		local car = rig:car(client)
+		struck = if before - car.speed > 1 then 120 else math.max(struck - 1, 0)
+		before = car.speed
 		while true do
 			local after = path[at % #path + 1]
 			if vector.magnitude((after - car.p) * flat) > vector.magnitude((path[at] - car.p) * flat) then
@@ -2687,13 +2727,20 @@ scenario("district drive", function(place)
 		end
 		widest = math.max(widest, vector.magnitude((path[at] - car.p) * flat))
 		lowest = math.min(lowest, car.p.y - path[at].y)
-		highest = math.max(highest, car.p.y - path[at].y)
+		if struck > 0 then
+			hop = math.max(hop, car.p.y - path[at].y)
+		else
+			highest = math.max(highest, car.p.y - path[at].y)
+		end
 		local function ahead(distance: number): vector
 			return path[(at + math.round(distance) - 1) % #path + 1]
 		end
 		local aim = (ahead(5 + car.speed * 0.6) - car.p) * flat
 		local side = vector.dot(aim, car.right) / math.max(vector.dot(aim, aim), 1)
-		local x, y = point(client, nil, 0.5 + 0.42 * math.clamp(side * 2 * 2.6 / 0.55, -1, 1), 0.5)
+		-- What the strip makes of the thumb, backwards: dead zone 0.03, exponent 1.4
+		local steer = math.clamp(side * 2 * 2.6 / 0.55, -1, 1)
+		local thumb = math.sign(steer) * (0.03 + 0.94 * math.abs(steer) ^ (1 / 1.4))
+		local x, y = point(client, nil, 0.5 + 0.42 * thumb, 0.5)
 		Services.touch(peer, "Change", x, y, strip)
 		-- Slows down for the sharpest bend within braking distance
 		local limit = 16
@@ -2718,7 +2765,11 @@ scenario("district drive", function(place)
 			or `after {f(took)} s at {tostring(rig:car(client).p)}, gate {log.racing and log.racing.gate}`
 	)
 	check("stays on the road", widest < 8, `up to {f(widest)} m from the lane`)
-	check("stays on the ground", lowest > 0.2 and highest < 0.9, `{f(lowest)} to {f(highest)} m above the road`)
+	check(
+		"stays on the ground",
+		lowest > 0.2 and highest < 0.9 and hop < 1.1,
+		`{f(lowest)} to {f(highest)} m above the road, {f(math.max(hop, 0))} m after a blow`
+	)
 	noCorrection(rig)
 	noErrors(rig)
 end)
@@ -4121,7 +4172,8 @@ scenario("streaming race", function(place)
 	end)
 	check("who has the ground starts at green", near ~= 0 and freeB ~= nil and math.abs(freeB - 4) < 0.3, f(freeB))
 	check("the other one still waits after green", freeA ~= nil and freeA > 9 and freeA < 11, f(freeA))
-	check("and gets his time to start from then on", over ~= nil and math.abs(over - freeA - 15) < 1, f(over))
+	-- Nobody drives: b is taken away 8 s after green, and from then on the other one has his 8 s again.
+	check("and gets his time to start from then on", over ~= nil and math.abs(over - 4 - 8 - 8) < 0.5, f(over))
 	a.credit = 0
 	remotesOf(a).Race:FireServer("leave")
 	rig:run(1)
@@ -4354,6 +4406,31 @@ scenario("streaming pause", function(place)
 	noCorrection(rig)
 	noErrors(rig)
 end)
+
+require("./OpponentRaces")({
+	scenario = scenario,
+	check = check,
+	f = f,
+	CAR = CAR,
+	seed = seed,
+	start = start,
+	phone = phone,
+	ready = ready,
+	toGrid = toGrid,
+	raceLog = raceLog,
+	remotesOf = remotesOf,
+	press = press,
+	release = release,
+	point = point,
+	tap = tap,
+	jump = jump,
+	stored = stored,
+	serverLog = serverLog,
+	noCorrection = noCorrection,
+	noErrors = noErrors,
+	eventGates = eventGates,
+	dryDay = dryDay,
+})
 
 return function(place: any, ...: string)
 	local wanted = { ... }

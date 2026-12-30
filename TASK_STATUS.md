@@ -38,6 +38,8 @@
 * **T-01-05** Roblox boot path and service adapters (Integration Manager)
 * **T-02-09** Vehicle controller and proving ground in Roblox (Integration Manager)
 * **T-06-03** Traffic with signals and junction rules (Traffic AI Engineer)
+* **T-06-05** Police perception, search and pursuit (Police & Emergency AI Engineer)
+* **T-07-02** Racing opponents using the same physics (Racing AI Engineer)
 
 ## Blocked
 
@@ -149,7 +151,7 @@
 | T-06-02 Navigation for road and sidewalk | planned | Navigation & Pathfinding Engineer | Map Connectivity Inspector | T-05-01 |
 | T-06-03 Traffic with signals and junction rules | in progress | Traffic AI Engineer | Traffic QA Specialist | T-06-01, T-06-02 |
 | T-06-04 Pedestrians and crowds | planned | Pedestrian AI Engineer | NPC Behavior Reviewer | T-06-01, T-06-02 |
-| T-06-05 Police perception, search and pursuit | planned | Police & Emergency AI Engineer | NPC Behavior Reviewer | T-06-02, T-06-03 |
+| T-06-05 Police perception, search and pursuit | in progress | Police & Emergency AI Engineer | NPC Behavior Reviewer | T-06-02, T-06-03 |
 | T-06-06 Named locals and reputation | planned | NPC Social Simulation Designer | NPC Behavior Reviewer | T-06-01 |
 
 ## Phase 7: Vertical slice (0 of 5 accepted)
@@ -157,7 +159,7 @@
 | Task | Status | Owner | Reviewer | Depends on |
 |---|---|---|---|---|
 | T-07-01 Race loop with checkpoints, result and reward | planned | Racing Mode Designer | World & Gameplay QA Engineer | T-02-12, T-05-01 |
-| T-07-02 Racing opponents using the same physics | planned | Racing AI Engineer | NPC Behavior Reviewer | T-06-02, T-02-05 |
+| T-07-02 Racing opponents using the same physics | in progress | Racing AI Engineer | NPC Behavior Reviewer | T-06-02, T-02-05 |
 | T-07-03 Workshop loop: earn, repair, tune, drive | planned | Gameplay Systems Designer | Player Experience Reviewer | T-03-06, T-04-09, T-07-01 |
 | T-07-04 Persistent profile in the slice | planned | Persistence & Database Engineer | Multiplayer QA Engineer | T-01-03, T-07-01 |
 | T-07-05 Vertical slice playtest and verdict | planned | Game Director | Player Experience Reviewer | T-03-08, T-05-06, T-06-05, T-07-02, T-07-03, T-07-04 |

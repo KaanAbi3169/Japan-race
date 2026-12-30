@@ -17,6 +17,7 @@ local Rewards = {}
 local BY_PLACE = { 1, 0.7, 0.5, 0.4, 0.32, 0.26, 0.22, 0.2 }
 local FINISH_SHARE = 0.2
 local FULL_FIELD = 6
+local EASY_SHARE = 0.55
 
 -- wetness: 0 = dry, 1 = soaked
 function Rewards.reference(event: Event, wetness: number): number
@@ -42,6 +43,21 @@ function Rewards.amount(event: Event, standing: Race.Standing, competitors: numb
 		share = math.max(FINISH_SHARE, (BY_PLACE[standing.place] or FINISH_SHARE) * field * pace)
 	end
 	return math.round(event.purse * share / 100) * 100
+end
+
+--[[
+	Against opponents of the server (Lineup.luau). level: mean of those that competed, 0..1. Beating learners pays less
+	than beating good drivers, so nobody earns by losing until he gets easy ones.
+]]
+function Rewards.against(
+	event: Event,
+	standing: Race.Standing,
+	competitors: number,
+	level: number,
+	wetness: number?
+): number
+	local full = Rewards.amount(event, standing, competitors, wetness)
+	return math.round(full * (EASY_SHARE + (1 - EASY_SHARE) * math.clamp(level, 0, 1)) / 100) * 100
 end
 
 return table.freeze(Rewards)

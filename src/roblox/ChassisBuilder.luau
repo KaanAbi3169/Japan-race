@@ -28,6 +28,7 @@ function ChassisBuilder.shell(spec: PhysicsTypes.VehicleSpec): { ShellBox }
 	local belt = spec.height * 0.56
 	local belly = spec.wheelbase * 0.62
 	local w = spec.width * 0.97
+	local track = math.min(spec.trackFront, spec.trackRear)
 
 	local function box(
 		name: string,
@@ -48,7 +49,9 @@ function ChassisBuilder.shell(spec: PhysicsTypes.VehicleSpec): { ShellBox }
 	-- Nose and tail are higher so that ramps and kerbs reach the wheels first.
 	local overhang = clearance + 0.1
 	return {
-		box("Belly", w, clearance, belt, middle - belly / 2, middle + belly / 2, 0.1),
+		-- Between the wheels: a kerb has to reach the wheels before the underside, or the car snags on every joint of it.
+		box("Floor", track - 0.12, clearance, overhang, middle - belly / 2, middle + belly / 2, 0.1),
+		box("Belly", w, overhang, belt, middle - belly / 2, middle + belly / 2, 0.1),
 		box("Nose", w * 0.96, overhang, belt, middle - half, middle - belly / 2, 0.1),
 		box("Tail", w * 0.96, overhang, belt, middle + belly / 2, middle + half, 0.1),
 		box("Cabin", spec.width * 0.76, belt, spec.height, middle - half * 0.35, middle + half * 0.6, 0.35),

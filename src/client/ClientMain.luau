@@ -31,6 +31,7 @@ local LogService = game:GetService("LogService")
 local Menu = require("./Menu")
 local Minimap = require("./Minimap")
 local PhysicsTypes = require("@game/ReplicatedStorage/Redline/physics/Types")
+local NameTag = require("./NameTag")
 local Players = game:GetService("Players")
 local Protocol = require("@game/ReplicatedStorage/Redline/network/Protocol")
 local RaceGuide = require("./RaceGuide")
@@ -171,6 +172,7 @@ local function trackRemoteCars(dents: DeformationView.DeformationView): (dt: num
 					local visual = CarModel.new(root, spec, id)
 					cars[model] = { model = model :: Model, root = root, spec = spec, visual = visual }
 					dents:track(visual, model :: Model, spec)
+					NameTag.add(model, root, language)
 				end
 			end
 		end

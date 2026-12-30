@@ -15,6 +15,7 @@ export type Entrant = {
 	id: string,
 	topSpeed: number, -- m/s on the level; SPEED_MARGIN covers slopes and slipstream
 	quarterMile: number?, -- s, best simulated run of this car from standstill
+	guest: boolean, -- see Race.join
 	status: Status,
 	lap: number, -- current lap, 1 = first
 	gate: number, -- index of the next gate
@@ -98,7 +99,8 @@ function Race.find(race: Race, id: string): Entrant?
 	return nil
 end
 
-function Race.join(race: Race, id: string, topSpeed: number, quarterMile: number?)
+-- guest: an opponent of the server. The players may finish in peace however fast he was.
+function Race.join(race: Race, id: string, topSpeed: number, quarterMile: number?, guest: boolean?)
 	assert(not Race.find(race, id), "already in the race")
 	assert(topSpeed > 0, "topSpeed must be positive")
 	assert(not race.over, "the race is over")
@@ -109,6 +111,7 @@ function Race.join(race: Race, id: string, topSpeed: number, quarterMile: number
 		id = id,
 		topSpeed = topSpeed,
 		quarterMile = quarterMile,
+		guest = guest == true,
 		status = "racing" :: Status,
 		lap = 1,
 		gate = 1,
@@ -127,7 +130,9 @@ end
 local function finish(race: Race, entrant: Entrant, at: number)
 	entrant.status = "finished"
 	entrant.finishTime = at - race.greenAt
-	race._deadline = math.min(race._deadline, at + race._grace)
+	if not entrant.guest then
+		race._deadline = math.min(race._deadline, at + race._grace)
+	end
 end
 
 local function pass(race: Race, entrant: Entrant, at: number)
@@ -336,11 +341,16 @@ function Race.step(race: Race, now: number): boolean
 	if racing and now < race._deadline then
 		return false
 	end
+	Race.stop(race)
+	return true
+end
+
+-- Ends the race now, by the present order.
+function Race.stop(race: Race)
 	for _, entrant in race.entrants do
 		Race.retire(race, entrant.id)
 	end
 	race.over = true
-	return true
 end
 
 -- Metres to the next gate, to order cars between the same gates.
@@ -394,13 +404,17 @@ function Race.standings(race: Race): { Standing }
 	return standings
 end
 
--- Cars that made it a contest: finished, or drove at least half the distance. Idle ones do not raise the prize.
-function Race.competitors(race: Race): number
+-- Did this car make it a contest: finished, or drove at least half the distance? Idle ones do not raise the prize.
+function Race.competed(race: Race, entrant: Entrant): boolean
 	local gates = #race.course.gates
 	local needed = (if race.course.circuit then race.laps * gates + 1 else gates) / 2
+	return entrant.status == "finished" or (entrant.status ~= "disqualified" and entrant.passed >= needed)
+end
+
+function Race.competitors(race: Race): number
 	local count = 0
 	for _, entrant in race.entrants do
-		if entrant.status == "finished" or (entrant.status ~= "disqualified" and entrant.passed >= needed) then
+		if Race.competed(race, entrant) then
 			count += 1
 		end
 	end

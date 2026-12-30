@@ -34,6 +34,7 @@ Protocol.CAR_TAG = "RedlineCar"
 Protocol.WORLD_FOLDER = "ProvingGround"
 Protocol.VEHICLE_FOLDER = "Vehicles"
 Protocol.TRAFFIC_FOLDER = "TrafficWrecks"
+Protocol.ATTRIBUTE_TRAFFIC_ON = "Traffic" -- on the workspace: false = empty streets, for tests
 
 Protocol.ATTRIBUTE_WEATHER = "WeatherSeed" -- on the remotes folder; missing = dry, 20 degrees, midday
 Protocol.ATTRIBUTE_WEATHER_SHIFT = "WeatherShift" -- s added to the shared time, for tests

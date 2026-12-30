@@ -180,7 +180,7 @@ T.test("order while racing, end after the grace time, reward once", function()
 	T.equal(Race.takeReward(race, "b"), false)
 	T.equal(Race.takeReward(race, "nobody"), false)
 	T.equal(Race.competitors(race), 1, "a retired before half of the distance, d never left the grid")
-	T.equal(pcall(Race.join, race, "late", 80, nil), false)
+	T.equal(pcall(Race.join, race, "late", 80, nil, false), false)
 end)
 
 T.test("equal times share the place, an empty race does not end, nobody joins a running one", function()
@@ -191,7 +191,7 @@ T.test("equal times share the place, an empty race does not end, nobody joins a 
 		Race.sample(race, id, vector.create(0, 0, 10), 0.001)
 	end
 	drive(race, "zoe", 50, 20, 25)
-	T.equal(pcall(Race.join, race, "late", 80, nil), false)
+	T.equal(pcall(Race.join, race, "late", 80, nil, false), false)
 	drive(race, "adam", 50, 20, 25)
 	drive(race, "carl", 45, 20, 25)
 	local result = Race.standings(race)

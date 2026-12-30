@@ -136,6 +136,11 @@ function ChassisAdapter.reset(self: ChassisAdapter)
 	self._torque.Torque = Vector3.zero
 end
 
+-- The pose now, for a driver who decides before the step
+function ChassisAdapter.read(self: ChassisAdapter)
+	readBody(self.root, self.body)
+end
+
 function ChassisAdapter.before(self: ChassisAdapter, dt: number)
 	local root = self.root
 	self._predicted = nil

@@ -239,26 +239,26 @@ T.test("the start counts from the moment the ground is there, without a pause fo
 	run(director, p, 0, 20, { b = 30 }) -- green at 12
 	T.equal(director:isBusy("a"), true)
 	p.a.waits = nil -- 8 s after green
-	run(director, p, 20, 34, { b = 30 })
-	T.equal(director:isBusy("a"), true, "14 s after his release")
-	run(director, p, 34, 36, {})
-	T.equal(director:isBusy("a"), false, "15 s after his release")
+	run(director, p, 20, 27, { b = 30 })
+	T.equal(director:isBusy("a"), true, "7 s after his release")
+	run(director, p, 27, 29, {})
+	T.equal(director:isBusy("a"), false, "8 s after his release")
 	T.equal(director:enter("a", "oval_lap", 50), nil, "he could not help it")
 end)
 
-T.test("a car whose ground never comes holds the event for 25 s after green", function()
+T.test("a car whose ground never comes holds the event for 18 s after green", function()
 	local director, p = stage()
 	T.equal(director:enter("a", "quarter_mile", 0), nil)
 	p.a.waits = true
-	run(director, p, 0, 36.5, {})
-	T.equal(director:isBusy("a"), true, "24.5 s after green")
-	run(director, p, 36.5, 38, {})
+	run(director, p, 0, 29.5, {})
+	T.equal(director:isBusy("a"), true, "17.5 s after green")
+	run(director, p, 29.5, 31, {})
 	T.equal(director:isBusy("a"), false)
 	T.equal(#director:running(), 0)
-	-- Without waiting it is 15 s and a pause.
+	-- Without waiting it is 8 s and a pause.
 	p.a.waits = nil
 	T.equal(director:enter("a", "quarter_mile", 40), nil)
-	run(director, p, 40, 68, {})
+	run(director, p, 40, 61, {})
 	T.equal(director:isBusy("a"), false)
 	T.equal(director:enter("a", "quarter_mile", 69), "event_pause")
 end)
@@ -282,10 +282,32 @@ T.test("waiting for ground excuses once in a row, and again after a race he drov
 	T.equal(race(true, 0), "event_pause", "the second was not")
 end)
 
+T.test("who tries and does not get away twice in a row pauses, a race he drove forgives", function()
+	local director, p = stage()
+	local now = 0
+	local function race(speed: number): string?
+		local refused = director:enter("a", "quarter_mile", now)
+		run(director, p, now, now + 12.1, {})
+		p.a.position -= vector.create(0, 0, 1.5) -- off his place, so he is there
+		run(director, p, now + 12.1, now + 45, { a = speed })
+		now += 45
+		T.equal(director:isBusy("a"), false)
+		return refused
+	end
+	T.equal(race(0), nil)
+	T.equal(race(30), nil)
+	T.equal(p.a.last.status, "finished")
+	T.equal(race(0), nil)
+	T.equal(race(0), nil, "the first time was forgiven")
+	T.equal(race(0), "event_pause", "the second was not")
+end)
+
 T.test("a car that never moves does not block the event for ever", function()
 	local director, p = stage()
 	director:enter("a", "quarter_mile", 0)
-	run(director, p, 0, 28, {}) -- 12 s until green, 15 s of patience
+	run(director, p, 0, 19, {}) -- 12 s until green, 8 s of patience
+	T.equal(director:isBusy("a"), true)
+	run(director, p, 19, 28, {})
 	T.equal(p.a.last.status, "retired")
 	T.equal(director:enter("b", "quarter_mile", 28), nil)
 	run(director, p, 28, 41, { b = 20 })

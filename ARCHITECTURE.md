@@ -62,6 +62,12 @@ build the same world from the id, so no map data is sent.
 
 Economy, checkpoints, results, ownership and persistent damage are always decided by the server.
 
+### Opponents
+
+`src/server/Opponents.luau` fills free places on a grid with cars driven by `src/world/racing_ai`. They are cars like those
+of the players (`ChassisBuilder`, `ChassisAdapter`, `CarDamage`, `Race`) without `OwnerUserId`; the server owns and
+simulates them at 60 Hz. See `docs/world-design/racing-ai.md`.
+
 ### Traffic
 
 * `src/world/traffic` is pure: the server steps it at 10 Hz (`src/server/TrafficHost.luau`) and sends every player a

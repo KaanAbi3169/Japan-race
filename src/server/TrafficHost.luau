@@ -8,6 +8,7 @@ local Convert = require("@game/ReplicatedStorage/Redline/roblox/Convert")
 local Footprint = require("@game/ReplicatedStorage/Redline/shared/Footprint")
 local Protocol = require("@game/ReplicatedStorage/Redline/network/Protocol")
 local RoadTypes = require("@game/ReplicatedStorage/Redline/world/roads/RoadTypes")
+local Sight = require("@game/ReplicatedStorage/Redline/world/racing_ai/Sight")
 local Traffic = require("@game/ReplicatedStorage/Redline/world/traffic/Traffic")
 local TrafficBody = require("@game/ReplicatedStorage/Redline/roblox/TrafficBody")
 local TrafficCodec = require("@game/ReplicatedStorage/Redline/world/traffic/TrafficCodec")
@@ -15,7 +16,8 @@ local TrafficReport = require("@game/ReplicatedStorage/Redline/network/TrafficRe
 local TrafficTypes = require("@game/ReplicatedStorage/Redline/world/traffic/TrafficTypes")
 local WreckGuard = require("@game/ReplicatedStorage/Redline/network/WreckGuard")
 
-export type Driver = { player: Player, root: BasePart, size: vector, id: number }
+-- player: nil for a car of the server; it is an obstacle, but nobody watches from there.
+export type Driver = { player: Player?, root: BasePart, size: vector, id: number }
 type Wreck = {
 	model: Model,
 	root: BasePart,
@@ -47,15 +49,21 @@ local WRECK_MAX = 8
 local OWNER_TIME = 5 -- s the driver who hit it moves the wreck, then the server
 local OWNER_CLEAR = 8 -- m to the car of anybody else; closer the server moves it
 
+-- The clients wait for it, also when the streets are empty.
+function TrafficHost.folder(parent: Instance): Folder
+	local folder = Instance.new("Folder")
+	folder.Name = Protocol.TRAFFIC_FOLDER
+	folder.Parent = parent
+	return folder
+end
+
 function TrafficHost.new(
 	net: RoadTypes.Network,
 	seed: number,
 	remote: UnreliableRemoteEvent,
 	parent: Instance
 ): TrafficHost
-	local folder = Instance.new("Folder")
-	folder.Name = Protocol.TRAFFIC_FOLDER
-	folder.Parent = parent
+	local folder = TrafficHost.folder(parent)
 	return setmetatable(
 		{
 			_world = Traffic.new(net, { seed = seed }),
@@ -209,7 +217,9 @@ function TrafficHost.step(self: TrafficHost, sharedTime: number, now: number, dt
 		})
 	end
 	for _, driver in drivers do
-		table.insert(viewers, Convert.meters(driver.root.Position))
+		if driver.player then
+			table.insert(viewers, Convert.meters(driver.root.Position))
+		end
 		byId[driver.id] = driver
 		add(driver.root, driver.size, driver.id)
 	end
@@ -234,8 +244,14 @@ function TrafficHost.step(self: TrafficHost, sharedTime: number, now: number, dt
 			now
 		)
 	end
-	for i, driver in drivers do
-		self._remote:FireClient(driver.player, TrafficCodec.encode(sharedTime, self._world.vehicles, viewers[i], REACH))
+	for _, driver in drivers do
+		if driver.player then
+			local position = Convert.meters(driver.root.Position)
+			self._remote:FireClient(
+				driver.player,
+				TrafficCodec.encode(sharedTime, self._world.vehicles, position, REACH)
+			)
+		end
 	end
 end
 
@@ -333,6 +349,33 @@ function TrafficHost.near(self: TrafficHost, position: vector, radius: number): 
 		end
 	end
 	return fastest
+end
+
+-- What an opponent sees of the traffic: vehicles and wrecks as in world/racing_ai/Sight.
+function TrafficHost.bodies(self: TrafficHost): { Sight.Car }
+	local out: { Sight.Car } = {}
+	for _, v in self._world.vehicles do
+		local forward = Footprint.axes(v.heading)
+		table.insert(out, {
+			id = `traffic:{v.id}`,
+			position = v.position,
+			velocity = forward * v.speed,
+			back = -forward,
+			halfWidth = v.body.width / 2,
+			halfLength = v.body.length / 2,
+		})
+	end
+	for _, item in self._wrecks do
+		table.insert(out, {
+			id = `traffic:{item.id}`,
+			position = Convert.meters(item.root.Position),
+			velocity = Convert.meters(item.root.AssemblyLinearVelocity),
+			back = -Convert.toVector(item.root.CFrame.LookVector),
+			halfWidth = item.size.x / 2,
+			halfLength = item.size.z / 2,
+		})
+	end
+	return out
 end
 
 -- Streets of running races are closed to traffic.

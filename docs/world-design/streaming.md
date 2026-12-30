@@ -87,7 +87,7 @@ ground: the engine counts an empty region as loaded and does not pause.
 | Jump to the summit while the server still writes the terrain, 4 regions per s | released after 0.9 s, no sinking |
 | 90 m/s over 4.1 km, 10 regions per s | road ahead without a gap; terrain at least 3 s ahead with the server's own requests (95, up to 369 m ahead); no pause |
 | Device silent after RESET | solid for 10 s, then another car drives through at full speed; solid again when it reports and the place is free |
-| Race, one driver without ground | the other starts at green; he is released 6 s after green and has 15 s from then on |
+| Race, one driver without ground | the other starts at green; he is released 6 s after green and has 8 s from then on to touch the accelerator (again, if another car was taken off the grid meanwhile) |
 | Regions held, before / at most / after | 68 / 88 / 68, with removal beyond 1.25 target radii |
 
 ## Settings and advice
