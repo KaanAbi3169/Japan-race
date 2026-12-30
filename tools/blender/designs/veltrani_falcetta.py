@@ -4,7 +4,7 @@ import numpy as np
 
 from .kit import Skin, Spline, bump, cabin, flare, hull, ridge, smin, step
 
-ID = "veltrani_falcetta"
+ID, NAME = "veltrani_falcetta", "Veltrani Falcetta"
 WHEELBASE, TRACK_F, TRACK_R = 2.65, 1.67, 1.63
 TIRE_FRONT, TIRE_REAR = (0.336, 0.245), (0.352, 0.315)
 LENGTH, WIDTH, HEIGHT = 4.52, 1.95, 1.16

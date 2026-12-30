@@ -36,6 +36,7 @@
 
 * **T-01-05** Roblox boot path and service adapters (Integration Manager)
 * **T-02-09** Vehicle controller and proving ground in Roblox (Integration Manager)
+* **T-04-11** Vehicle production line for the first five cars (Automotive Design Director)
 * **T-06-03** Traffic with signals and junction rules (Traffic AI Engineer)
 * **T-06-05** Police perception, search and pursuit (Police & Emergency AI Engineer)
 * **T-07-02** Racing opponents using the same physics (Racing AI Engineer)
@@ -129,7 +130,7 @@
 | T-04-08 Asset validator and manifests | planned | Asset Validation Engineer | Independent Quality Auditor | T-04-06 |
 | T-04-09 Tuning parts with real physics inputs | accepted | Vehicle Customization Designer | Automotive Accuracy Reviewer | T-04-01 |
 | T-04-10 Engine and tire sound from telemetry | planned | Automotive Audio Specialist | Automotive Accuracy Reviewer | T-02-09, T-04-01 |
-| T-04-11 Vehicle production line for the first five cars | planned | Automotive Design Director | Visual Inspector | T-04-03, T-04-06, T-04-08 |
+| T-04-11 Vehicle production line for the first five cars | in progress | Automotive Design Director | Visual Inspector | T-04-03, T-04-06, T-04-08 |
 
 ## Phase 5: First district (0 of 6 accepted)
 

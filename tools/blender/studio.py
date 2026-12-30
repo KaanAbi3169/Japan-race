@@ -49,7 +49,27 @@ CAMERAS = {
 }
 
 
-def mats():
+def aim(design):
+    """Moves the cameras, made for a car of 4.42 x 1.78 x 1.27 m, to another one."""
+    k, w, h = design.LENGTH / 4.42, design.WIDTH / 1.78, design.HEIGHT / 1.27
+    if abs(k - 1) + abs(w - 1) + abs(h - 1) < 1e-6:
+        return
+    middle = (design.NOSE + design.TAIL) / 2 + 0.04
+    big = max(k, 0.5 + h / 2)
+    for name, (loc, target, lens) in list(CAMERAS.items()):
+        if name in ("front34", "rear34", "side", "front", "rear", "top", "low34", "low_rear"):
+            CAMERAS[name] = tuple([loc[0] * big, loc[1] * big + middle, loc[2] * h]), (target[0], target[1] * k + middle, target[2] * h), lens
+        elif name in ("headlight", "taillight", "rear_corner", "plate"):
+            CAMERAS[name] = tuple([loc[0] * w, loc[1] * k + middle, loc[2] * h]), (target[0] * w, target[1] * k + middle, target[2] * h), lens
+    CAMERAS["wheel"] = (2.55, design.AXLE + 1.28, 0.62), (design.TRACK_F / 2 + 0.05, design.AXLE, design.TIRE_FRONT[0] + 0.04), 85
+    x, (y, z) = design.DRIVER["x"], design.DRIVER["eye"]
+    CAMERAS["cockpit"] = (x, y, z), (x * 0.70, y + 1.4, z - 0.32), 20
+    CAMERAS["cockpit_side"] = (-0.30, y, z), (0.60, y + 0.95, z - 0.45), 18
+    CAMERAS["seats"] = (0.0, design.DRIVER["steering_wheel"][0] + 0.05, z - 0.02), (0.05, y - 0.9, z - 0.55), 18
+    CAMERAS["cabin_top"] = (0.55, 1.9, 2.1), (0.05, 0.1, 0.75), 60
+
+
+def mats(colors=None):
     out = {}
     for name, (color, metal, rough, extra) in MATERIALS.items():
         m = bpy.data.materials.get(name)
@@ -68,8 +88,19 @@ def mats():
                 b.inputs["Emission Color"].default_value = (*color, 1)
                 b.inputs["Emission Strength"].default_value = extra["emit"]
             m.use_backface_culling = name != "glass"
+        if colors and name in colors:
+            b = m.node_tree.nodes["Principled BSDF"]
+            b.inputs["Base Color"].default_value = (*linear(colors[name]), 1)
+            if name == "paint" and min(linear(colors[name])) > 0.4:
+                b.inputs["Metallic"].default_value = 0.0  # plain solid paint
         out[name] = m
     return out
+
+
+def linear(code):
+    """#RRGGBB -> linear colour."""
+    c = np.array([int(code[i : i + 2], 16) for i in (1, 3, 5)]) / 255
+    return tuple(float(v) for v in np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4))
 
 
 def _light(name, loc, target, sx, sy, power):
@@ -136,6 +167,11 @@ def shoot(view, path):
         _light("cabin", (0, -0.55, 1.17), (0.15, 0.4, 0.7), 0.9, 0.3, 5)
     if "cabin" in bpy.data.objects:
         bpy.data.objects["cabin"].hide_render = not view.startswith("cockpit")
+    kind = s.render.image_settings
+    if path.endswith(".webp"):
+        kind.file_format, kind.quality = "WEBP", 85
+    else:
+        kind.file_format, kind.compression = "PNG", 100
     s.render.filepath = path
     bpy.ops.render.render(write_still=True)
 

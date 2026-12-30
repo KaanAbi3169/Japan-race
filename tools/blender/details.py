@@ -1,15 +1,12 @@
-"""Hard parts of the Yoiyami RS: wheels, brakes, aero, lamps, mirrors, underbody, engine bay and cabin."""
+"""Hard parts of any car, sized by its design file: wheels, lamps, plates, mirrors, handles, liners, underbody."""
 
 import bpy
 import numpy as np
+from mathutils.geometry import delaunay_2d_cdt
 
-from carkit.mesh import Mesh, Quality, join, segments_for, lathe, loft, panel, plate, rbox, rsection, shade, torus, tube, unit
-from exterior import (
-    FRONT_C, REAR_C, INTAKE, PLATE_Z, SIDE_INTAKE, SILL_Z, SKIN, belt, body_shell, centre_panel, gap, poly, ring_bar, ring_panel, side,
-)
-from yoiyami_design import ARCH_Z, AXLE, TIRE_R, TIRE_W
-
-DRIVER = 0.36  # right-hand drive
+import designs.kit as kit
+from carkit.mesh import Mesh, Quality, inside, join, lathe, loft, panel, plate, rbox, resample, rsection, segments_for, shade, tube, unit
+from exterior import dense, grow, path
 
 
 def text(string, size, depth, center, turn=0.0, tilt=0.0, resolution=2):
@@ -40,71 +37,7 @@ def text(string, size, depth, center, turn=0.0, tilt=0.0, resolution=2):
     return m.move(*center)
 
 
-GAME_SEGMENTS = 70  # times Quality.round = 32 sides for tire and rim at LOD1
-
-
 # -- wheels --------------------------------------------------------------------------------------------------------------
-def tire(seg=48, grooves=True):
-    r, w = TIRE_R, TIRE_W / 2
-    p = [(-0.100, 0.224), (-0.110, 0.232), (-w + 0.001, 0.252), (-w, 0.268), (-w + 0.004, 0.290), (-w + 0.014, r - 0.006), (-w + 0.030, r - 0.0008)]
-    if grooves:
-        for c in (-0.052, -0.017, 0.017, 0.052):
-            p += [(c - 0.005, r), (c - 0.0035, r - 0.007), (c + 0.0035, r - 0.007), (c + 0.005, r)]
-    side = p[:7]
-    if not grooves and not Quality.far:  # game wheel: round first, so more segments and fewer rings
-        side = p = [p[i] for i in (0, 3, 5, 6)]
-        seg = GAME_SEGMENTS
-    return lathe([*p, *((-a, b) for a, b in reversed(side))], seg, "x", 40)
-
-
-def rim(seg=48, detail=True):
-    lip = [(0.099, 0.2255), (0.1045, 0.2235), (0.1045, 0.2195), (0.099, 0.2155), (0.080, 0.2100), (0.020, 0.2060), (-0.100, 0.2000), (-0.104, 0.2230), (-0.099, 0.2255)]
-    parts = [lathe(lip, seg, "x", 45), lathe([(-0.099, 0.222), (0.095, 0.2235)], max(16, seg // 2), "x")]
-    if not detail:  # the outside of the barrel is hidden by the tire
-        parts = [lathe(lip[:7], GAME_SEGMENTS, "x", 45)]
-    radii = [0.040, 0.075, 0.120, 0.165, 0.200, 0.2125]
-    front = [0.046, 0.050, 0.062, 0.077, 0.0905, 0.094]
-    depth = [0.030, 0.030, 0.026, 0.022, 0.020, 0.022]
-    width = [0.021, 0.0205, 0.0180, 0.0175, 0.0200, 0.0280]
-    if not detail:
-        idx = [0, 2, 5]
-        radii, front, depth, width = ([a[i] for i in idx] for a in (radii, front, depth, width))
-    for g in range(5):
-        for s in (-1, 0, 1):
-            sections = []
-            for r, x, d, w in zip(radii, front, depth, width):
-                ang = np.radians(g * 72 + 90) + np.radians(s * (13.5 + 3.5 * (r - 0.04) / 0.17)) * (0.62 + 0.38 * min(1, r / 0.12))
-                e, t = np.array([0, np.cos(ang), np.sin(ang)]), np.array([0, -np.sin(ang), np.cos(ang)])
-                ax = np.array([1.0, 0, 0])
-                xf = x - (0.004 if s else 0.0)
-                c = e * r
-                hw = w * (0.5 if s == 0 else 0.42)
-                sections.append([c + ax * xf + t * hw * 0.55, c + ax * (xf - 0.004) + t * hw, c + ax * (xf - d) + t * hw * 0.8, c + ax * (xf - d) - t * hw * 0.8, c + ax * (xf - 0.004) - t * hw, c + ax * xf - t * hw * 0.55])
-            m = loft(sections, True, False, 30)
-            if np.sum((m.v - m.v.mean(0)) * m.n) < 0:
-                m = m.flip()
-            parts.append(m)
-    parts.append(lathe([(0.010, 0.078), (0.040, 0.076), (0.048, 0.070), (0.050, 0.036), (0.056, 0.032), (0.057, 0.026), (0.054, 0.024), (0.054, 0.0)], 30 if detail else 26, "x", 35))
-    if detail:
-        for g in range(5):
-            a = np.radians(g * 72 + 90 + 36)
-            parts.append(lathe([(0.048, 0.0085), (0.062, 0.0080), (0.065, 0.0055), (0.065, 0.0)], 6, "x", 30, (0, 0.056 * np.cos(a), 0.056 * np.sin(a))))
-    return join(parts)
-
-
-def rim_far(seg=48):
-    """Distant wheel face: dished disc with five wide spokes."""
-    parts = [lathe([(0.099, 0.2255), (0.1045, 0.2195), (0.080, 0.2100), (0.010, 0.2060)], seg, "x", 45)]
-    parts.append(lathe([(0.012, 0.2060), (0.012, 0.0)], seg, "x"))
-    for g in range(5):
-        a = np.radians(g * 72 + 90)
-        e, t = np.array([0, np.cos(a), np.sin(a)]), np.array([0, -np.sin(a), np.cos(a)])
-        ax = np.array([1.0, 0, 0])
-        m = loft([[e * r + ax * (x - 0.02) - t * w, e * r + ax * x, e * r + ax * (x - 0.02) + t * w] for r, x, w in ((0.0, 0.056, 0.034), (0.212, 0.094, 0.062))], False, False, 30, (1, 0, 0))
-        parts.append(m)
-    return join(parts)
-
-
 def disc(r=0.163, seg=40):
     if not Quality.rolled_edges:  # no vent groove, no inboard face
         return lathe([(-0.018, r), (0.010, r), (0.010, 0.094), (0.022, 0.082), (0.022, 0.030)], 52, "x", 30)
@@ -126,364 +59,381 @@ def caliper(r=0.163, center=160.0, span=62.0):
     return m
 
 
-# -- lamps ---------------------------------------------------------------------------------------------------------------
-def headlamps():
-    """Three stacked-back projector modules under one light blade."""
-    chrome, glow, dark, amber = [], [], [], []
-    for t, z in ((2.205, 0.602), (2.075, 0.618), (1.955, 0.636)):
-        p = SKIN.ring(t, z)[0]
-        n = unit(SKIN.normal(p)[0] * [1, 1, 0])
-        ang = np.degrees(np.arctan2(-n[0], n[1])) * 0.72
-        c = p - np.array([n[0], n[1], 0]) * 0.060
-        s = 0.0200
-        # small lens deep in a black bowl, thin bright bezel around it
-        fine = Quality.rolled_edges
-        lens = [(-0.004, s * 0.50), (0.001, s * 0.42), (0.004, s * 0.22), (0.005, 0)]
-        bowl = [(0.018, s * 0.98), (0.008, s * 0.84), (-0.003, s * 0.62), (-0.006, s * 0.48)]
-        glow.append(lathe(lens if fine else lens[::2] + lens[-1:], 28, "y", 60).rotate((0, 0, 1), ang).move(*c))
-        dark.append(lathe(bowl if fine else bowl[::3], 32, "y", 60).rotate((0, 0, 1), ang).move(*c))
-        chrome.append(lathe([(0.010, s * 1.10), (0.019, s * 1.08), (0.018, s * 0.98)], 32, "y", 35).rotate((0, 0, 1), ang).move(*c))
-        dark.append(rbox((0.085, 0.030, 0.046), (0, -0.018, 0), 0.006).rotate((0, 0, 1), ang).move(*c))
-    glow.append(ring_bar([(2.225, 0.6335), (2.06, 0.6560), (1.835, 0.6880)], 0.020, 0.0085, 0.022, mirror=False))
-    amber.append(ring_bar([(1.900, 0.6500), (1.840, 0.6600)], 0.018, 0.014, 0.024, mirror=False))
-    chrome.append(ring_bar([(2.235, 0.5830), (2.10, 0.5960), (1.850, 0.6480)], 0.030, 0.0050, 0.030, mirror=False))
-    return {"light": join(glow).both(), "chrome": join(chrome).both(), "dark": join(dark).both(), "amber": join(amber).both()}
-
-
-def bell_line(t):
-    """Height of the lit line: climbs from the inner end, crests before the corner, then drops down the flank."""
-    inner, crest, outer = -2.560, -2.165, -2.020
-    a = np.clip((t - inner) / (crest - inner), 0, 1)
-    b = np.clip((t - crest) / (outer - crest), 0, 1)
-    return 0.722 + 0.058 * a * a * (3 - 2 * a) - 0.068 * b**1.8
-
-
-def bell_strip(t0, t1, drop, w0, w1, h, offset=-0.006):
-    """Slim lens along the bell line, `drop` below it, its half width running from w0 to w1."""
-    t = np.linspace(t0, t1, 26)
-    z = bell_line(t) - drop
-    slope = np.gradient(z, t)
-    normal = unit(np.stack([-slope, np.ones_like(t)], 1))
-    w = np.linspace(w0, w1, len(t))[:, None]
-    line = np.stack([t, z], 1)
-    loop = np.concatenate([line - normal * w, (line + normal * w)[::-1]])
-    return ring_panel([tuple(q) for q in loop], min(h, 0.055), offset, 0.010)
-
-
-def tail_lamps(h):
-    """One slim lamp per side whose lit line repeats the bell curve of the shoulder. No rings, nothing across the centre."""
-    return {
-        "red": bell_strip(-2.545, -2.024, 0.0, 0.0035, 0.0085, h),
-        "amber": bell_strip(-2.265, -2.075, 0.0260, 0.0050, 0.0060, h),
-        "white": bell_strip(-2.430, -2.285, 0.0260, 0.0040, 0.0050, h),
-    }
-
-
-# -- aero and trim ---------------------------------------------------------------------------------------------------------
-def skirt_strip(t0, t1, z0, z1, out, inset, n=40):
-    """Blade that follows the plan shape of the skin between two unrolled positions."""
-    n = segments_for(n, 6)
-    t = np.linspace(t0, t1, n)
-    p = SKIN.ring(t, 0.165)
-    nn = unit(SKIN.normal(p) * [1, 1, 0])
-    rings = []
-    for i, (c, m) in enumerate(zip(p, nn)):
-        c = np.array([c[0], c[1], 0])
-        e = np.array([0, 0, 1.0])
-        o = out if np.isscalar(out) else out[0] + (out[1] - out[0]) * i / (n - 1)
-        rings.append([c - m * inset + e * z0, c + m * (o - 0.006) + e * z0, c + m * o + e * (z0 + 0.005), c + m * (o - 0.002) + e * (z0 + 0.010), c + m * 0.002 + e * z1, c - m * inset + e * z1])
-        if not Quality.rolled_edges:
-            rings[-1] = [rings[-1][q] for q in (0, 2, 3, 4)]
-    m = loft(rings, True, True, 30)
-    if np.sum((m.n[:, 2]) * (m.v[:, 2] - (z0 + z1) / 2)) < 0:
-        m = m.flip()
-    return m
-
-
-def aero(k, h):
-    out = []
-    front_end = k["arch_f_front"][-1][1]
-    out.append(skirt_strip(front_end + 0.01, FRONT_C, 0.112, 0.152, 0.030, 0.10).both())
-    out.append(skirt_strip(AXLE - 0.325, -AXLE + 0.325, 0.118, 0.158, (0.004, 0.022), 0.06, 40 if Quality.rolled_edges else 24).both())
-    # canards / winglets at the splitter ends
-    # diffuser: tray, side walls and fins
-    rings = []
-    for y, z in ((-1.72, 0.165), (-1.90, 0.185), (-2.06, 0.235), (-2.155, 0.300)):
-        w = 0.47
-        rings.append([(-w, y, z), (w, y, z)])
-    tray = loft(rings, False, False, 60, (0, 0, -1))
-    out.append(tray)
-    back = [[(-0.44, -2.150, 0.308), (0.44, -2.150, 0.308)], [(-0.36, -2.170, 0.262), (0.36, -2.170, 0.262)]]
-    for x in (-0.285, -0.17, -0.057, 0.057, 0.17, 0.285):
-        o = [(-1.80, 0.170), (-2.175, 0.262), (-2.185, 0.170), (-2.10, 0.135), (-1.82, 0.135)]
-        out.append(plate(o, 0.010, 0).move(x=x))
-    out.append(rbox((0.92, 0.016, 0.022), (0, -2.140, 0.296), 0.005))
-    return join(out)
-
-
-def louvres(h):
-    """Three gills on the C-pillar, parallel to the slashed window edge."""
-    if Quality.far:
-        return None
-    strips = []
-    for i in range(3):
-        d = -0.040 * (i + 1) - 0.006
-        z0, z1 = 0.925 + 0.004 * i, 1.052 - 0.026 * i
-        f = lambda z: -1.16 + (z - 0.900) * (0.145 / 0.193)
-        pts = [(f(z0) + d, z0, 0.004), (f(z0) + d + 0.022, z0, 0.004), (f(z1) + d + 0.022, z1, 0.004), (f(z1) + d, z1, 0.004)]
-        q = poly(pts, 0.008)
-        strips.append(panel(SKIN, [[(SKIN.side(q[:, 0], q[:, 1]), "gap")]], h, offset=0.0018, flange=0.004, gap=0.0))
-    return join(strips).both()
-
-
-def grille(k, h):
-    """Dark liner behind the openings, three blades per opening and the visible intercooler."""
-    dark, metal = [], []
-    liner = [(1.70, 0.17), (FRONT_C - 0.001, 0.17), (FRONT_C - 0.001, 0.60), (1.70, 0.60)]
-    q = poly(liner, 0.03)
-    q[:, 0] = np.minimum(q[:, 0], FRONT_C)
-    pts = SKIN.ring(q[:, 0], q[:, 1])
-    dark.append(panel(SKIN, [[(pts, "raw")]], 0.09, offset=-0.105, flange=0).both())
-    if Quality.far:
-        dark += [ring_bar([(t - 0.02, z), (FRONT_C, z)], 0.045, 0.014, 0.030) for z, t in ((0.290, 2.27), (0.370, 2.23))]
-        return join(dark), rbox((0.60, 0.05, 0.20), (0, 1.9, 0.325), 0.01)
-    for z, t in ((0.268, 2.285), (0.330, 2.255), (0.392, 2.225)):
-        dark.append(ring_bar([(t - 0.02, z), (FRONT_C, z)], 0.045, 0.011, 0.030))
-    dark.append(ring_bar([(2.33, 0.555), (FRONT_C, 0.555)], 0.030, 0.007, 0.016))
-    for z in (0.285, 0.345, 0.405):
-        dark.append(ring_bar([(2.11 - (z - 0.215) * 0.60, z), (1.875, z)], 0.030, 0.008, 0.030))
-    for t in (2.42, 2.57):
-        dark.append(join([rbox((0.010, 0.030, 0.262), (0, 0, 0), 0.003).move(*(SKIN.ring(t, 0.33)[0] - [0, 0.052, 0]))]))
-        dark.append(dark[-1].mirror())
-    c = SKIN.ring(FRONT_C, 0.33)[0]
-    metal.append(rbox((0.60, 0.05, 0.20), (0, c[1] - 0.125, 0.325), 0.01))
-    for i in range(9):
-        metal.append(rbox((0.58, 0.008, 0.006), (0, c[1] - 0.098, 0.245 + i * 0.020), 0.002))
-    return join(dark), join(metal)
-
-
-def rear_vent_liner():
-    q = poly([(-1.86, 0.31), (-2.10, 0.31), (-2.10, 0.53), (-1.86, 0.53)], 0.03)
-    return panel(SKIN, [[(SKIN.ring(q[:, 0], q[:, 1]), "raw")]], 0.09, offset=-0.028, flange=0).both()
-
-
-def plate_recess():
-    q = poly([(REAR_C - 0.001, PLATE_Z[0] - 0.02), (REAR_C + 0.25, PLATE_Z[0] - 0.02), (REAR_C + 0.25, PLATE_Z[1] + 0.02), (REAR_C - 0.001, PLATE_Z[1] + 0.02)], 0.03)
-    q[:, 0] = np.maximum(q[:, 0], REAR_C)
-    return panel(SKIN, [[(SKIN.ring(q[:, 0], q[:, 1]), "raw")]], 0.09, offset=-0.028, flange=0).both()
-
-
-def mirror_right():
-    """Door mirror: sculpted shell on a slim arm, glass on the rear face. Pivot at the arm root."""
-    c = np.array([0.935, 0.535, 0.945])
-    sections = []
-    for y, sx, sz, dz in ((0.075, 0.035, 0.020, -0.004), (0.066, 0.100, 0.060, -0.002), (0.040, 0.155, 0.094, 0.0), (0.0, 0.186, 0.114, 0.002), (-0.030, 0.192, 0.118, 0.002), (-0.040, 0.186, 0.112, 0.002)):
-        r = rsection(sx, sz, 18, 3.0)
-        # the outer end is lower than the inner end and swept back
-        x = r[:, 0]
-        sections.append(np.stack([c[0] + x + 0.012 * (0.04 - y) * 0, c[1] + y - 0.16 * (x + 0.09), c[2] + dz + r[:, 1] * (1 - 0.9 * np.clip(x, 0, 1)) - 0.05 * x], 1))
-    # the front ring gets a lid; the rear one stays open behind the mirror glass
-    nose, m = np.array(sections[0]), len(sections[0])
-    lid = shade(nose, [(0, i, i + 1) for i in range(1, m - 1)], 50)
-    if lid.n[:, 1].mean() < 0:
-        lid = lid.flip()
-    shell = loft(sections, True, False, 50)
-    if np.sum((shell.v - shell.v.mean(0)) * shell.n) < 0:
-        shell = shell.flip()
-    shell = join([shell, lid])
-    r = rsection(0.176, 0.102, 18, 3.0)
-    x = r[:, 0]
-    g = np.stack([c[0] + x, c[1] - 0.034 - 0.16 * (x + 0.09), c[2] + 0.002 + r[:, 1] * (1 - 0.9 * np.clip(x, 0, 1)) - 0.05 * x], 1)
-    n = len(g)
-    face = shade(np.concatenate([g, [g.mean(0)]]), [(i, (i + 1) % n, n) for i in range(n)], 60)
-    if face.n[:, 1].mean() > 0:
-        face = face.flip()
-    root = SKIN.side(0.545, 0.905)[0]
-    arm = tube([root + [-0.012, 0, -0.002], root + [0.035, 0.004, 0.000], [c[0] - 0.045, c[1] + 0.012, c[2] - 0.044]], [0.026, 0.020, 0.018], 10, True, 60, 0.45)
-    sail = panel(SKIN, [[(SKIN.side(*poly([(0.600, belt(0.6) + 0.002), (0.500, belt(0.5) + 0.002), (0.455, 0.930)], 0.01).T), "gap")]], 0.05, offset=0.004, flange=0.008, gap=0.0)
-    ind = tube([[c[0] + 0.02, c[1] + 0.036, c[2] - 0.006], [c[0] + 0.07, c[1] + 0.022, c[2] - 0.008], [c[0] + 0.092, c[1] - 0.004, c[2] - 0.010]], 0.0045, 6)
-    return {"shell": shell, "glass": face, "arm": join([arm, sail]), "indicator": ind, "root": root}
-
-
-def handle(k):
-    """Flush pull handle in a recess on the rear stroke."""
-    y0, z = -0.42, 0.742
-    q = poly([(y0 - 0.085, z - 0.017, 0.012), (y0 + 0.085, z - 0.022, 0.012), (y0 + 0.085, z + 0.010, 0.012), (y0 - 0.085, z + 0.015, 0.012)], 0.01)
-    cup = panel(SKIN, [[(SKIN.side(q[:, 0], q[:, 1]), "gap")]], 0.03, offset=0.0012, flange=0.003, gap=0.0)
-    p = SKIN.side(np.linspace(y0 - 0.072, y0 + 0.072, 7), np.linspace(z + 0.004, z - 0.002, 7))
-    n = SKIN.normal(p)
-    lift = np.array([0.004, 0.013, 0.016, 0.017, 0.016, 0.013, 0.004])[:, None]
-    bar = tube(p + n * lift, [0.008, 0.010, 0.0105, 0.0105, 0.0105, 0.010, 0.008], 8, True, 60, 0.75, (1, 0, 0))
-    return cup, bar
-
-
-def wipers():
-    if Quality.far:
-        return None
-    out = []
-    for x0, x1, y0 in ((0.52, -0.04, 0.0), (-0.10, -0.62, 0.0)):
-        a = np.linspace(x0, x1, 10)
-        yb = 0.755 - 0.20 * a**2 - 0.10 * a**4 - 0.055 - 0.02 * np.linspace(0, 1, 10)
-        p = SKIN.top(np.abs(a), yb) * [1, 1, 1]
-        p[:, 0] = a
-        n = SKIN.normal(np.abs(p) * [1, np.sign(1), 1])
-        blade = p + np.array([0, 0.006, 0.012])
-        out.append(tube(blade, 0.0045, 4, True, 30, 1.6))
-        root = np.array([x0 + 0.03, 0.755 - 0.20 * x0**2 + 0.012, blade[0, 2] - 0.012])
-        mid = blade[5] + [0, 0.004, 0.012]
-        out.append(tube([root, (root + mid) / 2 + [0, 0, 0.014], mid], [0.010, 0.008, 0.005], 6, True, 50, 0.6))
-        out.append(lathe([(0.0, 0.016), (0.012, 0.014), (0.012, 0)], 10, "z", 40, tuple(root - [0, 0, 0.008])))
-    return join(out)
-
-
-def exhaust():
-    tips, inner = [], []
-    for x in (0.405,):
-        prof = [(-0.10, 0.036), (0.0, 0.044), (0.022, 0.0455), (0.026, 0.0435), (0.022, 0.0405), (-0.08, 0.034)]
-        if not Quality.rolled_edges:
-            prof = [(-0.08, 0.037), (0.024, 0.0455), (0.024, 0.0410), (-0.06, 0.036)]
-        for dx in (-0.052, 0.052):
-            m = lathe(prof, 26, "y", 35).rotate((0, 0, 1), 180)
-            tips.append(m.move(x + dx, -2.185, 0.235))
-            inner.append(lathe([(-0.02, 0.036), (-0.02, 0.0)], 12, "y").rotate((0, 0, 1), 180).move(x + dx, -2.13, 0.235))
-    return join(tips).both(), join(inner).both()
-
-
-def spoiler():
-    """Low blade standing on the ducktail."""
-    x = np.linspace(-0.60, 0.60, segments_for(29, 9))
-    rings = []
-    for xi in x:
-        a = abs(xi)
-        yc = -2.135 + 0.055 * (a / 0.6) ** 2 + 0.05 * (a / 0.6) ** 8
-        base = SKIN.top(a, yc)[0][2]
-        lift = 0.030 * (1 - (a / 0.6) ** 6) + 0.003
-        c = np.array([xi, yc, base + lift])
-        rings.append([c + [0, 0.050, -0.010], c + [0, 0.020, 0.004], c + [0, -0.045, 0.016], c + [0, -0.050, 0.012], c + [0, -0.045, 0.006], c + [0, 0.020, -0.008]])
-    m = loft(rings, True, True, 40)
-    if np.sum((m.v - [0, -2.1, m.v[:, 2].mean()]) * m.n * [0, 0, 1]) < 0:
-        m = m.flip()
-    posts = [rbox((0.012, 0.055, 0.045), (sx, -2.105 + 0.055 * (sx / 0.6) ** 2, SKIN.top(abs(sx), -2.105)[0][2] + 0.008), 0.004) for sx in (-0.42, -0.14, 0.14, 0.42)]
-    return join([m, *posts])
-
-
-def plates():
-    zf, zr = 0.505, (PLATE_Z[0] + PLATE_Z[1]) / 2 - 0.004
-    f = SKIN.ring(FRONT_C, zf)[0]
-    r = SKIN.ring(REAR_C, zr)[0]
-    white, black = [], []
-    yf, yr = f[1] + 0.010, r[1] + 0.010
-    tilt_r = -4
-    white.append(rbox((0.330, 0.006, 0.165), (0, yr, zr), 0.0025))
+def tire(radius, width, rim, seg=48):
+    """Tire around its hub. rim: radius of its seat."""
+    r, w = radius, width / 2
+    p = [(-0.86 * w, rim), (-0.95 * w, rim + 0.008), (-w + 0.001, rim + 0.022), (-w, r * 0.86), (-w + 0.004, r - 0.024), (-w + 0.012, r - 0.007), (-w + 0.026, r - 0.0008)]
     if Quality.rolled_edges:
-        black.append(text("REDLINE 330", 0.034, 0.0008, (0, yr - 0.0035, zr + 0.052), 180, 0, 1))
-    black.append(text("RS 24-07", 0.088, 0.0008, (0, yr - 0.0035, zr - 0.020), 180, 0, 1))
-    # the front plate sits on a bracket over the lower intake
-    yf2 = SKIN.ring(FRONT_C, 0.36)[0][1] + 0.012
-    white.append(rbox((0.330, 0.006, 0.165), (0, yf2, 0.335), 0.0025))
+        side = list(p)
+        for c in np.linspace(-0.5, 0.5, 4) * width:
+            c *= 0.90 - 0.026 / w
+            p += [(c - 0.0045, r), (c - 0.003, r - 0.006), (c + 0.003, r - 0.006), (c + 0.0045, r)]
+    else:
+        side = p = [p[i] for i in (0, 3, 5, 6)]
+        seg = 72 if Quality.far else 70
+    return lathe([*p, *((-a, b) for a, b in reversed(side))], seg, "x", 40)
+
+
+def holed_disc(profile, outer, holes, ring, size, seg):
+    """Pressed steel disc: x = profile(r), round holes with folded edges."""
+    a = np.linspace(0, 2 * np.pi, seg, endpoint=False)
+    turn = lambda r, t: np.stack([r * np.cos(t), r * np.sin(t)], 1)
+    loops = [turn(outer, a)]
+    n = 14 if Quality.rolled_edges else 8
+    for t in np.linspace(0, 2 * np.pi, holes, endpoint=False) + np.pi / max(holes, 1):
+        loops.append(turn(ring, np.array([t])) + turn(size, np.linspace(0, 2 * np.pi, n, endpoint=False) + t))
+    rings = [turn(r, a) for r in profile[1:-1, 0]]  # the folds of the pressing are edges
+    pts, edges, at = [], [], 0
+    for q in [*loops, *rings]:
+        pts.append(q)
+        edges += [(at + i, at + (i + 1) % len(q)) for i in range(len(q))]
+        at += len(q)
+    v, _, f, *_ = delaunay_2d_cdt([tuple(p) for p in np.concatenate([*pts, np.zeros((1, 2))])], edges, [], 0, 1e-6)
+    v = np.array([tuple(p) for p in v])
+    f = np.array([t for t in f if len(t) == 3], int)
+    c = v[f].mean(1)
+    for q in loops[1:]:
+        keep = ~inside(q, c)
+        f, c = f[keep], c[keep]
+    x = np.interp(np.linalg.norm(v, axis=1), profile[:, 0], profile[:, 1])
+    m = shade(np.stack([x, v[:, 0], v[:, 1]], 1), f, 40)
+    parts = [m if m.n[:, 0].sum() > 0 else m.flip()]
+    for q in loops[1:] if Quality.rolled_edges else ():
+        front = np.interp(np.linalg.norm(q, axis=1), profile[:, 0], profile[:, 1])
+        centre = np.array([0, *q.mean(0)])
+        rings = [np.stack([front - d, *q.T], 1) for d in (0.0, 0.012)]
+        w = loft([np.concatenate([r, r[:1]]) for r in rings], False, False, 60)
+        parts.append(w if np.sum((w.v - centre) * w.n * [0, 1, 1]) < 0 else w.flip())
+    return join(parts)
+
+
+def barrel(rim, half, seg):
+    """Lip and inside of the rim, seen from outside."""
+    if not Quality.rolled_edges:
+        return [lathe([(half + 0.001, rim), (half - 0.004, rim - 0.009), (half * 0.42, rim - 0.013)], 44, "x", 50)]
+    lip = [(half - 0.004, rim + 0.0015), (half + 0.001, rim), (half + 0.001, rim - 0.005), (half - 0.006, rim - 0.010), (half - 0.022, rim - 0.016), (-half * 0.9, rim - 0.022)]
+    out = [lathe(lip, seg, "x", 45)]
     if Quality.rolled_edges:
-        black.append(text("REDLINE 330", 0.034, 0.0008, (0, yf2 + 0.0035, 0.387), 0, 0, 1))
-    black.append(text("RS 24-07", 0.088, 0.0008, (0, yf2 + 0.0035, 0.315), 0, 0, 1))
-    return join(white), join(black)
-
-
-def badges():
-    p = SKIN.ring(REAR_C + 0.0, 0.850)[0]
-    n = SKIN.normal(p)[0]
-    out = [text("T S U R U G A N E", 0.034, 0.0030, (0, p[1] - 0.009, 0.848), 180, -float(np.degrees(np.arctan2(n[2], -n[1]))), 1)]
-    out += bell_emblem()
-    return join(out)
-
-
-def bell_emblem():
-    """Temple bell on the nose: crown knob, domed body with a flared mouth, a separate lip band and the clapper."""
-    z0, slope = 0.617, -0.21
-    z = np.linspace(-0.032, 0.034, 30)
-    # a flat base that clears the crease in the nose
-    base = np.max(SKIN.ring(FRONT_C, z0 + z)[:, 1] - slope * z) + 0.0005
-    out = []
-    for rows in (
-        [(0.0345, 0.0020), (0.0320, 0.0048), (0.0285, 0.0048), (0.0260, 0.0026)],
-        [(0.0255, 0.0070), (0.0235, 0.0120), (0.0180, 0.0152), (0.0080, 0.0170), (-0.0040, 0.0186), (-0.0125, 0.0220), (-0.0165, 0.0262)],
-        [(-0.0190, 0.0276), (-0.0232, 0.0286)],
-        [(-0.0255, 0.0070), (-0.0285, 0.0066), (-0.0310, 0.0030)],
-    ):
-        rings = []
-        for q, w in rows:
-            ring = [(-w, -0.014), (w, -0.014), (w, 0.001), (w * 0.62, 0.0055), (-w * 0.62, 0.0055), (-w, 0.001)]
-            rings.append([(x, base + slope * q + d, z0 + q) for x, d in ring])
-        m = loft(rings, True, True, 32)
-        out.append(m)
+        out.append(lathe([(-half, rim), (half - 0.004, rim + 0.0005)], max(16, seg // 2), "x"))
     return out
 
 
-# -- hidden structure --------------------------------------------------------------------------------------------------------
-def wheel_wells(seg=22):
-    seg = segments_for(seg, 10)
+def nuts(count, radius, x, size=0.0085):
     out = []
-    for wy, inner in ((AXLE, 0.44), (-AXLE, 0.50)):
+    for t in np.linspace(0, 2 * np.pi, count, endpoint=False) + np.pi / 4:
+        out.append(lathe([(x, size), (x + 0.012, size * 0.94), (x + 0.015, size * 0.6), (x + 0.015, 0.0)], 6 / min(1, Quality.round), "x", 30, (0, radius * np.cos(t), radius * np.sin(t))))
+    return out
+
+
+def wheel(tire_size, w, seg=48):
+    """(tire, rim, disc or None) around the hub, outside at +x. w: WHEEL of the design, lengths as shares of the rim radius."""
+    radius, width = tire_size
+    half = width * 0.42
+    rim = w["rim"] * radius
+    share = np.array(w.get("rings", ()))
+    parts = barrel(rim, half, seg)
+    outer = rim - 0.012
+    if w.get("spokes"):
+        parts += arms(w, rim, half)
+        parts.append(lathe([(half * 0.2, rim * 0.33), (half * 0.62, rim * 0.31), (half * 0.70, rim * 0.24), (half * 0.70, 0.0)], 30, "x", 35))
+        face, bolt = half * 0.62, rim * 0.22
+    else:
+        # dished steel disc: raised ring outside, hollow with the holes, hub in the middle
+        lo = share.min() if len(share) > 1 else 0.56
+        count, ring, size = w.get("holes", (0, 0.74, 0.08))
+        k = rim / outer
+        a, b = (ring - size - 0.022) * k, (ring + size + 0.022) * k  # the flat bottom that holds the holes
+        p = np.array([(0.0, 0.30), (min(lo, a - 0.12), 0.30), (a - 0.05, 0.36), (a, 0.12), (b, 0.10), (min(b + 0.05, 0.98), 0.42), (1.0, 0.46)])
+        if Quality.far:
+            p = p[[0, 2, 3, 4, 6]]
+        profile = np.stack([p[:, 0] * outer, p[:, 1] * half], 1)
+        parts.append(holed_disc(profile, outer, 0 if Quality.far else count, ring * rim, size * rim, 40 if Quality.rolled_edges else 20))
+        face, bolt = 0.33 * half, rim * (w.get("cap", 0.3) + lo) / 2
+    if w.get("cap"):
+        c = w["cap"] * rim
+        high = face + 0.026
+        cap = [(face - 0.004, c), (high - 0.012, c * 0.97), (high - 0.003, c * 0.84), (high, c * 0.6), (high + 0.001, c * 0.30), (high - 0.002, c * 0.26), (high - 0.002, 0.0)]
+        parts.append(lathe(cap if Quality.rolled_edges else [cap[i] for i in (0, 1, 3, 6)], 32, "x", 40))
+    if not Quality.far:
+        parts += nuts(w.get("nuts", 0), bolt, face)
+    if w.get("lock"):  # one central nut
+        parts.append(lathe([(face, rim * 0.15), (face + 0.030, rim * 0.13), (face + 0.034, rim * 0.09), (face + 0.034, 0.0)], 6 / min(1, Quality.round), "x", 25))
+    brake = None if Quality.far else disc(rim * 0.74).move(x=-0.030) if w.get("spokes") else lathe([(-0.030, rim * 0.80), (0.004, rim * 0.80), (0.006, 0.0)], 30, "x")
+    return tire(radius, width, rim, seg), join(parts), brake
+
+
+def arms(w, rim, half):
+    """Straight arms: `width` at hub and rim, `pair` moves two bars apart, `reach` from hub to rim."""
+    out = []
+    lo, hi = w.get("reach", (0.2, 0.93))
+    wide = w.get("width", (0.2, 0.2))
+    for t in np.linspace(0, 2 * np.pi, w["spokes"], endpoint=False) + np.pi / 2:
+        for s in (-1, 1) if w.get("pair") else (0,):
+            rings = []
+            for u in np.linspace(0, 1, 4 if Quality.rolled_edges else 3):
+                r, b = rim * (lo + (hi - lo) * u), rim * (wide[0] + (wide[1] - wide[0]) * u) / 2
+                x = half * (0.62 + 0.30 * u**1.6)
+                e, n = np.array([0, np.cos(t), np.sin(t)]), np.array([0, -np.sin(t), np.cos(t)])
+                c = e * r + n * s * w.get("pair", 0) * rim / 2 + n * w.get("sweep", 0) * rim * u * u
+                ax = np.array([1.0, 0, 0])
+                rings.append([c + ax * x + n * b * 0.7, c + ax * (x - 0.006) + n * b, c + ax * (x - 0.026) + n * b * 0.85, c + ax * (x - 0.026) - n * b * 0.85, c + ax * (x - 0.006) - n * b, c + ax * x - n * b * 0.7])
+            m = loft(rings, True, False, 32)
+            out.append(m if np.sum((m.v - m.v.mean(0)) * m.n) > 0 else m.flip())
+    return out
+
+
+# -- lamps ---------------------------------------------------------------------------------------------------------------
+LAMP_KINDS = ("light_front", "light_rear", "light_indicator")
+
+
+def tub(c, q, d0, d1, shrink):
+    """Wall from the edge of a lamp down into it, facing inwards. q: polygon in the unrolled plane."""
+    p = c.skin.lift(q)
+    p = np.stack([np.append(k, k[0]) for k in p.T], 1)
+    p = resample(p, 0.05 if not Quality.rolled_edges else 0.02, 1.2)
+    n = c.skin.normal(p)
+    mid = p[:-1].mean(0)
+    deep = p - n * d1
+    deep = deep + (mid - n.mean(0) * d1 - deep) * shrink
+    m = loft([p - n * d0, deep], False, False, 50)
+    side = m.v - (mid - n.mean(0) * (d0 + d1) / 2)
+    side = side - np.outer(side @ unit(n.mean(0)), unit(n.mean(0)))
+    return m if np.sum(side * m.n) < 0 else m.flip()
+
+
+def headlamp(c, name):
+    """Deep lamp: black frame, clear cover, bright bowl, a large lens and a narrow one beside it."""
+    d = getattr(c.d, "LAMP_DEPTH", 0.05)
+    q = c.flat(name)[0]
+    if Quality.far:
+        return {"light": c.cut([q], (), offset=-0.004, flange=0, gap=0.004)}
+    ring = grow(q, -0.009)
+    inner = grow(q, -0.024)
+    lo, hi = inner.min(0), inner.max(0)
+    split = lo[0] + (hi[0] - lo[0]) * 0.30  # the narrow cell sits at the outer side
+    gap = 0.004
+    box = lambda a, b: np.array([(a, lo[1] - 1), (b, lo[1] - 1), (b, hi[1] + 1), (a, hi[1] + 1)])
+    lens = lambda a, b, off: c.islands([inner, dense(box(a, b))], lambda p: inside(inner, p) & (p[:, 0] > a) & (p[:, 0] < b), c.h, off, 0.016, 0.0)
+    out = {
+        "frame": c.cut([q], [ring], offset=-0.0015, flange=0.012, gap=0.0025),
+        "glass": c.cut([ring], (), c.h * 1.5, offset=-0.004, flange=0, gap=0.0),
+        "chrome": join([tub(c, ring, 0.006, d, 0.10), c.cut([ring], (), c.h * 1.5, offset=-d + 0.002, flange=0, gap=0.004)]),
+        "light": join([lens(split + gap, hi[0] + 1, -d * 0.62), lens(lo[0] - 1, split - gap, -d * 0.45)]),
+    }
+    return out
+
+
+def tail_lamp(c, name):
+    """Flat block: black base, lens cut around the smaller lamps inside it and divided by thin grooves."""
+    q = c.flat(name)[0]
+    if Quality.far:
+        return {"light": c.cut([q], (), offset=-0.004, flange=0, gap=0.003)}
+    lens = grow(q, -0.006)
+    cuts = [grow(c.flat(n)[0], 0.002) for n in inner_lamps(c, name)]
+    lines = []
+    for view, outline in getattr(c.d, "GROOVES", {}).get(name, []):
+        p = np.array(outline, float)
+        lines.append(dense(c.skin.to_domain(c.lift(view, dense(p, 0.02), name))))
+    # A lamp close to the edge of the lens reaches it, no hair-thin strip stays between them: straight on, not around its corners.
+    moves = [np.array(m) * 0.012 for m in ((1, 0), (-1, 0), (0, 1), (0, -1))]
+    beside = [(cut + m, lens - m) for cut in cuts for m in moves]  # in the first and outside the second: between lamp and edge
+
+    def keep(p):
+        some = lambda polygons: np.any([np.zeros(len(p), bool), *(inside(x, p) for x in polygons)], axis=0)
+        strip = np.any([np.zeros(len(p), bool), *(inside(a, p) & ~inside(b, p) for a, b in beside)], axis=0)
+        return inside(lens, p) & ~some([*cuts, *lines]) & ~strip
+
+    return {
+        "frame": join([c.cut([q], [lens], offset=-0.0015, flange=0.012, gap=0.0025), c.cut([lens], (), c.h * 1.5, offset=-0.013, flange=0, gap=0)]),
+        "light": c.islands([lens, *cuts, *lines, *(x for pair in beside for x in pair)], keep, c.h, -0.004, 0.008, 0.0004),
+    }
+
+
+def small_lamp(c, name):
+    q = c.flat(name)[0]
+    if Quality.far:
+        return {"light": c.cut([q], (), offset=-0.001, flange=0, gap=0)}
+    return {"light": c.cut([q], (), offset=-0.0035, flange=0.008, gap=0.001)}
+
+
+def inner_lamps(c, name):
+    """Lamps drawn inside another lamp."""
+    big = c.flat(name)[0]
+    return [n for n in c.names(*LAMP_KINDS, "plate") if n != name and not n.startswith("plate") and n in c.closed and inside(big, c.flat(n)[0]).mean() > 0.5]
+
+
+# -- things on the skin ----------------------------------------------------------------------------------------------------
+def handles(c, name):
+    """Pull flap in a shallow black dish."""
+    lo, hi = c.closed[name][0].min(0), c.closed[name][0].max(0)
+    y = np.linspace(lo[1] + 0.008, hi[1] - 0.008, 5 if Quality.rolled_edges else 3)
+    p = c.skin.side(y, 0 * y + (lo[2] + hi[2]) / 2 + 0.004)
+    n = c.skin.normal(p)
+    size = (hi[2] - lo[2]) * 0.55
+    sec = np.array([(0.000, -0.5), (0.011, -0.42), (0.014, 0.0), (0.011, 0.42), (0.000, 0.5)])
+    if not Quality.rolled_edges:
+        sec = sec[[0, 1, 3, 4]]
+    rings = [[q + m * a + np.array([0, 0, b * size]) for a, b in sec] for q, m in zip(p, n)]
+    bar = loft(rings, True, True, 40)
+    bar = bar if np.sum((bar.v - bar.v.mean(0)) * bar.n) > 0 else bar.flip()
+    dish = c.overlay(name, 0.0012, flange=0.003)
+    return join([bar, *dish.values()])
+
+
+def plates(c, text_lines):
+    """Number plates as flat boxes with invented text: (white, black)."""
+    white, black = [], []
+    for name, turn in (("plate_front", 0), ("plate_rear", 180)):
+        if name not in c.closed:
+            continue
+        p = c.closed[name][0]
+        s = 1 if turn == 0 else -1
+        z = (p[:, 2].min() + p[:, 2].max()) / 2
+        x = np.linspace(0, 0.16, 5)
+        view = c.skin.nose if s > 0 else c.skin.tail
+        y = max((view(x, 0 * x + z + dz)[:, 1] * s).max() for dz in (-0.07, 0, 0.07)) + 0.006
+        white.append(rbox((0.330, 0.006, 0.165), (0, y * s, z), 0.0025))
+        f = (y + 0.0035) * s
+        if Quality.rolled_edges:
+            black.append(text(text_lines[0], 0.034, 0.0008, (0, f, z + 0.052), turn, 0, 1))
+        number = text(text_lines[1], 0.088, 0.0008, (0, 0, 0), turn, 0, 1)
+        number.v *= [min(1, 0.290 / np.ptp(number.v[:, 0])), 1, 1]  # long numbers are set narrower, as on real plates
+        black.append(number.move(0, f, z - 0.020))
+        if not Quality.far:
+            black.append(rbox((0.346, 0.010, 0.181), (0, (y - 0.006) * s, z), 0.004))
+    return join(white), join(black)
+
+
+def badge(c, name="badge"):
+    """The outline of the design as a raised metal mark."""
+    p = c.closed[name][0]
+    mid, n = c.at(name)
+    q = resample(np.concatenate([p, p[:1]]), 0.012, 0.6)[:-1]
+    rings = [q - n * 0.004, q + n * 0.003, mid + (q - mid) * 0.82 + n * 0.0055]
+    m = loft(rings, True, True, 32)
+    return m if np.sum((m.v - (mid - n * 0.002)) * m.n) > 0 else m.flip()
+
+
+def slot(c, name, depth=0.030, blades=1):
+    """Dark back of an opening with thin blades across it."""
+    q = c.flat(name)[0]
+    wide = grow(q, 0.012)
+    wide = wide[wide[:, 0] < c.front] if name in c.chains and c.chains[name][0, 1] > 0 else wide
+    back = c.cut([dense(q)], [], offset=-depth, flange=0, gap=0.0)
+    out = [back.both() if name in c.chains else join([back, back.mirror()])]
+    p = c.chains.get(name)
+    if p is not None and not Quality.far:
+        x = np.linspace(0, p[:, 0].max() - 0.004, 9 if Quality.rolled_edges else 5)
+        z0, z1 = p[:, 2].min(), p[:, 2].max()
+        view = c.skin.nose if p[0, 1] > 0 else c.skin.tail
+        for i in range(blades):
+            s = view(x, 0 * x + z0 + (z1 - z0) * (i + 1) / (blades + 1))
+            n = c.skin.normal(s)
+            t = (z1 - z0) * 0.07
+            m = loft([[a - b * 0.006 + [0, 0, 0.6 * t], a - b * 0.006 - [0, 0, 0.6 * t], a - b * 0.028 - [0, 0, t], a - b * 0.028 + [0, 0, t]] for a, b in zip(s, n)], False, False, 40)
+            out.append((m if np.sum((m.v - s.mean(0)) * m.n) > 0 else m).both())
+    return join(out)
+
+
+def mirror_box(c, centre, half):
+    """Plain door mirror: rounded box, glass on the rear face, short foot. half: half sizes (x, y, z)."""
+    m, (hx, hy, hz) = np.array(centre, float), half
+    rings = []
+    for y, s in ((1.0, 0.62), (0.72, 0.90), (0.1, 1.0), (-0.92, 1.0), (-1.0, 0.97)):
+        r = rsection(2 * hx * s, 2 * hz * s, segments_for(28, 12), 5.0)
+        rings.append(np.stack([m[0] + r[:, 0], m[1] + y * hy - 0.10 * r[:, 0], m[2] + r[:, 1]], 1))
+    if not Quality.rolled_edges:
+        rings = [rings[i] for i in (0, 1, 3)]
+    shell = loft(rings, True, True, 48)
+    shell = shell if np.sum((shell.v - m) * shell.n) > 0 else shell.flip()
+    r = rsection(2 * hx * 0.88, 2 * hz * 0.86, segments_for(28, 12), 5.0)
+    g = np.stack([m[0] + r[:, 0], m[1] - hy * 1.0 - 0.0015 - 0.10 * r[:, 0], m[2] + r[:, 1]], 1)
+    n = len(g)
+    face = shade(np.concatenate([g, [g.mean(0)]]), [(i, (i + 1) % n, n) for i in range(n)], 60)
+    face = face if face.n[:, 1].mean() < 0 else face.flip()
+    z = m[2] - hz * 0.55
+    root = c.skin.side(m[1], z)[0]
+    foot = loft([[(x, m[1] + a * w, z + b * t) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for x, w, t in ((root[0] - 0.012, hy * 1.1, hz * 0.50), (root[0] + 0.012, hy * 0.9, hz * 0.42), (m[0] - hx * 0.7, hy * 0.6, hz * 0.34))], True, True, 40)
+    foot = foot if np.sum((foot.v - foot.v.mean(0)) * foot.n) > 0 else foot.flip()
+    return shell, face, foot, root
+
+
+def wipers(c):
+    """Two parked wipers along the foot of the windscreen."""
+    if Quality.far:
+        return None
+    base = c.chains["glass_windshield"]
+    half, z = base[:, 0].max(), base[0, 2]
+    out = []
+    for x0, x1 in ((half * 0.72, -half * 0.10), (-half * 0.16, -half * 0.94)):
+        a = np.linspace(x0, x1, 7 if Quality.rolled_edges else 4)
+        p = c.skin.nose(np.abs(a), 0 * a + z + 0.018 + 0.03 * np.linspace(0, 1, len(a)))
+        p[:, 0] = a
+        n = c.skin.normal(np.abs(p) * [1, 1, 1])
+        blade = p + n * 0.009
+        out.append(tube(blade, 0.0045, 4, True, 30, 1.6))
+        root = np.array([x0 + 0.03, *c.skin.nose(abs(x0 + 0.03), z - 0.004)[0][1:]]) + [0, 0.012, 0.004]
+        mid = blade[len(a) // 2] + [0, 0.004, 0.010]
+        out.append(tube([root, (root + mid) / 2 + [0, 0.004, 0.012], mid], [0.009, 0.007, 0.005], 6, True, 50, 0.6))
+    return join(out)
+
+
+def exhaust(design):
+    """Tail pipes at (x, z, radius): (tips, dark cores)."""
+    tips, cores = [], []
+    for x, z, r in design.EXHAUST:
+        y = design.TAIL + 0.055
+        prof = [(-0.16, r * 0.90), (0.0, r * 0.96), (0.012, r), (0.014, r * 0.94), (0.010, r * 0.86), (-0.10, r * 0.84)]
+        if not Quality.rolled_edges:
+            prof = [prof[i] for i in (0, 2, 5)]
+        tips.append(lathe(prof, 22, "y", 35).rotate((0, 0, 1), 180).rotate((1, 0, 0), 12).move(x, y, z))
+        cores.append(lathe([(-0.03, r * 0.86), (-0.03, 0.0)], 12, "y").rotate((0, 0, 1), 180).rotate((1, 0, 0), 12).move(x, y, z))
+    return join(tips), join(cores)
+
+
+# -- hidden structure --------------------------------------------------------------------------------------------------------
+def wheel_wells(c, seg=22):
+    """Liners between the opening and the frame, hollow above the wheel."""
+    d, seg, out = c.d, segments_for(seg, 10), []
+    for arch, wy, track, size, steers in ((d.ARCH_FRONT, d.AXLE, d.TRACK_F, d.TIRE_FRONT, True), (d.ARCH_REAR, -d.AXLE, d.TRACK_R, d.TIRE_REAR, False)):
+        if arch is None:
+            continue
+        inner = track / 2 - size[1] / 2 - (0.13 if steers else 0.05)
         a = np.radians(np.linspace(-32, 212, seg))
-        r = 0.378
-        for s in (1,):
-            y, z = wy + r * np.cos(a), np.maximum(SILL_Z, ARCH_Z + r * np.sin(a))
-            outer = np.minimum(0.845, SKIN.side(y, z)[:, 0] - 0.010)  # stays behind the painted side
-            v = [(inner, *q) for q in zip(y, z)] + list(zip(outer, y, z))
-            n = len(a)
-            f = [(i, i + 1, n + i + 1) for i in range(n - 1)] + [(i, n + i + 1, n + i) for i in range(n - 1)]
-            c = len(v)
-            v.append((inner, wy, 0.25))
-            f += [(i, c, i + 1) for i in range(n - 1)]
-            m = shade(v, f, 40)
-            m = Mesh(m.v, m.f, m.n)
-            toward = np.array([0.66, wy, 0.32]) - m.v
-            bad = np.sum(m.n[m.f[:, 0]] * toward[m.f[:, 0]], 1) < 0
-            f2 = m.f.copy()
-            if bad.mean() > 0.5:
-                m = m.flip()
-            out.append(m)
+        r = kit.arch_radius(a, *arch[1:]) + 0.024
+        y, z = wy + r * np.cos(a), np.maximum(d.SILL_Z, arch[0] + r * np.sin(a))
+        outer = c.skin.side(y, z)[:, 0] - 0.012
+        v = [(inner, *q) for q in zip(y, z)] + list(zip(outer, y, z))
+        n = len(a)
+        f = [(i, i + 1, n + i + 1) for i in range(n - 1)] + [(i, n + i + 1, n + i) for i in range(n - 1)]
+        v.append((inner, wy, 0.25))
+        f += [(i, 2 * n, i + 1) for i in range(n - 1)]
+        m = shade(v, f, 40)
+        toward = np.array([track / 2, wy, size[0]]) - m.v
+        out.append(m.flip() if (np.sum(m.n[m.f[:, 0]] * toward[m.f[:, 0]], 1) < 0).mean() > 0.5 else m)
     return join(out).both()
 
 
-def underbody():
-    out = [
-        rbox((0.86, 3.70, 0.016), (0, 0.10, 0.158), 0.004),
-        rbox((1.58, 1.84, 0.016), (0, 0.0, 0.156), 0.004),
-        rbox((0.10, 1.55, 0.030), (0.62, 0.0, 0.148), 0.008),
-        rbox((0.10, 1.55, 0.030), (-0.62, 0.0, 0.148), 0.008),
-        rbox((1.00, 0.36, 0.012), (0, 1.80, 0.170), 0.003),
+def underbody(d):
+    """Closed floor, exhaust pipe, axles: (black, metal)."""
+    z = min(q[1] for q in d.UNDER) - 0.012
+    half = d.HALF_WIDTH(0.0) if hasattr(d, "HALF_WIDTH") else d.WIDTH / 2
+    inner = d.TRACK_F / 2 - d.TIRE_FRONT[1] / 2 - 0.14
+    a = d.AXLE
+    black = [
+        rbox((2 * inner, d.NOSE - d.TAIL - 0.36, 0.016), (0, (d.NOSE + d.TAIL) / 2, z + 0.012), 0.004),
+        rbox((2 * half - 0.10, 2 * a - 2 * (d.ARCH_FRONT or (0, d.TIRE_FRONT[0] + 0.05))[1] - 0.02, 0.016), (0, 0, z + 0.010), 0.004),
+        rbox((2 * half - 0.16, 0.30, 0.012), (0, d.NOSE - 0.27, z + 0.030), 0.003),
+        rbox((2 * half - 0.16, 0.44, 0.012), (0, d.TAIL + 0.38, z + 0.060), 0.003),
     ]
-    metal = [
-        tube([(0.05, 0.9, 0.150), (0.05, -0.9, 0.150), (0.10, -1.45, 0.175), (0.30, -1.75, 0.225)], 0.032, 8),
-        tube([(-0.50, -2.12, 0.235), (0.50, -2.12, 0.235)], 0.030, 8),
-        rbox((0.52, 0.20, 0.11), (0, -1.965, 0.245), 0.03),
-    ]
-    for y, z in ((AXLE, 0.20), (-AXLE, 0.21)):
-        for s in (1, -1):
-            metal.append(tube([(0.30 * s, y + 0.13, z), (0.66 * s, y, z - 0.01), (0.30 * s, y - 0.14, z)], 0.018, 6))
-            metal.append(tube([(0.58 * s, y - 0.03, z), (0.54 * s, y - 0.03, 0.62)], 0.030, 8))
-    for s in (1, -1):
-        metal.append(tube([(0.10 * s, -AXLE, 0.316), (0.66 * s, -AXLE, 0.316)], 0.018, 8))
-    metal.append(rbox((0.20, 0.26, 0.20), (0, -AXLE, 0.30), 0.03))
-    return join(out), join(metal)
-
-
-def engine_bay():
-    dark, metal, accent, chrome = [], [], [], []
-    dark.append(rbox((1.30, 0.02, 0.52), (0, 0.800, 0.52), 0.004))  # bulkhead
-    dark.append(rbox((0.02, 0.90, 0.40), (0.50, 1.30, 0.46), 0.004))
-    dark.append(rbox((0.02, 0.90, 0.40), (-0.50, 1.30, 0.46), 0.004))
-    metal.append(rbox((0.34, 0.52, 0.34), (0, 1.22, 0.45), 0.02))
-    accent.append(rbox((0.225, 0.46, 0.070), (0, 1.20, 0.665), 0.018))
-    for i in range(3):
-        chrome.append(rbox((0.012, 0.34, 0.006), (0.045 * (i - 1), 1.19, 0.702), 0.002))
-    metal.append(lathe([(-0.05, 0.03), (-0.04, 0.075), (0.02, 0.078), (0.04, 0.045), (0.08, 0.040)], 18, "y", 40, (-0.27, 1.36, 0.56)))
-    chrome.append(tube([(-0.27, 1.45, 0.56), (-0.26, 1.62, 0.55), (-0.30, 1.75, 0.46)], 0.032, 10))
-    chrome.append(tube([(0.30, 1.75, 0.46), (0.32, 1.62, 0.58), (0.24, 1.48, 0.62), (0.21, 1.32, 0.62)], 0.032, 10))
-    metal.append(rbox((0.08, 0.40, 0.09), (0.215, 1.20, 0.60), 0.03))
-    dark.append(rbox((0.66, 0.05, 0.36), (0, 1.80, 0.44), 0.01))
-    dark.append(rbox((0.20, 0.15, 0.17), (0.38, 0.93, 0.62), 0.015))
-    dark.append(rbox((0.22, 0.22, 0.14), (-0.37, 1.60, 0.60), 0.03))
-    for s in (1, -1):
-        metal.append(lathe([(0.0, 0.075), (0.03, 0.070), (0.03, 0.022), (0.05, 0.018), (0.05, 0)], 16, "z", 35, (0.50 * s, 1.24, 0.655)))
-    metal.append(tube([(-0.50, 1.24, 0.712), (-0.40, 1.21, 0.742), (0.40, 1.21, 0.742), (0.50, 1.24, 0.712)], 0.013, 8))
-    return {"dark": join(dark), "metal": join(metal), "accent": join(accent), "chrome": join(chrome)}
+    metal = []
+    for sign, track, size in ((1, d.TRACK_F, d.TIRE_FRONT), (-1, d.TRACK_R, d.TIRE_REAR)):
+        x = track / 2 - 0.10
+        metal.append(tube([(-x, sign * a, size[0]), (x, sign * a, size[0])], 0.034, 8))
+        for s in (-1, 1):
+            metal.append(tube([(s * (x - 0.05), sign * a, size[0]), (s * (x - 0.09), sign * a, 0.66)], 0.028, 8))
+    if d.EXHAUST:
+        x, h, r = d.EXHAUST[0]
+        metal.append(tube([(0.12, 0.8, z), (0.12, -a, z + 0.02), (x, d.TAIL + 0.45, h), (x, d.TAIL + 0.20, h + 0.01)], r, 8))
+        metal.append(rbox((0.24, 0.46, 0.10), (x * 0.8, d.TAIL + 0.52, h + 0.04), 0.03))
+    return join(black), join(metal)

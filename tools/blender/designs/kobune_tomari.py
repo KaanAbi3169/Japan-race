@@ -4,7 +4,7 @@ import numpy as np
 
 from .kit import Skin, Spline, bump, cabin, flare, hull, ridge, smax, smin, step
 
-ID = "kobune_tomari"
+ID, NAME = "kobune_tomari", "Kobune Tomari 1.2"
 WHEELBASE, TRACK_F, TRACK_R = 2.42, 1.45, 1.44
 TIRE_FRONT = TIRE_REAR = (0.287, 0.175)  # radius, width
 LENGTH, WIDTH, HEIGHT = 3.68, 1.66, 1.50

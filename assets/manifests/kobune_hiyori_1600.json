@@ -1,0 +1,620 @@
+{
+ "id": "kobune_hiyori_1600",
+ "name": "Kobune Hiyori 1600",
+ "version": "0.1.0",
+ "status": "work in progress, not accepted; NOT RUN IN STUDIO",
+ "author": "REDLINE: JAPAN automotive design agent (procedural model, tools/blender)",
+ "rights": "Original work generated for this project. Fictional brand and design; no third-party meshes, textures or logos.",
+ "generator": {
+  "script": "tools/blender/build.py",
+  "blender": "5.3.1",
+  "numpy": "2.5.5"
+ },
+ "frame": "x right, y up, -z forward, metres, origin on the ground midway between the axles",
+ "spec": {
+  "wheelbase": 2.45,
+  "track_front": 1.36,
+  "track_rear": 1.35,
+  "tire_front": [
+   0.292,
+   0.175
+  ],
+  "tire_rear": [
+   0.292,
+   0.175
+  ],
+  "length": 4.24,
+  "width": 1.65,
+  "height": 1.38
+ },
+ "lods": [
+  {
+   "level": 0,
+   "file": "assets/exported/kobune_hiyori_1600_LOD0.glb",
+   "parts": 81,
+   "triangles": 74556,
+   "vertices": 56159,
+   "largest_part_triangles": 18542,
+   "body_dimensions_m": {
+    "length": 4.2408,
+    "width": 1.6481,
+    "height": 1.3798
+   },
+   "overall_dimensions_m": {
+    "length": 4.2616,
+    "width": 1.8496,
+    "height": 1.3798
+   }
+  },
+  {
+   "level": 1,
+   "file": "assets/exported/kobune_hiyori_1600_LOD1.glb",
+   "parts": 32,
+   "triangles": 24838,
+   "vertices": 20931,
+   "largest_part_triangles": 7748,
+   "body_dimensions_m": {
+    "length": 4.2412,
+    "width": 1.6476,
+    "height": 1.3798
+   },
+   "overall_dimensions_m": {
+    "length": 4.26,
+    "width": 1.8482,
+    "height": 1.3798
+   }
+  },
+  {
+   "level": 2,
+   "file": "assets/exported/kobune_hiyori_1600_LOD2.glb",
+   "parts": 25,
+   "triangles": 7004,
+   "vertices": 5735,
+   "largest_part_triangles": 2274,
+   "body_dimensions_m": {
+    "length": 4.2404,
+    "width": 1.6478,
+    "height": 1.3797
+   },
+   "overall_dimensions_m": {
+    "length": 4.259,
+    "width": 1.8479,
+    "height": 1.3797
+   }
+  }
+ ],
+ "runtime": {
+  "lod": 1,
+  "modules": "src/roblox/meshes/kobune_hiyori_1600",
+  "parts": 23,
+  "stored_triangles": 21550,
+  "stored_vertices": 17886,
+  "drawn_triangles_four_wheels": 24838,
+  "base64_characters": 482456,
+  "note": "wheel_tire, wheel_rim and wheel_disc are one shared right-hand wheel around its hub; the loader places it at every corner"
+ },
+ "wheel_positions": {
+  "FL": [
+   -0.68,
+   0.292,
+   -1.225
+  ],
+  "FR": [
+   0.68,
+   0.292,
+   -1.225
+  ],
+  "RL": [
+   -0.675,
+   0.292,
+   1.225
+  ],
+  "RR": [
+   0.675,
+   0.292,
+   1.225
+  ]
+ },
+ "pivots": {
+  "door_R": [
+   0.765,
+   0.55,
+   -0.77
+  ],
+  "door_L": [
+   -0.765,
+   0.55,
+   -0.77
+  ],
+  "door_rear_R": [
+   0.765,
+   0.55,
+   0.32
+  ],
+  "door_rear_L": [
+   -0.765,
+   0.55,
+   0.32
+  ],
+  "hood": [
+   0.0,
+   0.87,
+   -0.935
+  ],
+  "trunk": [
+   0.0,
+   0.771,
+   1.48
+  ],
+  "bumper_front": [
+   0.0,
+   0.44,
+   -1.8
+  ],
+  "bumper_rear": [
+   0.0,
+   0.44,
+   1.95
+  ],
+  "steering_wheel": [
+   0.345,
+   0.8,
+   -0.33
+  ]
+ },
+ "steering_axis": [
+  0,
+  0.4067,
+  0.9135
+ ],
+ "driver": {
+  "side": "right",
+  "eye": [
+   0.345,
+   1.105,
+   0.15
+  ]
+ },
+ "collision": {
+  "type": "compound",
+  "shapes": [
+   {
+    "name": "nose",
+    "type": "convex_hull",
+    "vertices": [
+     [
+      -0.788,
+      0.19,
+      -1.885
+     ],
+     [
+      0.788,
+      0.19,
+      -1.885
+     ],
+     [
+      -0.788,
+      0.783,
+      -1.885
+     ],
+     [
+      0.788,
+      0.783,
+      -1.885
+     ],
+     [
+      -0.793,
+      0.19,
+      -1.577
+     ],
+     [
+      0.793,
+      0.19,
+      -1.577
+     ],
+     [
+      -0.793,
+      0.812,
+      -1.577
+     ],
+     [
+      0.793,
+      0.812,
+      -1.577
+     ]
+    ]
+   },
+   {
+    "name": "front",
+    "type": "convex_hull",
+    "vertices": [
+     [
+      -0.463,
+      0.19,
+      -1.577
+     ],
+     [
+      0.463,
+      0.19,
+      -1.577
+     ],
+     [
+      -0.463,
+      0.812,
+      -1.577
+     ],
+     [
+      0.463,
+      0.812,
+      -1.577
+     ],
+     [
+      -0.463,
+      0.19,
+      -0.873
+     ],
+     [
+      0.463,
+      0.19,
+      -0.873
+     ],
+     [
+      -0.463,
+      0.855,
+      -0.873
+     ],
+     [
+      0.463,
+      0.855,
+      -0.873
+     ]
+    ]
+   },
+   {
+    "name": "front_wings",
+    "type": "convex_hull",
+    "vertices": [
+     [
+      -0.791,
+      0.662,
+      -1.577
+     ],
+     [
+      0.791,
+      0.662,
+      -1.577
+     ],
+     [
+      -0.791,
+      0.807,
+      -1.577
+     ],
+     [
+      0.791,
+      0.807,
+      -1.577
+     ],
+     [
+      -0.798,
+      0.662,
+      -0.873
+     ],
+     [
+      0.798,
+      0.662,
+      -0.873
+     ],
+     [
+      -0.798,
+      0.843,
+      -0.873
+     ],
+     [
+      0.798,
+      0.843,
+      -0.873
+     ]
+    ]
+   },
+   {
+    "name": "centre",
+    "type": "convex_hull",
+    "vertices": [
+     [
+      -0.798,
+      0.19,
+      -0.873
+     ],
+     [
+      0.798,
+      0.19,
+      -0.873
+     ],
+     [
+      -0.798,
+      0.855,
+      -0.873
+     ],
+     [
+      0.798,
+      0.855,
+      -0.873
+     ],
+     [
+      -0.798,
+      0.19,
+      0.875
+     ],
+     [
+      0.798,
+      0.19,
+      0.875
+     ],
+     [
+      -0.798,
+      0.855,
+      0.875
+     ],
+     [
+      0.798,
+      0.855,
+      0.875
+     ]
+    ]
+   },
+   {
+    "name": "rear",
+    "type": "convex_hull",
+    "vertices": [
+     [
+      -0.463,
+      0.19,
+      0.875
+     ],
+     [
+      0.463,
+      0.19,
+      0.875
+     ],
+     [
+      -0.463,
+      0.855,
+      0.875
+     ],
+     [
+      0.463,
+      0.855,
+      0.875
+     ],
+     [
+      -0.463,
+      0.19,
+      1.575
+     ],
+     [
+      0.463,
+      0.19,
+      1.575
+     ],
+     [
+      -0.463,
+      0.751,
+      1.575
+     ],
+     [
+      0.463,
+      0.751,
+      1.575
+     ]
+    ]
+   },
+   {
+    "name": "rear_wings",
+    "type": "convex_hull",
+    "vertices": [
+     [
+      -0.798,
+      0.628,
+      0.875
+     ],
+     [
+      0.798,
+      0.628,
+      0.875
+     ],
+     [
+      -0.798,
+      0.855,
+      0.875
+     ],
+     [
+      0.798,
+      0.855,
+      0.875
+     ],
+     [
+      -0.793,
+      0.628,
+      1.575
+     ],
+     [
+      0.793,
+      0.628,
+      1.575
+     ],
+     [
+      -0.793,
+      0.736,
+      1.575
+     ],
+     [
+      0.793,
+      0.736,
+      1.575
+     ]
+    ]
+   },
+   {
+    "name": "tail",
+    "type": "convex_hull",
+    "vertices": [
+     [
+      -0.794,
+      0.24,
+      1.575
+     ],
+     [
+      0.794,
+      0.24,
+      1.575
+     ],
+     [
+      -0.794,
+      0.751,
+      1.575
+     ],
+     [
+      0.794,
+      0.751,
+      1.575
+     ],
+     [
+      -0.791,
+      0.29,
+      2.115
+     ],
+     [
+      0.791,
+      0.29,
+      2.115
+     ],
+     [
+      -0.791,
+      0.744,
+      2.115
+     ],
+     [
+      0.791,
+      0.744,
+      2.115
+     ]
+    ]
+   },
+   {
+    "name": "cabin",
+    "type": "convex_hull",
+    "vertices": [
+     [
+      -0.715,
+      0.845,
+      -0.862
+     ],
+     [
+      0.715,
+      0.845,
+      -0.862
+     ],
+     [
+      -0.6,
+      0.885,
+      -0.862
+     ],
+     [
+      0.6,
+      0.885,
+      -0.862
+     ],
+     [
+      -0.715,
+      0.845,
+      -0.363
+     ],
+     [
+      0.715,
+      0.845,
+      -0.363
+     ],
+     [
+      -0.52,
+      1.33,
+      -0.363
+     ],
+     [
+      0.52,
+      1.33,
+      -0.363
+     ],
+     [
+      -0.715,
+      0.845,
+      1.132
+     ],
+     [
+      0.715,
+      0.845,
+      1.132
+     ],
+     [
+      -0.52,
+      1.33,
+      1.132
+     ],
+     [
+      0.52,
+      1.33,
+      1.132
+     ],
+     [
+      -0.715,
+      0.845,
+      1.401
+     ],
+     [
+      0.715,
+      0.845,
+      1.401
+     ],
+     [
+      -0.52,
+      0.885,
+      1.401
+     ],
+     [
+      0.52,
+      0.885,
+      1.401
+     ]
+    ]
+   }
+  ]
+ },
+ "sha256": {
+  "assets/exported/kobune_hiyori_1600_LOD0.glb": "f5e94da8e0f6b6d753ad6a1ac109c5fb3cde6197133c9d91def0680984d7b691",
+  "assets/exported/kobune_hiyori_1600_LOD1.glb": "31cb9a6fcd46cd77ffef3e5651b1603c75483fb11b954e00ecac8dd8dacc97a6",
+  "assets/exported/kobune_hiyori_1600_LOD2.glb": "930bd17bd2133d867e1d29d114eb99011e9a731161345610a3d1998b6899e664",
+  "src/roblox/meshes/kobune_hiyori_1600/body_1.luau": "0b7627d9d6eeb637ca8dd9a7787c8a2b833bdb75e1b2329ae354d65e6314dcdb",
+  "src/roblox/meshes/kobune_hiyori_1600/bumper_front_1.luau": "490484890161458874cd44196a12884549d9bd3412775eb08cc5ec692a0b3f8a",
+  "src/roblox/meshes/kobune_hiyori_1600/bumper_rear_1.luau": "3d7c1746766265ce8da05c9998a87ac8763323bed89c1494221fb03f814e46c1",
+  "src/roblox/meshes/kobune_hiyori_1600/chrome_1.luau": "a9b2a7d96d2f578e265f4b96bae581ec2c262bade5d9a07b6f7d2785a068b8bb",
+  "src/roblox/meshes/kobune_hiyori_1600/door_L_1.luau": "dedf1cc55ec696efd2a3d7e565668c2e5830c3840a2b02bc94d4704aca4ee737",
+  "src/roblox/meshes/kobune_hiyori_1600/door_R_1.luau": "a90a0121b60b6ea352bc36272d7ea495dd68e2b891f556d747f11793703e5519",
+  "src/roblox/meshes/kobune_hiyori_1600/door_rear_L_1.luau": "798a7cee1e0d4dfc0f88a5beeff9ed935084832b2db1f847bea29451421b34b7",
+  "src/roblox/meshes/kobune_hiyori_1600/door_rear_R_1.luau": "fe67149afa81ddc720f8e09ec91a561d62857230ae01a31d8bdb7c9b986b650c",
+  "src/roblox/meshes/kobune_hiyori_1600/glass_1.luau": "e1c639b51fe1092d2378405f5683bca17c215248b14fc9081d54d93dfa35dc8c",
+  "src/roblox/meshes/kobune_hiyori_1600/hood_1.luau": "1d149562f44e511d40da44f758c9315b0c72e13ab792df1910ccd8d33d5e51e2",
+  "src/roblox/meshes/kobune_hiyori_1600/init.luau": "bab0234740c7197d6b6a2ea23780556c6f6962a2ee21cba04e83e35d99be0595",
+  "src/roblox/meshes/kobune_hiyori_1600/interior_1.luau": "7c0fe77957006a7f04fedaf15b60b78e0f609191343c7a4f337f2f844781c31b",
+  "src/roblox/meshes/kobune_hiyori_1600/interior_accent_1.luau": "d9adf669875456342d7e81eff702431acdef2d36497739e91b2b1a7541603502",
+  "src/roblox/meshes/kobune_hiyori_1600/light_front_1.luau": "223cb80ce399cdca0243f6fecef6c844d08c133fd4869dd0ea0481573a2775ef",
+  "src/roblox/meshes/kobune_hiyori_1600/light_indicator_1.luau": "51a436f0e5f4c3a880b68df5a295dba29566fff4bedfc60b92146a715635a8bc",
+  "src/roblox/meshes/kobune_hiyori_1600/light_rear_1.luau": "6a650c7e818d70f8949f103657996bbe56e1432eebd62b45d76bc257308f617f",
+  "src/roblox/meshes/kobune_hiyori_1600/plates_1.luau": "ba7ac924db275723a3622775721758fdcf0aafb257be818c26e5d415652452c4",
+  "src/roblox/meshes/kobune_hiyori_1600/seats_1.luau": "fcc23e9bde886e2d8f5bc73a657200bc81fa31d07e68568f37d8d5b861dbd697",
+  "src/roblox/meshes/kobune_hiyori_1600/steering_wheel_1.luau": "949cc5fe431ea4b128a360af7f31f4357fe04917f43a85be1d43e0a5fe3f16ce",
+  "src/roblox/meshes/kobune_hiyori_1600/trim_1.luau": "729e2b2e8564a6f05a08100bc4c352519ca08d145e1293dc97eca4efca107b06",
+  "src/roblox/meshes/kobune_hiyori_1600/trunk_1.luau": "bb872b4ae1a5becf9c415a03fb64168009ee4d3536fbcb0e259f4609079208f6",
+  "src/roblox/meshes/kobune_hiyori_1600/wheel_disc_1.luau": "0482b5bdd26ccee2716978e8bacb9f0b3ac8b3b97735b8d7e78ffbd7496fef92",
+  "src/roblox/meshes/kobune_hiyori_1600/wheel_rim_1.luau": "7649dc3edf9eb5abd9cbda75cdfb86e1ca3e58370348207b744f057f8039ca82",
+  "src/roblox/meshes/kobune_hiyori_1600/wheel_tire_1.luau": "fa94d80f0e17d18bee6ce96bb227de48ec69b67b949b60d6b20089ad05aece1c"
+ }
+}

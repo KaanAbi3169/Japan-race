@@ -4,7 +4,7 @@ import numpy as np
 
 from .kit import Skin, Spline, bump, cabin, flare, hull, ridge, smin, step
 
-ID = "kaltenrode_markgraf_v8"
+ID, NAME = "kaltenrode_markgraf_v8", "Kaltenrode Markgraf V8"
 WHEELBASE, TRACK_F, TRACK_R = 2.98, 1.64, 1.65
 TIRE_FRONT, TIRE_REAR = (0.349, 0.265), (0.349, 0.285)
 DRAWN_TIRE_REAR = 0.262  # see the sheet: 285 mm on this track stand outside the catalogue width

@@ -124,3 +124,13 @@ time of that are unknown. See `docs/world-design/streaming.md`.
 * "opponents idle" depends on the drawn opponents: with other random numbers and no unit on the map they pass a standing car at
   1.95 m (limit of the test 2.2 m). The police no longer draw a number of their own, the cause lies with the opponents.
 * At the speed limit there is still about one stop per hour. Its causes are not checked by a test.
+
+## Car bodies (NOT RUN IN STUDIO)
+
+* Yoiyami: a gap between rear window and boot lid near (0.24, -1.63, 0.95) shows the seats, and at LOD1 one can look through the
+  outlets of the rear bumper far into the car. The hole check skips these places (`KNOWN_GAPS`). **Next:** close them, then remove
+  the box of the rear window and tighten the three boxes of the bumpers.
+* `skin_rays.py` treats everything made of `metal_dark` as a wheel, so a small hole above engine or chassis metal goes unseen.
+  **Next:** exempt by part name (`wheel_`, `caliper_`).
+* The tires of the Hiyori touch the hidden liner of the wheel arch at full lock and full bump.
+* Generator, not yet tried on a finished car: open bumper lines (Saltpan, Falcetta) and a car without wheel arches (Isoshigi).

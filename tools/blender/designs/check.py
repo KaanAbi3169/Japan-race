@@ -21,6 +21,7 @@ from designs.kit import arch_radius, tire_section  # noqa: E402
 CATALOG = os.path.join(HERE, "..", "..", "..", "src", "vehicles", "catalog")
 CARS = ("kobune_hiyori_1600", "kobune_tomari", "ridgemark_saltpan_70", "shiranami_isoshigi", "kaltenrode_markgraf_v8", "veltrani_falcetta")
 LIP = 0.004  # m sheet folded inwards at the wheel opening
+FOLDED = 0.022  # m the edge of the opening is folded inwards in the mesh; a tire behind it is out of its way
 ROOF_BUILD = 0.045  # m from the outer skin to the headlining
 
 
@@ -29,6 +30,7 @@ def catalogue(name):
         text = f.read()
     num = lambda key, src=text: float(re.search(rf"\b{key} = (?:math\.rad\()?(-?[\d.]+)", src)[1])
     out = {k: num(k) for k in ("wheelbase", "trackFront", "trackRear", "length", "width", "height", "mass", "frontWeight", "maxSteerAngle", "referenceHeight")}
+    out["width"] = float(re.search(r"\n\twidth = ([\d.]+),\n\theight", text)[1])  # of the car, not of a tire
     for end in ("front", "rear"):
         fit = re.search(rf'{end}Tire = TireCompounds\.fit\("\w+", ([\d.]+), ([\d.]+)', text)
         out[end + "Tire"] = (float(fit[1]), float(fit[2])) if fit else (num("radius"), num("width"))
@@ -43,7 +45,7 @@ def catalogue(name):
 
 def extent(d):
     """Overall size of the skin: length, width, height."""
-    z = np.linspace(d.UNDER[0][1], 0.95 * d.HEIGHT, 80)
+    z = np.linspace(d.UNDER[0][1] if hasattr(d, "UNDER") else d.SILL_Z + 0.05, 0.95 * d.HEIGHT, 80)
     x = np.linspace(0, 0.75 * d.WIDTH / 2, 9)
     xx, zz = (q.ravel() for q in np.meshgrid(x, z))
     length = np.nanmax(d.SKIN.nose(xx, zz)[:, 1]) - np.nanmin(d.SKIN.tail(xx, zz)[:, 1])
@@ -64,7 +66,7 @@ def tire_points(radius, width):
     return np.concatenate([p, p * [-1, 1, 1]])
 
 
-def tire_clearance(d, cat, end, steer, lift):
+def tire_clearance(d, cat, end, steer, lift, lip=LIP):
     """(distance to the edge of the opening where the tire crosses the skin, distance below the skin elsewhere)."""
     front = end == "front"
     radius, width = d.TIRE_FRONT if front else d.TIRE_REAR
@@ -82,11 +84,37 @@ def tire_clearance(d, cat, end, steer, lift):
     room = arch_radius(t, a, b, n) - np.hypot(q[:, 1] - wy, q[:, 2] - cz)
     x, y, z = q.T
     depth = -d.skin(x, y, z)  # positive = inside the skin
-    crossing = depth < LIP + 0.002
+    crossing = depth < lip + 0.002
     # behind the lip the wheel well has to be hollow; 8 mm of depth keep the tire off the painted sheet
     edge = room[crossing].min() if crossing.any() else np.inf
     outside = room < 0
     return edge, depth[outside].min() if outside.any() else np.inf
+
+
+def drawn_lift(d, cat):
+    """How far the drawn wheels may rise above their place in the design: {"front": [(steering angle in rad, m)...], "rear": ...}.
+
+    The physics lets a wheel travel up to its bump stop. The picture stops where the tire would come within 3 mm of the
+    folded edge of the opening, or within 8 mm of the painted sheet where it fits behind the edge. Camber is not drawn, so it is left out here.
+    """
+    flat = {**cat, "frontCamber": 0, "frontCamberGain": 0, "rearCamber": 0, "rearCamberGain": 0}
+    out = {}
+    for end in ("front", "rear"):
+        if (d.ARCH_FRONT if end == "front" else d.ARCH_REAR) is None:
+            continue  # open wheels
+        rows = []
+        for steer in np.linspace(0, cat["maxSteerAngle"], 5) if end == "front" else (0,):
+            free = lambda h: all(e >= 0.003 and q >= 0.008 for e, q in (tire_clearance(d, flat, end, a, h, FOLDED) for a in {-steer, steer}))
+            lo, hi = 0.0, cat[end + "Bump"]
+            if free(hi):
+                lo = hi
+            elif free(lo):
+                for _ in range(12):
+                    mid = (lo + hi) / 2
+                    lo, hi = (mid, hi) if free(mid) else (lo, mid)
+            rows.append((round(float(np.radians(steer)), 4), round(float(np.floor(lo * 1000) / 1000), 3)))
+        out[end] = rows
+    return out
 
 
 def pedal_gap(d, cat):
@@ -107,6 +135,7 @@ def occupant(d):
     """Room between the driver and the inner lining: head, shoulders, hip."""
     g = d.DRIVER
     ey, ez = g["eye"]
+    skin, body = getattr(d, "skin", d.SKIN.F), getattr(d, "body", d.SKIN.F)  # the hero has one surface for both
     r, top = (0.140, 0.145) if g.get("helmet") else (0.100, 0.115)
     out = {}
     a = np.linspace(0, np.pi, 13)
@@ -120,13 +149,13 @@ def occupant(d):
         out["head below hoop line"] = float((line - head[2]).min())
         out["head in front of hoop"] = float((head[1] - np.array([d.HOOP_Y(min(z, d.HOOP[1])) for z in head[2]])).min() - d.HOOP[2])
     else:
-        out["head to lining"] = float((-d.skin(*head)).min() - ROOF_BUILD)
+        out["head to lining"] = float((-skin(*head)).min() - ROOF_BUILD)
     sy, sz = g["hip"][0] + 0.78 * (ey - g["hip"][0]) - 0.03, g["hip"][1] + 0.70 * (ez - g["hip"][1])
     if g.get("helmet"):  # the cockpit is open, measure to the outer side of the tub
         out["shoulder to side"] = float(d.side_x(sy, 0.50) - g["x"] - 0.23 - 0.03)
     else:
-        out["shoulder to side"] = float(-d.skin(np.array(g["x"] + 0.23), np.array(sy), np.array(sz)) - 0.03)
-    out["hip to side"] = float(-d.body(np.array(g["x"] + 0.20), np.array(g["hip"][0]), np.array(g["hip"][1])) - 0.05) if not g.get("helmet") else float(d.side_x(g["hip"][0], g["hip"][1] + 0.1) - g["x"] - 0.20 - 0.03)
+        out["shoulder to side"] = float(-skin(np.array(g["x"] + 0.23), np.array(sy), np.array(sz)) - 0.03)
+    out["hip to side"] = float(-body(np.array(g["x"] + 0.20), np.array(g["hip"][0]), np.array(g["hip"][1])) - 0.05) if not g.get("helmet") else float(d.side_x(g["hip"][0], g["hip"][1] + 0.1) - g["x"] - 0.20 - 0.03)
     return out
 
 
@@ -197,7 +226,7 @@ def main(names):
         g = pedal_gap(d, cat)
         say(g >= 0.05, f"feet to steered wheel {g * 1000:.0f} mm")
     if len(names) == len(CARS):
-        import yoiyami_design as hero
+        import designs.tsurugane_yoiyami_rs as hero
 
         for k in ("TAIL", "NOSE"):
             assert hasattr(hero, k)

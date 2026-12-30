@@ -1,174 +1,208 @@
-"""Assembly of the Yoiyami RS: part list, materials and pivots for one level of detail."""
+"""Assembly of any car: part list, materials, pivots and merge rules for one level of detail."""
+
+import importlib
 
 import numpy as np
 
-import details as d
-from cabin import COLUMN_TILT, WHEEL_HUB, cabin, cabin_far, doors, steering_wheel
 from carkit.mesh import Quality, join
-from exterior import FRONT_C, SKIN, exterior
-from yoiyami_design import AXLE, TIRE_R, TRACK_F, TRACK_R
-
-HUBS = {
-    "FL": np.array([-TRACK_F / 2, AXLE, TIRE_R]),
-    "FR": np.array([TRACK_F / 2, AXLE, TIRE_R]),
-    "RL": np.array([-TRACK_R / 2, -AXLE, TIRE_R]),
-    "RR": np.array([TRACK_R / 2, -AXLE, TIRE_R]),
-}
-HINGE_R = np.array([0.800, 0.640, 0.55])  # vertical axis in front of the door
-HOOD_HINGE = np.array([0.0, 0.790, 0.860])  # rear edge, x axis
-TRUNK_HINGE = np.array([0.0, -1.640, 0.915])  # front edge, x axis
-
 
 # spacing of the skin mesh, roundness, chamfer limit
 LODS = {0: (0.037, 1.0, 0.0), 1: (0.062, 0.46, 0.032), 2: (0.150, 0.22, 1.0)}
 
 
-FAR_DROP = (
-    "headlight_reflectors", "bumper_rear_trim", "headlight_housing", "intercooler", "plate_text", "badges", "exhaust_tips", "indicator_rear", "indicator_front",
-    *(f"{a}_{s}{b}" for s in "RL" for a, b in (("door", "_handle"), ("door", "_trim"), ("door", "_card"), ("door", "_card_accent"), ("door", "_card_metal"), ("mirror", "_arm"))),
-)
-# The bonnet does not open in the runtime model, so nothing below it is shipped there.
-NEAR_DROP = ("engine_bay", "engine_block", "engine_cover", "engine_pipes", "chassis_metal")
+def tire_sizes(design):
+    """(radius, width) front and rear as they are drawn."""
+    return tuple((s[0], getattr(design, "DRAWN_TIRE_" + end, s[1])) for end, s in (("FRONT", design.TIRE_FRONT), ("REAR", design.TIRE_REAR)))
 
 
-def build(lod=0):
-    """{name: (material, pivot, mesh in car coordinates)}. LOD1 and LOD2 are generated coarser, not decimated."""
-    h, Quality.round, Quality.bevel_from = LODS[lod]
+def same_wheels(design):
+    front, rear = tire_sizes(design)
+    return front == rear and getattr(design, "WHEEL_REAR", None) is None
+
+
+def hubs(design):
+    front, rear = tire_sizes(design)
+    return {
+        "FL": np.array([-design.TRACK_F / 2, design.AXLE, front[0]]),
+        "FR": np.array([design.TRACK_F / 2, design.AXLE, front[0]]),
+        "RL": np.array([-design.TRACK_R / 2, -design.AXLE, rear[0]]),
+        "RR": np.array([design.TRACK_R / 2, -design.AXLE, rear[0]]),
+    }
+
+
+def build(design, lod=0):
+    """{name: (material, pivot, mesh in car coordinates)}. LOD1 and LOD2 are generated coarser, not decimated.
+
+    A design with SPECIAL = "module" is built by that module's build(lod). A design with EXTRA = "module" gets the
+    parts of extra(cutter, lod) on top: {name: (material, pivot, mesh)}, None removes a part of the same name.
+    """
+    h, Quality.round, Quality.bevel_from = {**LODS, **getattr(design, "LODS", {})}[lod]
     Quality.rolled_edges, Quality.far = lod == 0, lod == 2
-    skin, k = exterior(h)
-    out = {}
-    zero = np.zeros(3)
-    left = HINGE_R * [-1, 1, 1]
+    if getattr(design, "SPECIAL", None):
+        return importlib.import_module(design.SPECIAL).build(lod)
+    out = assemble(design, lod, h)
+    return {n: (mat, p, mesh.clean(n)) for n, (mat, p, mesh) in out.items() if mesh is not None and len(mesh.f)}
+
+
+def assemble(design, lod, h):
+    import cabin as room
+    import details as d
+    from exterior import exterior
+
+    skin, c = exterior(design, h)
+    out, zero, far = {}, np.zeros(3), lod == 2
+    pivots = {k: np.array(v, float) for k, v in design.PIVOTS.items()}
+    pivots |= {k[:-1] + "L": v * [-1, 1, 1] for k, v in pivots.items() if k.endswith("_R")}
 
     def add(name, material, mesh, pivot=zero):
+        if mesh is None or not len(mesh.f):
+            return
+        if name in out:
+            material, pivot, old = out[name]
+            mesh = join([old, mesh])
         out[name] = (material, np.asarray(pivot, float), mesh)
 
-    pivots = {"door_R": HINGE_R, "door_L": left, "glass_door_R": HINGE_R, "glass_door_L": left, "hood": HOOD_HINGE, "trunk": TRUNK_HINGE}
-    pivots["bumper_front"] = np.array([0, 1.95, 0.40])
-    pivots["bumper_rear"] = np.array([0, -2.05, 0.45])
-    for name, (material, mesh) in skin.items():
-        add(name, material, mesh, pivots.get(name, zero))
+    def owner(name):
+        """Moving part that a small part belongs to."""
+        return next((q for q in sorted(pivots, key=len, reverse=True) if name.replace("glass_", "").startswith(q)), None)
 
-    # aero, openings
-    add("aero_trim", "black_trim", d.aero(k, h))
-    liner, cooler = d.grille(k, h)
-    add("bumper_front_grille", "black_trim", liner, pivots["bumper_front"])
-    add("bumper_rear_trim", "black_trim", join([d.rear_vent_liner(), d.plate_recess()]), pivots["bumper_rear"])
-    add("intercooler", "metal_dark", cooler)
-    trim_mat, _, trim = out["body_trim"]
-    add("body_trim", trim_mat, join([trim, d.louvres(h), d.wipers()]))
-    add("spoiler", "black_trim", d.spoiler(), TRUNK_HINGE)
+    def both(stem, material, mesh, name="door_R"):
+        """Right and left copy, moving with the door."""
+        for side, m in (("R", mesh), ("L", mesh.mirror())):
+            door = name[:-1] + side
+            add(f"{door}_{stem}", material, m, pivots.get(door, zero))
+
+    for name, (material, mesh) in skin.items():
+        add(name, material, mesh, pivots.get(owner(name), zero))
 
     # lamps
-    lamp = d.headlamps()
-    add("headlight_lamps", "light_front", lamp["light"])
-    add("headlight_reflectors", "chrome", lamp["chrome"])
-    add("headlight_housing", "black_trim", join([out["headlight_housing"][2], lamp["dark"]]))
-    add("indicator_front", "light_indicator", lamp["amber"])
-    tail = d.tail_lamps(h)
-    add("taillight", "light_rear", tail["red"])
-    add("indicator_rear", "light_indicator", tail["amber"])
-    add("reverse_light", "plate", tail["white"])
+    nested = {n for q in c.names(*d.LAMP_KINDS) for n in d.inner_lamps(c, q)}
+    for name in c.names(*d.LAMP_KINDS, "plate"):
+        if name not in c.closed or name.startswith("plate"):
+            continue
+        kind = c.kind[name]
+        make = d.small_lamp if name in nested or kind in ("light_indicator", "plate") else d.headlamp if kind == "light_front" else d.tail_lamp
+        if far and name in nested:
+            continue
+        for stem, mesh in make(c, name).items():
+            material = {"frame": "black_trim", "glass": "glass", "chrome": "chrome", "light": kind}[stem]
+            add(name if stem == "light" else f"{name}_{stem}", material, mesh.both())
 
-    # mirrors and handles
-    m = d.mirror_right()
-    cup, bar = d.handle(k)
-    dark, accent, chrome = doors(k)
-    for side, flip, hinge in (("R", False, HINGE_R), ("L", True, left)):
-        f = (lambda q: q.mirror()) if flip else (lambda q: q)
-        root = m["root"] * ([-1, 1, 1] if flip else [1, 1, 1])
-        add(f"mirror_{side}", "paint", f(m["shell"]), root)
-        add(f"mirror_{side}_glass", "chrome", f(m["glass"]), root)
-        add(f"mirror_{side}_arm", "black_trim", f(m["arm"]), root)
-        add(f"door_{side}_handle", "paint", f(bar), hinge)
-        add(f"door_{side}_trim", "black_trim", f(cup), hinge)
-        add(f"door_{side}_card", "interior_dark", f(join(dark)), hinge)
-        add(f"door_{side}_card_accent", "interior_accent", f(join(accent)), hinge)
-        add(f"door_{side}_card_metal", "chrome", f(join(chrome)), hinge)
+    # black and bright trim
+    for name in c.names("black_trim"):
+        if name.startswith("bumper"):
+            continue
+        if name.startswith("handle"):
+            if not far:
+                y = c.at(name)[0][1]
+                door = min((n for n in c.names("gap") if n.startswith("door")), key=lambda n: abs(np.mean([p[:, 1].mean() for p in c.closed[n]]) - y))
+                both("handle", "black_trim", d.handles(c, name), door)
+        elif name in getattr(design, "OVERLAYS", ()):
+            for door, mesh in c.overlay(name, 0.006, h * 1.4, 0.004).items():
+                if door:
+                    both(name, "black_trim", mesh, door)
+                else:
+                    add(name, "black_trim", mesh.both())
+        else:
+            add(name, "black_trim", d.slot(c, name))
+    if not far:
+        for name in c.names("chrome"):
+            add(name, "chrome", d.badge(c, name))
+        white, black = d.plates(c, design.PLATE_TEXT)
+        add("plates", "plate", white)
+        add("plate_text", "black_trim", black)
+    else:
+        add("plates", "plate", d.plates(c, design.PLATE_TEXT)[0])
+    add("wipers", "black_trim", d.wipers(c))
+
+    shell, glass, foot, root = d.mirror_box(c, design.MIRROR[:3], design.MIRROR[3])
+    for side, sign in (("R", 1), ("L", -1)):
+        f = (lambda q: q) if sign > 0 else (lambda q: q.mirror())
+        add(f"mirror_{side}", getattr(design, "MIRROR_KIND", "paint"), f(shell), root * [sign, 1, 1])
+        add(f"mirror_{side}_glass", "chrome", f(glass), root * [sign, 1, 1])
+        if not far:
+            add(f"mirror_{side}_arm", "black_trim", f(foot), root * [sign, 1, 1])
 
     # wheels
-    far = lod == 2
-    tire, rim, disc, cal = d.tire(72 if far else 48, grooves=lod == 0), d.rim_far() if far else d.rim(detail=lod == 0), d.disc(), d.caliper()
-    for name, hub in HUBS.items():
-        is_left = name[1] == "L"
-        f = (lambda q: q.mirror()) if is_left else (lambda q: q)
-        place = lambda q: f(q).move(*hub)
-        add(f"wheel_{name}_tire", "rubber", place(tire), hub)
-        add(f"wheel_{name}_rim", "rim", place(rim), hub)
-        if far:
-            continue
-        add(f"wheel_{name}_disc", "brake_disc", place(disc), hub)
-        add(f"caliper_{name}", "caliper", place(cal if name[0] == "F" else cal.rotate((1, 0, 0), 0)), hub)
-
-    # plates, badges, exhaust
-    white, black = d.plates()
-    add("plates", "plate", white)
-    add("plate_text", "black_trim", black)
-    add("badges", "chrome", d.badges())
-    tips, core = d.exhaust()
-    add("exhaust_tips", "chrome", tips)
+    sizes = tire_sizes(design)
+    sets = [d.wheel(sizes[0], design.WHEEL, 72 if far else 48)]
+    sets.append(sets[0] if same_wheels(design) else d.wheel(sizes[1], getattr(design, "WHEEL_REAR", None) or design.WHEEL, 72 if far else 48))
+    for name, hub in hubs(design).items():
+        for stem, material, mesh in zip(("tire", "rim", "disc"), ("rubber", "rim", "brake_disc" if design.WHEEL.get("spokes") else "metal_dark"), sets[name[0] == "R"]):
+            if mesh is not None:
+                add(f"wheel_{name}_{stem}", material, (mesh.mirror() if name[1] == "L" else mesh).move(*hub), hub)
+        if not far and design.WHEEL.get("spokes"):  # a closed disc hides the caliper
+            cal = d.caliper(design.WHEEL["rim"] * hub[2] * 0.74)
+            add(f"caliper_{name}", "caliper", (cal.mirror() if name[1] == "L" else cal).move(*hub), hub)
 
     if far:
-        add("interior", "interior_dark", cabin_far())
-        add("underbody", "black_trim", d.rbox((1.0, 3.9, 0.02), (0, 0, 0.17)))
-        for name in FAR_DROP:
-            out.pop(name)
-        return {n: (mat, p, mesh.clean(n)) for n, (mat, p, mesh) in out.items()}
-
-    # structure
-    add("arch_liners", "interior_dark", d.wheel_wells())
-    under, metal = d.underbody()
-    add("underbody", "black_trim", join([under, core]))
-    add("chassis_metal", "metal_dark", metal)
-    bay = d.engine_bay()
-    add("engine_bay", "black_trim", bay["dark"])
-    add("engine_block", "metal_dark", bay["metal"])
-    add("engine_cover", "interior_accent", bay["accent"])
-    add("engine_pipes", "chrome", bay["chrome"])
-
-    # cabin
-    for name, (material, mesh) in cabin(k).items():
-        add(name, material, mesh)
-    dark, accent, metal = steering_wheel()
-    add("steering_wheel", "interior_dark", dark.move(*WHEEL_HUB), WHEEL_HUB)
-    add("steering_wheel_accent", "interior_accent", accent.move(*WHEEL_HUB), WHEEL_HUB)
-    add("steering_wheel_metal", "chrome", metal.move(*WHEEL_HUB), WHEEL_HUB)
-    if lod == 1:
-        for name in NEAR_DROP:
-            out.pop(name)
-    return {n: (mat, p, mesh.clean(n)) for n, (mat, p, mesh) in out.items()}
+        add("interior", "interior_dark", room.cabin_far(design))
+        add("underbody", "black_trim", d.underbody(design)[0])
+    else:
+        tips, core = d.exhaust(design)
+        add("exhaust_tips", "chrome", tips)
+        add("arch_liners", "interior_dark", d.wheel_wells(c))
+        black, metal = d.underbody(design)
+        add("underbody", "black_trim", join([black, core]))
+        if lod == 0:
+            add("chassis_metal", "metal_dark", metal)
+        for name, (material, mesh) in room.cabin(c).items():
+            add(name, material, mesh)
+        for name in c.names("gap"):
+            if name.startswith("door"):
+                for stem, material, meshes in zip(("card", "card_accent", "card_metal"), ("interior_dark", "interior_accent", "chrome"), room.door_card(c, name)):
+                    both(stem, material, join(meshes), name)
+        dark, metal = room.steering_wheel(design)
+        hub = np.array([design.DRIVER["x"], *design.DRIVER["steering_wheel"]])
+        add("steering_wheel", "interior_dark", dark.move(*hub), hub)
+        add("steering_wheel_metal", "chrome", metal.move(*hub), hub)
+    if getattr(design, "EXTRA", None):
+        for name, part in importlib.import_module(design.EXTRA).extra(c, lod).items():
+            out.pop(name, None)
+            if part is not None:
+                out[name] = part
+    return out
 
 
-# Painted panels stay separate so damage can bend them; everything else is merged by material to save draw calls.
-MERGE = {
-    "mirror_R": "door_R", "mirror_L": "door_L", "door_R_handle": "door_R", "door_L_handle": "door_L",
-    "glass_windshield": "glass", "glass_rear": "glass", "glass_quarter": "glass", "headlight_glass": "glass",
-    "glass_door_R": "glass", "glass_door_L": "glass",
-}
+# Painted panels and bumpers stay separate so damage can bend them; everything else is merged by material to save draw calls.
+KEEP = ("bumper_front", "bumper_rear")
 BY_MATERIAL = {
     "black_trim": "trim", "chrome": "chrome", "interior_dark": "interior", "interior_accent": "interior_accent", "metal_dark": "metal",
     "plate": "plates", "seat_fabric": "seats", "light_front": "light_front", "light_rear": "light_rear", "light_indicator": "light_indicator",
+    "glass": "glass",
 }
 
 
-def merged(parts, shared_wheel):
-    """Runtime part list. shared_wheel: one wheel around its hub instead of four."""
-    groups = {}
+def target_of(name, material, parts):
+    """Runtime part that a detailed part goes into."""
+    if name.startswith("steering_wheel_accent"):
+        return "interior_accent"
+    if name.startswith("steering_wheel_metal"):
+        return "chrome"
+    if name.startswith(("wheel_", "caliper_", "steering_wheel")) or name in KEEP:
+        return name
+    if material != "paint":
+        return BY_MATERIAL[material]
+    if name.startswith("mirror_"):
+        return "door" + name[6:8]
+    # painted handles and flaps move with the longest panel name they start with
+    return next((p for p in sorted(parts, key=len, reverse=True) if p != name and name.startswith(p + "_") and parts[p][0] == "paint" and p.startswith(("door", "side"))), name)
+
+
+def merged(design, parts, shared_wheel):
+    """Runtime part list. shared_wheel: one wheel around its hub instead of four, or one per axle if they differ."""
+    groups, hub_of = {}, hubs(design)
+    single = same_wheels(design)
     for name, (material, pivot, mesh) in parts.items():
         if name.startswith("wheel_") and shared_wheel:
-            if not name.startswith("wheel_FR"):
+            corner = name[6:8]
+            if corner != "FR" and (single or corner != "RR"):
                 continue
-            hub = HUBS["FR"]
-            groups["wheel" + name[8:]] = [material, np.array([0, 0, TIRE_R]), [mesh.move(-hub[0], -hub[1], 0)]]
+            hub = hub_of[corner]
+            stem = "wheel" if single else "wheel_front" if corner == "FR" else "wheel_rear"
+            groups[stem + name[8:]] = [material, np.array([0, 0, hub[2]]), [mesh.move(-hub[0], -hub[1], 0)]]
             continue
-        if name.startswith("steering_wheel_accent"):
-            target = "interior_accent"
-        elif name.startswith("steering_wheel_metal"):
-            target = "chrome"
-        elif name.startswith(("wheel_", "caliper_", "steering_wheel")):
-            target = name
-        else:
-            target = MERGE.get(name) or (name if material in ("paint", "glass") else BY_MATERIAL[material])
+        target = target_of(name, material, parts)
         if target not in groups:
             keep = target == name or target.startswith("door_")
             home = parts[target][1] if keep and target in parts else np.zeros(3)

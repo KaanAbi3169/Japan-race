@@ -120,7 +120,8 @@ function MeshCodec.decode(part: Part, data: buffer): Geometry
 end
 
 export type WheelRole = {
-	corner: number, -- 1 FL, 2 FR, 3 RL, 4 RR; 0 = one shared wheel, to be placed at all corners
+	corner: number, -- 1 FL, 2 FR, 3 RL, 4 RR; 0 = one shared wheel, to be placed at several corners
+	axle: number?, -- of a shared wheel: 1 front, 2 rear, nil = both
 	spins: boolean, -- false: steers and travels with the wheel but does not rotate (caliper)
 }
 
@@ -128,7 +129,8 @@ local CORNERS: { { string } } = { { "fl", "1" }, { "fr", "2" }, { "rl", "3" }, {
 
 --[[
 	nil = body part. A wheel part contains wheel/tire/tyre/rim/disc/caliper/hub in its name; the
-	corner comes from a token fl/fr/rl/rr, otherwise from the pivot, otherwise it is shared.
+	corner comes from a token fl/fr/rl/rr, otherwise from the pivot, otherwise it is shared: by the
+	axle that a token front/rear names (`wheel_rear_tire`), or by all four corners.
 ]]
 function MeshCodec.wheelRole(name: string, pivot: vector): WheelRole?
 	local tokens: { [string]: boolean } = {}
@@ -159,7 +161,42 @@ function MeshCodec.wheelRole(name: string, pivot: vector): WheelRole?
 	if math.abs(pivot.x) > 0.3 and math.abs(pivot.z) > 0.3 then
 		return { corner = (if pivot.z < 0 then 1 else 3) + (if pivot.x > 0 then 1 else 0), spins = not fixed }
 	end
-	return { corner = 0, spins = not fixed }
+	local axle = if tokens.front then 1 elseif tokens.rear then 2 else nil
+	return { corner = 0, axle = axle, spins = not fixed }
+end
+
+-- The corners of a shared wheel
+function MeshCodec.corners(role: WheelRole): (number, number)
+	if role.corner > 0 then
+		return role.corner, role.corner
+	elseif role.axle then
+		return role.axle * 2 - 1, role.axle * 2
+	end
+	return 1, 4
+end
+
+-- Rows { steering angle in rad, m }, rising angles: how far a drawn wheel may rise above its designed place.
+export type WheelRoom = { { number } }
+
+--[[
+	The physics lets a wheel travel to its bump stop, where some tires stand beyond the wheel opening. Only the picture
+	is limited: at most the room of the design at this steering angle, never below the designed place. nil = no limit.
+]]
+function MeshCodec.wheelLift(room: WheelRoom?, steer: number, lift: number): number
+	if not room or #room == 0 or lift <= 0 then
+		return lift
+	end
+	local angle = math.abs(steer)
+	local limit = room[#room][2]
+	for i, row in room do
+		if angle <= row[1] then
+			local before = room[i - 1]
+			local share = if before then (angle - before[1]) / (row[1] - before[1]) else 1
+			limit = if before then before[2] + (row[2] - before[2]) * share else row[2]
+			break
+		end
+	end
+	return math.min(lift, limit)
 end
 
 return table.freeze(MeshCodec)

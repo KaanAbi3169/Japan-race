@@ -172,6 +172,89 @@ T.test("wheel parts are recognised by name or position", function()
 	T.equal(role("trim_rear", 0, 2), "body")
 end)
 
+T.test("a shared wheel belongs to one axle or to both", function()
+	local function role(name: string, x: number?, z: number?): string
+		local r = assert(MeshCodec.wheelRole(name, vector.create(x or 0, 0.3, z or 0)))
+		local first, last = MeshCodec.corners(r)
+		return `{first}-{last}`
+	end
+	T.equal(role("wheel_tire"), "1-4")
+	T.equal(role("wheel_front_tire"), "1-2")
+	T.equal(role("wheel_rear_disc"), "3-4")
+	T.equal(role("wheel_RL_rim"), "3-3") -- the names from before still win
+	T.equal(role("front_rim", 0.75, 1.2), "4-4")
+	T.equal(MeshCodec.wheelRole("bumper_front", vector.create(0, 0.4, -2)), nil)
+	T.equal(MeshCodec.wheelRole("door_rear_R", vector.create(0.8, 0.5, 0.3)), nil)
+end)
+
+T.test("a wheel is drawn no higher than the opening allows", function()
+	local room = { { 0, 0.08 }, { 0.2, 0.05 }, { 0.6, 0.04 } }
+	T.near(MeshCodec.wheelLift(room, 0, 0.09), 0.08, 1e-9)
+	T.near(MeshCodec.wheelLift(room, 0.1, 0.09), 0.065, 1e-9)
+	T.near(MeshCodec.wheelLift(room, -0.1, 0.09), 0.065, 1e-9)
+	T.near(MeshCodec.wheelLift(room, 0.9, 0.09), 0.04, 1e-9) -- beyond the last angle
+	T.near(MeshCodec.wheelLift(room, 0.6, 0.03), 0.03, 1e-9) -- free movement is not touched
+	T.near(MeshCodec.wheelLift(room, 0.6, -0.1), -0.1, 1e-9) -- droop neither
+	T.near(MeshCodec.wheelLift({ { 0, 0.07 } }, 0.3, 0.09), 0.07, 1e-9)
+	T.near(MeshCodec.wheelLift(nil, 0.3, 0.09), 0.09, 1e-9)
+	T.near(MeshCodec.wheelLift({}, 0.3, 0.09), 0.09, 1e-9)
+end)
+
+-- Generated modules: contract, names of the design sheets, wheel room against the bump stops of the physics.
+for _, id in { "tsurugane_yoiyami_rs", "kobune_hiyori_1600" } do
+	T.test(`{id}: mesh modules fit the car`, function()
+		local manifest = (require :: any)(`../src/roblox/meshes/{id}`)
+		local car: any = (require :: any)(`../src/vehicles/catalog/{id}`)
+		T.equal(manifest.vehicle, id)
+		local names: { [string]: any } = {}
+		for _, part in manifest.parts do
+			names[part.name] = part
+		end
+		for _, name in
+			{ "body", "door_R", "door_L", "hood", "trunk", "bumper_front", "bumper_rear", "glass", "steering_wheel" }
+		do
+			T.truthy(names[name], name)
+		end
+		T.equal(names.door_rear_R ~= nil, id == "kobune_hiyori_1600")
+		for name, part in names do
+			local side = string.match(name, "^door_.*([RL])$")
+			if side then
+				-- hinges at the front edge: the rear doors behind the front ones, left and right mirrored
+				local sign = if side == "R" then 1 else -1
+				T.truthy(part.pivot.x * sign > 0.6, `{name} turns on its own side`)
+				local other = names[string.sub(name, 1, -2) .. (if side == "R" then "L" else "R")]
+				T.near(other.pivot.x, -part.pivot.x, 1e-6)
+				T.near(other.pivot.z, part.pivot.z, 1e-6)
+				if string.find(name, "rear") then
+					T.truthy(part.pivot.z > names[`door_{side}`].pivot.z + 0.8, `{name} hangs on the middle pillar`)
+				end
+			end
+		end
+		for i, axle in { "front", "rear" } do
+			local rows = manifest.wheelRoom[axle]
+			local suspension = if i == 1 then car.frontSuspension else car.rearSuspension
+			local share = if i == 1 then car.frontWeight else 1 - car.frontWeight
+			local bump = suspension.travel - car.mass * 9.81 * share / 2 / suspension.springRate
+			for k, row in rows do
+				T.truthy(row[2] >= 0 and row[2] <= bump + 1e-3, `{axle} {row[2]} of {bump} m`)
+				T.truthy(k == 1 or row[1] > rows[k - 1][1], "angles rise")
+			end
+			T.truthy(i == 2 or math.abs(rows[#rows][1] - car.maxSteerAngle) < 1e-3, "covers the full lock")
+		end
+	end)
+end
+
+T.test("the saloon brings the first colour of its design", function()
+	local manifest = (require :: any)("../src/roblox/meshes/kobune_hiyori_1600")
+	T.equal(table.concat(manifest.colors.paint, " "), "230 227 214") -- Ferry White, #E6E3D6
+	for material, rgb in manifest.colors do
+		T.equal(#rgb, 3, material)
+		for _, value in rgb do
+			T.truthy(value >= 0 and value <= 255 and value % 1 == 0, material)
+		end
+	end
+end)
+
 T.test("deadzone rescales without a jump and keeps the sign", function()
 	T.equal(InputLogic.axis(0.1, 0.12, 1), 0)
 	T.near(InputLogic.axis(0.121, 0.12, 1), 0, 0.002)

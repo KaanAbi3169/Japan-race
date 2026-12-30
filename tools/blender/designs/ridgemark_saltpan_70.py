@@ -4,7 +4,7 @@ import numpy as np
 
 from .kit import Skin, Spline, bump, cabin, flare, hull, ridge, smin, step
 
-ID = "ridgemark_saltpan_70"
+ID, NAME = "ridgemark_saltpan_70", "Ridgemark Saltpan 7.0"
 WHEELBASE, TRACK_F, TRACK_R = 2.76, 1.60, 1.62
 TIRE_FRONT, TIRE_REAR = (0.345, 0.255), (0.345, 0.305)
 DRAWN_TIRE_REAR = 0.292  # see the sheet: 305 mm on this track stand outside the catalogue width

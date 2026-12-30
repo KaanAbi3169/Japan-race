@@ -65,7 +65,7 @@ local function phone(rig: any, name: string, id: number, more: any?): any
 		(config :: any)[key] = v
 	end
 	if not config.fresh then
-		seed(rig, id, CAR, 1_000_000, config.edit)
+		seed(rig, id, config.car or CAR, 1_000_000, config.edit)
 	end
 	return rig:join(name, id, config)
 end
@@ -1047,26 +1047,30 @@ scenario("meshes", function(place)
 	noErrors(rig)
 end)
 
-scenario("real meshes", function(place)
+-- The generated body of a car: found by its id, complete, of the right size and colour, wheels at their hubs.
+local function realMeshes(place: any, id: string)
 	local rig = start(place)
-	local client = phone(rig, "phone", 101)
+	local client = phone(rig, "phone", 101, { car = id })
 	ready(rig, client)
 	rig:run(2)
 	local meshes = client.peer.game.ReplicatedStorage.Redline.roblox:FindFirstChild("meshes")
-	local module = meshes and meshes:FindFirstChild(CAR)
+	local module = meshes and meshes:FindFirstChild(id)
 	if not module then
 		print("  skip no generated meshes in src/roblox/meshes")
 		return
 	end
 	local manifest = client.peer:require(client.peer.game, module)
 	local shown, car = {}, rig:car(client)
+	local spec = client.peer:require(client.peer.game, `@game/ReplicatedStorage/Redline/vehicles/catalog/{id}`)
+	local paint
 	local low, high = vector.one * math.huge, vector.one * -math.huge
-	for _, part in client.peer.workspace:FindFirstChild(`Visual_{CAR}`):GetChildren() do
+	for _, part in client.peer.workspace:FindFirstChild(`Visual_{id}`):GetChildren() do
 		if part:IsA("MeshPart") then
 			local offset = (part.Position * 0.28) - car.p
 			local at = vector.create(vector.dot(offset, car.right), offset.y, vector.dot(offset, car.ahead))
 			shown[part.Name] = shown[part.Name] or {}
 			table.insert(shown[part.Name], at)
+			paint = if part.Name == "body" then part.Color else paint
 			local half = part.Size * 0.14
 			half = vector.create(half.x, half.y, half.z)
 			low, high = vector.min(low, at - half), vector.max(high, at + half)
@@ -1092,10 +1096,72 @@ scenario("real meshes", function(place)
 		`{f(size.x)} x {f(size.y)} x {f(size.z)} m`
 	)
 	check("stands on the road", near(low.y + car.p.y, 0, 0.05), `lowest point at {f(low.y + car.p.y, 3)} m`)
+	local tires = shown.wheel_tire or {}
+	check("four wheels from one shared wheel", #tires == 4, #tires)
+	local worst = 0
+	for _, at in tires do
+		local track = if at.z > 0 then spec.trackFront else spec.trackRear
+		worst = math.max(worst, math.abs(math.abs(at.x) - track / 2))
+	end
+	check("wheels stand on their track", worst < 0.02, `{f(worst * 1000, 1)} mm off`)
+	local wanted = manifest.colors and manifest.colors.paint
+	local color = wanted and place.G.Color3.fromRGB(wanted[1], wanted[2], wanted[3])
+	check(
+		"paint of the design",
+		if id == "kobune_hiyori_1600" then color and paint == color else not color,
+		tostring(paint)
+	)
+	local doors = 0
+	for name in shown do
+		doors += if string.find(name, "^door_") then 1 else 0
+	end
+	check("doors", doors == (if id == "kobune_hiyori_1600" then 4 else 2), doors)
 	local front, left = shown.bumper_front, shown.door_L
 	check("front bumper is in front", front and front[1].z > 1, front and f(front[1].z))
 	check("left door is on the left", left and left[1].x < -0.5, left and f(left[1].x))
+
+	-- Bump stops reach farther than the wheel openings: the picture of the wheel stops at the opening.
+	local peer = client.peer
+	local CarModel = peer:require(peer.game, "@game/ReplicatedStorage/Redline/roblox/CarModel")
+	local root, visual = peer:create("Part"), nil
+	root.Anchored = true
+	root.Parent = peer.workspace
+	peer:resume(coroutine.create(function()
+		visual = CarModel.new(root, spec, id)
+	end))
+	peer:flush()
+	rig:run(1)
+	local function rise(corner: number, lift: number, steer: number): number
+		local function height(up: number): number
+			visual.wheels[corner].compression = visual.staticCompression[corner] + up
+			visual.wheels[corner].steer = steer
+			peer:resume(coroutine.create(function()
+				visual:update()
+			end))
+			for _, piece in visual._pieces do
+				if piece.corner == corner and string.find(piece.part.Name, "_tire$") then
+					return piece.part.Position.y * 0.28
+				end
+			end
+			return 0 / 0
+		end
+		return height(lift) - height(0)
+	end
+	local rows = manifest.wheelRoom.front
+	local straight, turned = rows[1][2], rows[#rows]
+	check("small bump is drawn as it is", near(rise(2, 0.02, 0), 0.02, 1e-4))
+	check("full bump stops at the opening", near(rise(2, 0.2, 0), straight, 1e-4), `{f(straight * 1000, 0)} mm`)
+	check("full lock too", near(rise(1, 0.2, turned[1]), turned[2], 1e-4), `{f(turned[2] * 1000, 0)} mm`)
+	check("a hanging wheel is not touched", near(rise(3, -0.05, 0), -0.05, 1e-4))
 	noErrors(rig)
+end
+
+scenario("real meshes", function(place)
+	realMeshes(place, CAR)
+end)
+
+scenario("starter saloon", function(place)
+	realMeshes(place, "kobune_hiyori_1600")
 end)
 
 -- Dents ------------------------------------------------------------------------------------------

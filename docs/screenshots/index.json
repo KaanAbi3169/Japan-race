@@ -132,7 +132,7 @@
 			"file": "cars_sheets.webp",
 			"area": "Autos",
 			"title": "Entwürfe der sechs neuen Autos",
-			"text": "Tomari, Hiyori 1600, Saltpan 7.0, Markgraf V8, Falcetta und Isoshigi. Zeichnungen, noch keine 3D-Modelle.",
+			"text": "Tomari, Hiyori 1600, Saltpan 7.0, Markgraf V8, Falcetta und Isoshigi. Nur der Hiyori ist schon als 3D-Modell gebaut.",
 			"state": "Entwurf unabhängig geprüft",
 			"time": "2026-12-30T18:11:38Z"
 		},
@@ -145,10 +145,42 @@
 			"time": "2026-12-30T18:11:38Z"
 		},
 		{
+			"file": "hiyori_front34.webp",
+			"area": "Autos",
+			"title": "Kobune Hiyori 1600",
+			"text": "Das Startauto, jetzt als ausgearbeitetes 3D-Modell mit vier Türen.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-30T23:50:00Z"
+		},
+		{
+			"file": "hiyori_rear34.webp",
+			"area": "Autos",
+			"title": "Hiyori 1600 von hinten",
+			"text": "Abfallendes Heck und dreifarbige Rückleuchten.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-30T23:50:00Z"
+		},
+		{
+			"file": "hiyori_side.webp",
+			"area": "Autos",
+			"title": "Hiyori 1600 von der Seite",
+			"text": "Die Wellenlinie ist das Erkennungszeichen der Marke Kobune.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-30T23:50:00Z"
+		},
+		{
+			"file": "hiyori_cockpit.webp",
+			"area": "Autos",
+			"title": "Cockpit des Hiyori 1600",
+			"text": "Einfacher Innenraum. Die ausgearbeitete Fassung kommt noch.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-30T23:50:00Z"
+		},
+		{
 			"file": "car_front.webp",
 			"area": "Autos",
 			"title": "Tsurugane Yoiyami RS",
-			"text": "Das erste ausgearbeitete Auto, eigenes Design ohne echte Marke. Die anderen Autos haben noch einfache Kastenformen.",
+			"text": "Das erste ausgearbeitete Auto, eigenes Design ohne echte Marke. Fünf weitere Autos haben noch einfache Kastenformen.",
 			"state": "3D-Modell fertig",
 			"time": "2026-12-30T00:11:51Z"
 		},

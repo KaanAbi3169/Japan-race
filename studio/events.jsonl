@@ -143,3 +143,6 @@
 {"time": "2026-12-30T17:22:00Z", "agent": "automotive-design-director", "roles": ["RJ-025"], "task": "T-04-02", "event": "handed_over", "note": "design sheets, number files and drawings for all seven cars"}
 {"time": "2026-12-30T17:26:00Z", "agent": "creative-director", "roles": ["RJ-004"], "task": "T-04-02", "event": "rejected", "note": "names of real vehicles, resemblances of four cars, black parts missing"}
 {"time": "2026-12-30T18:11:38Z", "agent": "creative-director", "roles": ["RJ-004"], "task": "T-04-02", "event": "accepted", "note": "second look: all findings fixed; four cars renamed"}
+{"time": "2026-12-30T18:14:00Z", "agent": "blender-automation-engineer", "roles": ["RJ-029"], "task": "T-04-11", "event": "started", "note": "generator for all bodies, first the Hiyori 1600"}
+{"time": "2026-12-30T21:12:00Z", "agent": "asset-topology-inspector", "roles": ["RJ-087"], "task": "T-04-11", "event": "rejected", "note": "hole in both A-pillars, blind validator, wavy rear pillar, paint strip at the screen"}
+{"time": "2026-12-30T23:48:00Z", "agent": "asset-topology-inspector", "roles": ["RJ-087"], "task": "T-04-11", "event": "reviewed", "note": "generator and Hiyori 1600: all findings fixed; five cars to go"}

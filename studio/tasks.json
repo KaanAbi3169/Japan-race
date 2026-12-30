@@ -1235,8 +1235,11 @@
    "acceptance": [
     "Each car passes the same model, data and drive checks."
    ],
-   "status": "planned",
-   "evidence": [],
+   "status": "in_progress",
+   "evidence": [
+    "tools/blender/build.py",
+    "assets/manifests/kobune_hiyori_1600.json"
+   ],
    "blocker": null,
    "acceptedBy": null
   },

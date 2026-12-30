@@ -119,7 +119,11 @@ Blender exports GLB for the regular import path and also chunked Luau modules so
 through `EditableMesh` without any uploaded asset.
 
 * Frame: X right, Y up, -Z forward, metres. Origin: ground plane, midway between the axles.
-* `init.luau` returns `{ version = 1, vehicle = id, parts = { Part... } }`
+* `init.luau` returns `{ version = 1, vehicle = id, parts = { Part... }, wheelRoom = ..., colors = ... }`. The last two are optional:
+  `wheelRoom = { front = { { steering angle in rad, m }... }, rear = ... }` limits how far a wheel is **drawn** above its place;
+  `colors = { material = { r, g, b } }` replaces the colour of a material for this car.
+* Wheels: `wheel_<part>` is one right-hand wheel for all corners, `wheel_front_<part>` and `wheel_rear_<part>` one per axle,
+  `wheel_FL_<part>` ... one for a corner. Shared wheels are modelled around their own pivot.
 * `Part = { name, material, pivot = {x,y,z}, vertices = n, triangles = n, chunks = { "chunk module name", ... } }`
 * Every chunk module returns a base64 string (< 190 000 characters). Concatenated and decoded they form, little-endian:
   `positions i16*3` (unit 0.1 mm, relative to pivot), `normals i8*3` (/127), `uvs u16*2` (/65535), `indices u16*3` (0-based). A part reaches at most 3.27 m from its pivot.

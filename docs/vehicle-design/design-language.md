@@ -2,7 +2,7 @@
 
 Binding for every body. Data: `src/vehicles/Manufacturers.luau`. Numbers per car: `tools/blender/designs/<id>.py`, sheets: `cars/<id>.md`.
 **The `.py` file is binding** for lamp centres, window outlines, shut lines and wheel arm widths; the sheet explains, the picture is drawn from the file.
-State: drawn and checked by numbers. No body except the Yoiyami RS is modelled. NOT RUN IN STUDIO.
+State: drawn and checked by numbers. Modelled so far: Yoiyami RS, Hiyori 1600. NOT RUN IN STUDIO.
 
 ![all seven cars](cars/lineup.webp)
 
@@ -76,8 +76,8 @@ Also forbidden: real slogans, model numbers of real cars, tire lettering, racing
 | `side_R`, `side_L` | Isoshigi: outer skins of the tub instead of doors (new names) |
 | `glass`, `trim`, `chrome`, `metal`, `plates`, `light_front`, `light_rear`, `light_indicator`, `interior`, `interior_accent`, `seats`, `steering_wheel` | all; merged by material |
 | `wheel_tire`, `wheel_rim`, `wheel_disc` | one shared wheel, only for cars with equal tires: Yoiyami, Tomari, Hiyori |
-| `wheel_FL_tire` ... `wheel_RR_disc` | Saltpan, Markgraf, Falcetta, Isoshigi: front and rear tires differ |
-| `caliper_FL` ... `caliper_RR` | all |
+| `wheel_front_tire` ... `wheel_rear_disc` | Saltpan, Markgraf, Falcetta, Isoshigi: front and rear tires differ, one shared wheel per axle |
+| `caliper_FL` ... `caliper_RR` | all with open wheels; behind a closed steel disc nothing is built |
 
 * **Names with a meaning.** A part whose name contains wheel, tire, rim, disc, hub or caliper is moved with a wheel (`MeshCodec.wheelRole`). Never use these words for body parts.
 * **Dents.** The people box takes 68 % of the half width; a door needs its own depth outside that. Edges longer than 25 cm are split at runtime, so put vertices along sills and rails.
@@ -85,11 +85,10 @@ Also forbidden: real slogans, model numbers of real cars, tire lettering, racing
 * **Doors** need a front shut line behind the front wheel opening; the hinge lies 5 to 8 cm inside the skin.
 * **Tires.** `check.py` turns and lifts the wheel. Wheel wells must be hollow up to 10 mm below the skin above the wheel.
   Passed: full lock with 20 mm of lift, and full lift with up to 8 deg of steering. Full lock **and** full lift together does not fit on the Tomari
-  (free up to 68 of 94 mm), Markgraf (56 of 74) and Hiyori (78 of 83). Bigger openings would look wrong; the picture of the wheel should be limited there.
+  (free up to 68 of 94 mm), Markgraf (56 of 74) and Hiyori (78 of 83). Bigger openings would look wrong; the game limits the picture of the wheel there (`wheelRoom` in the mesh modules).
 * **Limits** 20 000 triangles and a reach of 3.27 m per part. Total budgets as for the hero car (`docs/VEHICLE_ASSET_PIPELINE.md`).
 
-Traps when `exterior.py` is generalised: `carkit.surface.Skin` starts its rays 2.6 m from the origin, too close for the Markgraf (use `designs.kit.Skin`);
-`exterior.uv` assumes 4.8 m of length; `HINGE_R`, `HOOD_HINGE`, `TRUNK_HINGE`, `HULLS`, lamps, spoiler and louvres are numbers of the Yoiyami.
+How a design becomes a mesh, and the traps on the way: `docs/VEHICLE_ASSET_PIPELINE.md`, "Adding a car".
 
 ## Tools
 

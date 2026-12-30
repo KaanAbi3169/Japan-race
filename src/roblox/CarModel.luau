@@ -8,6 +8,7 @@ local ChassisBuilder = require("./ChassisBuilder")
 local Convert = require("./Convert")
 local Localization = require("./Localization")
 local Materials = require("./Materials")
+local MeshCodec = require("./MeshCodec")
 local MeshLoader = require("./MeshLoader")
 local PhysicsTypes = require("../physics/Types")
 local Units = require("../shared/Units")
@@ -48,6 +49,7 @@ type Fields = {
 	_parts: { BasePart },
 	_frames: { CFrame },
 	_hubs: { vector },
+	_room: MeshLoader.Room, -- limits what is drawn, not what is driven
 	_meshOrigin: vector,
 	_headlights: { SpotLight },
 	_lights: boolean?,
@@ -216,9 +218,10 @@ local function buildMeshes(self: CarModel, templates: { MeshLoader.Template })
 			local offset = CFrame.new(Convert.studs(template.center + origin - self._hubs[role.corner]))
 			add(self, template.part:Clone(), offset, role.corner, role.spins, template.material)
 		else
-			-- One wheel for all corners: modelled around its own pivot with the outside at +X.
+			-- One wheel for all corners or for one axle: modelled around its own pivot with the outside at +X.
 			local offset = CFrame.new(Convert.studs(template.center - template.pivot))
-			for corner = 1, 4 do
+			local first, last = MeshCodec.corners(role)
+			for corner = first, last do
 				local turn = if corner % 2 == 1 then CFrame.Angles(0, math.pi, 0) else CFrame.identity
 				add(self, template.part:Clone(), turn * offset, corner, role.spins, template.material)
 			end
@@ -266,6 +269,7 @@ function CarModel.new(
 			_parts = {},
 			_frames = {},
 			_hubs = hubs,
+			_room = {},
 			-- Same definition as damage Profile.meshOrigin
 			_meshOrigin = vector.create(0, -spec.cgHeight, (toRear - toFront) / 2),
 			_headlights = {},
@@ -303,6 +307,7 @@ function CarModel.new(
 		if templates then
 			clear(self)
 			buildMeshes(self, templates)
+			self._room = MeshLoader.wheelRoom(vehicleId)
 			self.placeholder = false
 		end
 		self.placeholderReason = reason
@@ -336,7 +341,9 @@ function CarModel.update(self: CarModel)
 	local base = self._root.CFrame
 	local steered: { CFrame }, rolling: { CFrame } = {}, {}
 	for i, wheel in self.wheels do
-		local lift = vector.create(0, wheel.compression - self.staticCompression[i], 0)
+		local room = if i <= 2 then self._room.front else self._room.rear
+		local up = MeshCodec.wheelLift(room, wheel.steer, wheel.compression - self.staticCompression[i])
+		local lift = vector.create(0, up, 0)
 		steered[i] = base * CFrame.new(Convert.studs(self._hubs[i] + lift)) * CFrame.Angles(0, -wheel.steer, 0)
 		rolling[i] = steered[i] * CFrame.Angles(-(wheel.spin % (2 * math.pi)), 0, 0)
 	end

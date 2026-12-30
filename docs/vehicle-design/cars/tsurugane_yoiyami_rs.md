@@ -1,6 +1,6 @@
 # Tsurugane Yoiyami RS
 
-2002, sport class, front engine, rear drive. The accepted hero car, described **as built**. Numbers: `tools/blender/yoiyami_design.py`, `exterior.py`, `details.py`.
+2002, sport class, front engine, rear drive. The accepted hero car, described **as built**. Numbers: `tools/blender/designs/tsurugane_yoiyami_rs.py`, special shapes in `tools/blender/yoiyami/`.
 
 ![sheet](tsurugane_yoiyami_rs.webp)
 

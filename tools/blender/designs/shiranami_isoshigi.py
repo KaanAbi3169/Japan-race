@@ -4,7 +4,7 @@ import numpy as np
 
 from .kit import Skin, Spline, box, bump, flare, hull, ridge, smax, smin, step
 
-ID = "shiranami_isoshigi"
+ID, NAME = "shiranami_isoshigi", "Shiranami Isoshigi"
 WHEELBASE, TRACK_F, TRACK_R = 2.32, 1.46, 1.45
 TIRE_FRONT, TIRE_REAR = (0.285, 0.205), (0.300, 0.245)
 LENGTH, WIDTH, HEIGHT = 3.62, 1.72, 1.06

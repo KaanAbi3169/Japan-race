@@ -1,6 +1,6 @@
 # Kobune Hiyori 1600
 
-1988, starter class, front engine, rear drive, sold used with 187,400 km. Numbers: `tools/blender/designs/kobune_hiyori_1600.py`. State: design, not modelled.
+1988, starter class, front engine, rear drive, sold used with 187,400 km. Numbers: `tools/blender/designs/kobune_hiyori_1600.py`. State: modelled, version 0.1.0, not reviewed. NOT RUN IN STUDIO.
 
 ![sheet](kobune_hiyori_1600.webp)
 

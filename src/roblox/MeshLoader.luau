@@ -21,9 +21,13 @@ export type Template = {
 	role: MeshCodec.WheelRole?,
 	entry: MeshCodec.Part,
 	data: buffer, -- compact, decoded again when a dented copy is needed
+	color: Color3?, -- of this car instead of the one of the material
 }
 
+export type Room = { front: MeshCodec.WheelRoom?, rear: MeshCodec.WheelRoom? }
+
 local cache: { [string]: { Template } } = {}
+local rooms: { [string]: Room } = {}
 
 local function readData(module: ModuleScript, part: MeshCodec.Part): buffer
 	local pieces = table.create(#part.chunks)
@@ -104,13 +108,21 @@ local function buildPart(geometry: MeshCodec.Geometry, pause: () -> (), keepEdit
 	return result
 end
 
-local function prepare(part: MeshPart, name: string, material: string)
+local function prepare(part: MeshPart, name: string, material: string, color: Color3?)
 	part.Name = name
 	part.Anchored = true
 	part.CanCollide = false
 	part.CanQuery = false
 	part.CanTouch = false
 	Materials.apply(part, material)
+	if color then
+		part.Color = color
+	end
+end
+
+-- How far the drawn wheels of a loaded car may rise, see MeshCodec.wheelLift
+function MeshLoader.wheelRoom(vehicleId: string): Room
+	return rooms[vehicleId] or {}
 end
 
 -- The original shape of a part, for a dented copy.
@@ -124,7 +136,7 @@ function MeshLoader.variant(template: Template, geometry: MeshCodec.Geometry, pa
 	if not ok then
 		return nil, tostring(result)
 	end
-	prepare(result, template.entry.name, template.material)
+	prepare(result, template.entry.name, template.material, template.color)
 	return result, nil
 end
 
@@ -149,7 +161,9 @@ function MeshLoader.load(vehicleId: string): ({ Template }?, string?)
 			local data = readData(module, entry)
 			local geometry = MeshCodec.decode(entry, data)
 			local part = buildPart(geometry, function() end, true)
-			prepare(part, entry.name, entry.material)
+			local rgb = if manifest.colors then manifest.colors[entry.material] else nil
+			local color = if rgb then Color3.fromRGB(rgb[1], rgb[2], rgb[3]) else nil
+			prepare(part, entry.name, entry.material, color)
 			local pivot = MeshCodec.pivot(entry)
 			table.insert(templates, {
 				part = part,
@@ -159,9 +173,11 @@ function MeshLoader.load(vehicleId: string): ({ Template }?, string?)
 				role = MeshCodec.wheelRole(entry.name, pivot),
 				entry = entry,
 				data = data,
+				color = color,
 			})
 			task.wait() -- one part per frame keeps the client responsive
 		end
+		rooms[vehicleId] = manifest.wheelRoom or {}
 	end)
 	if not ok then
 		for _, template in templates do

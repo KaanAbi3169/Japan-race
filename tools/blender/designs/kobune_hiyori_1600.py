@@ -4,7 +4,7 @@ import numpy as np
 
 from .kit import Skin, Spline, bump, cabin, flare, hull, ridge, smin, step
 
-ID = "kobune_hiyori_1600"
+ID, NAME = "kobune_hiyori_1600", "Kobune Hiyori 1600"
 WHEELBASE, TRACK_F, TRACK_R = 2.45, 1.36, 1.35
 TIRE_FRONT = TIRE_REAR = (0.292, 0.175)
 LENGTH, WIDTH, HEIGHT = 4.24, 1.65, 1.38
@@ -112,3 +112,66 @@ DRIVER = {"x": 0.345, "hip": (-0.060, 0.430), "eye": (-0.150, 1.105), "pedal": (
 COLORS = [("Ferry White", "#E6E3D6"), ("Persimmon Rust", "#A8492C"), ("Dusk Teal", "#3F6266")]
 # x, y, z of the moving panels, right side
 PIVOTS = {"door_R": (0.765, 0.770, 0.55), "door_rear_R": (0.765, -0.320, 0.55), "hood": (0, 0.935, 0.870), "trunk": (0, -1.480, 0.771), "bumper_front": (0, 1.800, 0.44), "bumper_rear": (0, -1.950, 0.44)}
+
+# --- modelling data, read by exterior.py, details.py and cabin.py ------------------------------------------------------------
+SEAL, FRIT = 0.010, 0.022  # m, rubber around the side windows, printed border of the screens
+# The door line stops at the belt; these points close it around the window (steel frames, continued from the last point).
+DOOR_TOPS = {
+    "door_R": [(-0.290, 1.330, 0.02), (0.375, 1.297, 0.03), (0.752, 0.902, 0.03)],
+    "door_rear_R": [(-1.045, 0.925, 0.04), (-1.010, 0.985, 0.04), (-0.902, 1.304, 0.04), (-0.290, 1.330, 0.01)],
+}
+# The line of FEATURES runs 5 mm beside the wheel opening, too little for sheet metal: the door ends in the opening instead.
+DOOR_LINES = {"door_rear_R": [(-0.290, 0.235), (-0.930, 0.235), (-1.000, 0.500), (-1.045, 0.625, 0.05), (-1.045, 0.870, 0.02)]}
+OVERLAYS = ("rubbing_strip", "handle", "handle_rear", "badge", "plate_front", "plate_rear")  # on the skin, nothing is cut out below
+IN_LIDS = ()  # outlines cut out of bonnet or boot lid
+NOTCHES = {"trunk": [("taillight", 0.012, 0.025)]}  # the lid runs around the lamps at this distance and leaves at a right angle, 25 mm further down
+COWL = [(0.0, 0.960), (0.692, 0.960), (0.692, 0.930), (0.628, 0.800, 0.02), (0.500, 0.820), (0.0, 0.845)]  # overlaps bonnet and screen, both win
+_w = np.linspace(0.88, -0.88, 50)
+_x = np.linspace(1.90, 0.98, 24)
+# lines that become mesh edges: view, points, offsets (up in the side view, outwards in the top view)
+ROWS = [
+    ("side", np.stack([_w, WAVE(_w)], 1), (-0.030, 0.0, 0.026)),
+    ("top", np.stack([0 * _x + 0.535, _x], 1), (-0.018, -0.006, 0.006, 0.018)),
+]
+
+
+def _along(y0, y1, up):
+    """Line beside the shoulder fold, z = shoulder + up, for the side view."""
+    return [(y, float(SHOULDER(y) - drop(y)) + up) for y in np.linspace(y0, y1, 40)]
+
+
+# Where the skin turns quickly: view and line below, view and line above, the generator spaces mesh rows between them.
+FOLDS = [
+    ("side", _along(1.90, -2.03, -0.050), "side", _along(1.90, -2.03, 0.022)),
+    ("side", _along(1.90, 0.88, 0.022), "top", [(0.640, 1.90), (0.640, 0.88)]),
+    ("side", _along(-1.42, -2.03, 0.022), "top", [(0.600, -1.42), (0.600, -2.03)]),
+    ("side", _along(0.80, -1.20, 0.022), "side", [(0.80, 0.915), (-1.20, 0.915)]),
+    ("side", _along(-1.22, -1.40, 0.022), "side", [(-1.22, 0.900), (-1.40, 0.880)]),
+    ("side", [(0.36, 1.25), (-1.12, 1.25)], "top", [(0.40, 0.36), (0.40, -1.12)]),
+    ("nose", [(0.0, 0.752), (0.68, 0.752)], "top", [(0.0, 1.80), (0.68, 1.80)]),
+    ("tail", [(0.0, 0.710), (0.68, 0.710)], "top", [(0.0, -2.05), (0.68, -2.05)]),
+    ("tail", [(0.0, 0.542), (0.70, 0.542)], "tail", [(0.0, 0.625), (0.70, 0.625)]),
+    ("nose", [(0.0, 0.530), (0.70, 0.530)], "nose", [(0.0, 0.625), (0.70, 0.625)]),
+    ("side", [(1.92, 0.527), (1.60, 0.527)], "side", [(1.92, 0.600), (1.60, 0.600)]),
+    ("side", [(-1.60, 0.527), (-2.14, 0.527)], "side", [(-1.60, 0.600), (-2.14, 0.600)]),
+    ("side", [(1.88, 0.225), (1.58, 0.215)], "side", [(1.88, 0.300), (1.58, 0.300)]),
+    ("side", [(-1.58, 0.225), (-2.08, 0.245)], "side", [(-1.58, 0.300), (-2.08, 0.300)]),
+    # corners of the cabin at the front and rear pillars, from the side round to the edge of the screen
+    ("side", [(0.725, 0.930), (0.360, 1.275)], "nose", [(0.655, 0.930), (0.582, 1.275)], "up"),
+    ("side", [(-1.290, 0.930), (-1.090, 1.275)], "tail", [(0.625, 0.930), (0.560, 1.275)], "up"),
+]
+LODS = {0: (0.062, 1.0, 0.0), 1: (0.122, 0.46, 0.032)}  # flat panels need fewer points than the default
+# thin dark lines in a lamp, view and outline
+GROOVES = {"taillight": [("tail", [(0.522, y), (0.732, y), (0.732, y + 0.003), (0.522, y + 0.003)]) for y in (0.606, 0.6285)]}
+LAMP_DEPTH = 0.050
+PLATE_TEXT = ("REDLINE 50", "HY 16-88")
+CABIN = {
+    "belt": 0.885, "floor": 0.225, "half_width": 0.715,
+    "shelf": (0.800, 0.430, 0.835),  # dashboard: front edge, edge towards the driver, top
+    "binnacle": (0.360, 0.092, 0.170), "dials": [(-0.083, 0.036, 0.06), (0.083, 0.036, 0.55)],
+    "wheel": {"radius": 0.190, "grip": 0.0115, "tilt": 24, "spokes": 2},
+    "seat": {"width": 0.48, "cushion": 0.355, "back": 0.53, "recline": 19, "headrest": True},
+    "bench": (-0.560, -1.020, 0.425, -1.190, 0.850),  # front edge, foot of the back, seat height, top of the back
+    "tunnel": (0.095, 0.375), "lever": 0.270, "cranks": True,
+}
+GAME_COLORS = {"paint": COLORS[0][1], "interior_accent": "#5B4A3A", "seat_fabric": "#4C463F", "rim": "#B9BABC"}  # first colour is the default

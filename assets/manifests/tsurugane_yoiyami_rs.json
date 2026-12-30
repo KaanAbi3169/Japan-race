@@ -6,7 +6,7 @@
  "author": "REDLINE: JAPAN automotive design agent (procedural model, tools/blender)",
  "rights": "Original work generated for this project. Fictional brand and design; no third-party meshes, textures or logos.",
  "generator": {
-  "script": "tools/blender/build_yoiyami.py",
+  "script": "tools/blender/build.py",
   "blender": "5.3.1",
   "numpy": "2.5.5"
  },
@@ -15,8 +15,14 @@
   "wheelbase": 2.54,
   "track_front": 1.5,
   "track_rear": 1.51,
-  "tire_radius": 0.316,
-  "tire_width": 0.235,
+  "tire_front": [
+   0.316,
+   0.235
+  ],
+  "tire_rear": [
+   0.316,
+   0.235
+  ],
   "length": 4.42,
   "width": 1.78,
   "height": 1.27
@@ -578,7 +584,7 @@
   "src/roblox/meshes/tsurugane_yoiyami_rs/door_R_1.luau": "19650613c42825198bae3b88b97bc843223ab399c42238f9a9411ad5bba714f9",
   "src/roblox/meshes/tsurugane_yoiyami_rs/glass_1.luau": "b541f261456bd708421853f825c2ff2e7c3118af20eb3a14515beaabc7339817",
   "src/roblox/meshes/tsurugane_yoiyami_rs/hood_1.luau": "aac051e9d0619f0dd9ff9fca7de651c7ff4eb47230eb2791bd0f758926186ef0",
-  "src/roblox/meshes/tsurugane_yoiyami_rs/init.luau": "ac15ab828caf7351294cffb7e5048526a55a861f2acd161c8289db08a42060de",
+  "src/roblox/meshes/tsurugane_yoiyami_rs/init.luau": "14291d1439db85a277407f3a657ff8be75ef5e4303d5d47b8d19c7ea94c1b409",
   "src/roblox/meshes/tsurugane_yoiyami_rs/interior_1.luau": "22f03a13e684fddb881fe099fd59e9e9a260d7de426523498bd4181ec78b8225",
   "src/roblox/meshes/tsurugane_yoiyami_rs/interior_accent_1.luau": "152eddd53f137ead285a310113587d014ca8b620837b7bb4f624a14c1dd86053",
   "src/roblox/meshes/tsurugane_yoiyami_rs/light_front_1.luau": "2a519c8559eb9bf88654636acd0212d7d9b7f8c3b360e03092a622c3ab97d56d",

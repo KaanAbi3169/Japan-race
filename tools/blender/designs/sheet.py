@@ -319,7 +319,7 @@ def sheet(name):
     for i, (label, c) in enumerate(d.COLORS):
         dr.rectangle([x1 + 10, y + i * 34, x1 + 74, y + i * 34 + 26], c, INK)
         dr.text((x1 + 86, y + i * 34 + 13), label + ("  (default)" if i == 0 else ""), INK, font(15), anchor="lm")
-    dr.text((40, 880), "REDLINE: JAPAN  -  fictional car, drawn from tools/blender/" + ("yoiyami_design" if name.startswith("tsuru") else "designs/" + name) + ".py  -  red: driver", SOFT, font(13), anchor="lm")
+    dr.text((40, 880), "REDLINE: JAPAN  -  fictional car, drawn from tools/blender/designs/" + name + ".py  -  red: driver", SOFT, font(13), anchor="lm")
     save(page, name)
 
 
@@ -334,7 +334,7 @@ def save(page, name):
 
 def hero():
     """The accepted hero car with a few outlines for the line-up; its real shut lines live in exterior.py."""
-    d = importlib.import_module("yoiyami_design")
+    d = importlib.import_module("designs.tsurugane_yoiyami_rs")
     d.TIRE_FRONT = d.TIRE_REAR = (d.TIRE_R, d.TIRE_W)
     d.ARCH_FRONT = d.ARCH_REAR = (d.ARCH_Z, d.ARCH_R, d.ARCH_R, 2.0)
     d.SILL_Z = 0.15
