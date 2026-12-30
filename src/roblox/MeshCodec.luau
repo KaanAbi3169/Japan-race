@@ -24,6 +24,7 @@ export type Geometry = {
 	normals: { vector },
 	uvs: { vector }, -- z unused
 	indices: { { number } }, -- triangles, 1-based
+	normalIndices: { { number } }?, -- nil = the same as indices
 	center: vector, -- bounding box centre in the vehicle's mesh frame
 }
 

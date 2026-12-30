@@ -16,7 +16,7 @@ Status: covered by offline tests against the simulated proving ground. NOT RUN I
 | `DamageModel` | `apply(state, profile, impact, settings)` |
 | `Failure` | `tick(state, telemetry, dt, profile, settings)` and effect levels |
 | `State` | `new`, `clone`, `sanitize`, `toCondition`, `aero` |
-| `Deformation` | `displace(point, dents)` for mesh vertices |
+| `Deformation` | `mesh(shape, mesh, origin)`: bent copy of a mesh, see `docs/vehicle-design/deformation.md` |
 | `Codec` | binary replication / persistence format |
 | `Repair` | `estimate`, `total`, `apply` |
 
@@ -30,7 +30,8 @@ Status: covered by offline tests against the simulated proving ground. NOT RUN I
    `otherId`: only contacts with an id can be recognised as continuing.
 2. Every step, call `flush(merger, now)` and `DamageModel.apply` each result. Damage appears up to 0.1 s after contact.
 3. Every step, call `Failure.tick`, then `State.toCondition(state, sim.condition, settings)`.
-4. Convert mesh vertices with `bodyPoint = meshPoint + profile.meshOrigin` before `Deformation.displace`.
+4. Clients show the dents: `Deformation.guard(profile, lamps)`, `Deformation.shape(guard, dents)`, then `Deformation.mesh` with
+   `profile.meshOrigin` (`bodyPoint = meshPoint + profile.meshOrigin`).
 
 The server decides persistent damage (ARCHITECTURE section 4). It passes the same `Settings` preset for all cars in a
 session; there is no per-player parameter.
@@ -135,14 +136,16 @@ level only and never causes damage or refers to occupants.
 
 ## Deformation
 
-Each dent moves points along its direction by `depth (1 - (d/r)^2)^2`, exactly zero from the radius on. The sum saturates
-smoothly at 0.9 m. Dents are stored on the codec grid, so all clients deform identically.
+Each dent presses the surface in along its direction and folds it behind the contact. Cabin and wheels stay free. Dents
+are stored on the codec grid, so all clients deform identically. Details: `docs/vehicle-design/deformation.md`.
 
 ## Codec
 
 109 bytes + 11 per dent, at most 241. Layout in `Codec.luau`. Round-trip error is at most half a step: zones 2.5 mm,
 health / coolant / inflation 1/131070, other levels 1/510, angles 5e-6 rad, dents lossless. CRC-16 detects accidental corruption; it is **not** a
 signature, so a server must never accept a state from a client. `decode` returns `nil, reason` and does not raise.
+
+`dentsToText` writes only the dents, 22 hex characters each, for the attribute that every client reads.
 
 ## Repair
 
@@ -169,7 +172,7 @@ with the current balancing is 1.38 times its value.
 * Stiffness of the other car is unknown; vehicle energy is always split 50:50.
 * The server finds the wheels that touched a kerb (`src/roblox/KerbContact.luau`); each of them takes its own hit.
 * Many small hits crush less than one hit of the same total energy, because each has to exceed the elastic threshold.
-* One dent list for all surfaces: dents move nearby vertices on either side of a panel and cannot tear or fold metal.
+* One dent list for all surfaces: dents move nearby vertices on either side of a panel and cannot tear metal.
 * `VehicleSpec` has no overhangs or tank position: overhangs are assumed symmetric,
   fuel leaks are not modelled.
 * Aero loss is halved in reduced mode, but has no separate floor.

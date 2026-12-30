@@ -109,24 +109,24 @@
 			"area": "Schaden",
 			"title": "Frontaufprall mit 100 km/h",
 			"text": "Haube und Stoßstange werden wirklich eingedrückt. Nach der Reparatur ist die Form wieder wie vorher.",
-			"state": "Fertig gebaut, unabhängige Prüfung läuft",
-			"time": "2026-12-30T00:11:51Z"
+			"state": "Eingebaut und unabhängig geprüft",
+			"time": "2026-12-30T01:18:01Z"
 		},
 		{
 			"file": "dent_side.webp",
 			"area": "Schaden",
 			"title": "Seitenaufprall mit 50 km/h",
-			"text": "Die Tür ist eingedrückt. Der Platz für die Insassen bleibt immer frei.",
-			"state": "Fertig gebaut, unabhängige Prüfung läuft",
-			"time": "2026-12-30T00:11:51Z"
+			"text": "Tür und Schweller sind eingedrückt. Der Platz für die Insassen bleibt immer frei.",
+			"state": "Eingebaut und unabhängig geprüft",
+			"time": "2026-12-30T01:18:01Z"
 		},
 		{
 			"file": "dent_rear.webp",
 			"area": "Schaden",
 			"title": "Heckaufprall mit 100 km/h",
 			"text": "Heck und Flügel sind zerknittert.",
-			"state": "Fertig gebaut, unabhängige Prüfung läuft",
-			"time": "2026-12-30T00:11:51Z"
+			"state": "Eingebaut und unabhängig geprüft",
+			"time": "2026-12-30T01:18:01Z"
 		}
 	]
 }

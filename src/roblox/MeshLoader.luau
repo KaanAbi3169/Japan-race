@@ -13,7 +13,15 @@ local MeshCodec = require("./MeshCodec")
 
 local MeshLoader = {}
 
-export type Template = { part: MeshPart, material: string, center: vector, pivot: vector, role: MeshCodec.WheelRole? }
+export type Template = {
+	part: MeshPart,
+	material: string,
+	center: vector,
+	pivot: vector,
+	role: MeshCodec.WheelRole?,
+	entry: MeshCodec.Part,
+	data: buffer, -- compact, decoded again when a dented copy is needed
+}
 
 local cache: { [string]: { Template } } = {}
 
@@ -33,11 +41,7 @@ local function readData(module: ModuleScript, part: MeshCodec.Part): buffer
 	return if ok then decoded else MeshCodec.base64(text)
 end
 
-local function buildPart(geometry: MeshCodec.Geometry): MeshPart
-	local mesh = AssetService:CreateEditableMesh()
-	if not mesh then
-		error("editable mesh memory budget exhausted")
-	end
+local function fill(mesh: EditableMesh, geometry: MeshCodec.Geometry, pause: () -> (), keepEditable: boolean): MeshPart
 	local function scaled(list: { vector }): { any }
 		local out = table.create(#list)
 		for i, p in list do
@@ -45,9 +49,9 @@ local function buildPart(geometry: MeshCodec.Geometry): MeshPart
 		end
 		return out
 	end
-	local function corners(ids: { any }): { any }
-		local out = table.create(#geometry.indices)
-		for i, triangle in geometry.indices do
+	local function corners(ids: { any }, indices: { { number } }): { any }
+		local out = table.create(#indices)
+		for i, triangle in indices do
 			out[i] = { ids[triangle[1]], ids[triangle[2]], ids[triangle[3]] }
 		end
 		return out
@@ -59,10 +63,13 @@ local function buildPart(geometry: MeshCodec.Geometry): MeshPart
 	local vertexIds = mesh:BatchAdd(Enum.MeshAttribute.Vertex, scaled(geometry.positions))
 	local normalIds = mesh:BatchAdd(Enum.MeshAttribute.Normal, geometry.normals :: { any })
 	local uvIds = mesh:BatchAdd(Enum.MeshAttribute.UV, uvs)
-	local faceIds = mesh:BatchAdd(Enum.MeshAttribute.Face, corners(vertexIds))
-	mesh:BatchSetFaceAttributes(faceIds, corners(normalIds))
-	mesh:BatchSetFaceAttributes(faceIds, corners(uvIds))
+	pause()
+	local faceIds = mesh:BatchAdd(Enum.MeshAttribute.Face, corners(vertexIds, geometry.indices))
+	pause()
+	mesh:BatchSetFaceAttributes(faceIds, corners(normalIds, geometry.normalIndices or geometry.indices))
+	mesh:BatchSetFaceAttributes(faceIds, corners(uvIds, geometry.indices))
 	mesh:RemoveUnused()
+	pause()
 
 	-- Opaque content is much cheaper than a live EditableMesh. Keep the editable one on failure.
 	local content = Content.fromObject(mesh)
@@ -70,6 +77,9 @@ local function buildPart(geometry: MeshCodec.Geometry): MeshPart
 		return AssetService:CreateDataModelContentAsync(content)
 	end)
 	local converted = ok and result == Enum.CreateContentResult.Success
+	if not converted and not keepEditable then
+		error("no room for more mesh content")
+	end
 	local part = AssetService:CreateMeshPartAsync(if converted then opaque else content, {
 		CollisionFidelity = Enum.CollisionFidelity.Box,
 		RenderFidelity = Enum.RenderFidelity.Precise,
@@ -78,6 +88,44 @@ local function buildPart(geometry: MeshCodec.Geometry): MeshPart
 		mesh:Destroy()
 	end
 	return part
+end
+
+-- pause: called between the expensive calls, may yield. keepEditable: without opaque content show the editable mesh.
+local function buildPart(geometry: MeshCodec.Geometry, pause: () -> (), keepEditable: boolean): MeshPart
+	local mesh = AssetService:CreateEditableMesh()
+	if not mesh then
+		error("editable mesh memory budget exhausted")
+	end
+	local ok, result: any = pcall(fill, mesh, geometry, pause, keepEditable)
+	if not ok then
+		mesh:Destroy()
+		error(result, 0)
+	end
+	return result
+end
+
+local function prepare(part: MeshPart, name: string, material: string)
+	part.Name = name
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	Materials.apply(part, material)
+end
+
+-- The original shape of a part, for a dented copy.
+function MeshLoader.geometry(template: Template): MeshCodec.Geometry
+	return MeshCodec.decode(template.entry, template.data)
+end
+
+-- A part like the template in another shape. Yields; nil and the reason if the device has no memory left for it.
+function MeshLoader.variant(template: Template, geometry: MeshCodec.Geometry, pause: () -> ()): (MeshPart?, string?)
+	local ok, result: any = pcall(buildPart, geometry, pause, false)
+	if not ok then
+		return nil, tostring(result)
+	end
+	prepare(result, template.entry.name, template.material)
+	return result, nil
 end
 
 -- Yields.
@@ -98,14 +146,10 @@ function MeshLoader.load(vehicleId: string): ({ Template }?, string?)
 			error(`unsupported mesh version {manifest.version}`)
 		end
 		for _, entry: MeshCodec.Part in manifest.parts do
-			local geometry = MeshCodec.decode(entry, readData(module, entry))
-			local part = buildPart(geometry)
-			part.Name = entry.name
-			part.Anchored = true
-			part.CanCollide = false
-			part.CanQuery = false
-			part.CanTouch = false
-			Materials.apply(part, entry.material)
+			local data = readData(module, entry)
+			local geometry = MeshCodec.decode(entry, data)
+			local part = buildPart(geometry, function() end, true)
+			prepare(part, entry.name, entry.material)
 			local pivot = MeshCodec.pivot(entry)
 			table.insert(templates, {
 				part = part,
@@ -113,6 +157,8 @@ function MeshLoader.load(vehicleId: string): ({ Template }?, string?)
 				center = geometry.center,
 				pivot = pivot,
 				role = MeshCodec.wheelRole(entry.name, pivot),
+				entry = entry,
+				data = data,
 			})
 			task.wait() -- one part per frame keeps the client responsive
 		end

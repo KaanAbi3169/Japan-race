@@ -1071,6 +1071,530 @@ scenario("real meshes", function(place)
 	noErrors(rig)
 end)
 
+-- Dents ------------------------------------------------------------------------------------------
+
+type Look = { points: { any }?, normals: { any }?, size: any, color: any, frame: any }
+
+-- What `viewer` sees of the car of `client`: body parts by name, boxes numbered
+local function look(rig: any, client: any, viewer: any): { [string]: Look }
+	local car = rig:car(client, viewer.peer)
+	local result: { [string]: Look }, best, nearest = {}, nil, math.huge
+	for _, folder in viewer.peer.workspace:GetChildren() do
+		if string.sub(folder.Name, 1, 7) == "Visual_" then
+			local anchor = folder:FindFirstChild("body") or folder:FindFirstChild("Belly")
+			local distance = if anchor then vector.magnitude(anchor.Position - car.root.Position) else math.huge
+			if distance < nearest then
+				best, nearest = folder, distance
+			end
+		end
+	end
+	-- The seats never bend: their place is a reference even while the car rolls.
+	local seats = best:FindFirstChild("seats")
+	local reference = (if seats then seats.CFrame else car.root.CFrame):Inverse()
+	for _, part in best:GetChildren() do
+		local name, count = part.Name, 1
+		while result[name] do
+			count += 1
+			name = `{part.Name}{count}`
+		end
+		result[name] = {
+			points = part._i.points,
+			normals = part._i.normals,
+			size = part.Size,
+			color = part.Color,
+			frame = reference * part.CFrame,
+		}
+	end
+	return result
+end
+
+local function sameList(a: { any }?, b: { any }?): boolean
+	if not a or not b then
+		return a == b
+	elseif #a ~= #b then
+		return false
+	end
+	for i, value in a do
+		if value ~= b[i] then
+			return false
+		end
+	end
+	return true
+end
+
+-- Names of the parts that differ in shape, or in place by more than 0.1 mm. Wheels turn, so they are left out.
+local function differences(a: { [string]: Look }, b: { [string]: Look }): { string }
+	local result = {}
+	for name, x in a do
+		local y = b[name]
+		local moves = string.find(name, "^wheel_") or string.find(name, "^caliper") or string.find(name, "^Wheel")
+		if moves or string.find(name, "^Spoke") then
+			continue
+		elseif
+			not y
+			or not sameList(x.points, y.points)
+			or not sameList(x.normals, y.normals)
+			or x.size ~= y.size
+			or x.color ~= y.color
+			or vector.magnitude(x.frame.Position - y.frame.Position) * 0.28 > 1e-4
+		then
+			table.insert(result, name)
+		end
+	end
+	table.sort(result)
+	return result
+end
+
+local function noseOf(parts: { [string]: Look }): number
+	local part, front = parts.bumper_front, math.huge
+	for _, p in part.points :: { any } do
+		front = math.min(front, (part.frame.Position.z + p.z) * 0.28)
+	end
+	return front
+end
+
+local function crashInto(rig: any, client: any, kmh: number)
+	local gas, fastest = press(client, "touch.gas", 0.5, 0.1), 0
+	rig:run(25, function()
+		local speed = rig:car(client).speed
+		if speed * 3.6 > kmh and gas then
+			release(client, gas)
+			gas = nil
+		end
+		fastest = math.max(fastest, speed)
+		return speed < fastest - 5
+	end)
+end
+
+-- Drives ahead for so many metres and stops.
+local function driveOn(rig: any, client: any, metres: number)
+	local from = rig:car(client).p
+	local gas = press(client, "touch.gas", 0.5, 0.3)
+	rig:run(20, function()
+		return vector.magnitude(rig:car(client).p - from) > metres
+	end)
+	release(client, gas)
+	local brake = press(client, "touch.brake", 0.5, 0.05)
+	rig:run(10, function()
+		return rig:car(client).speed < 0.3
+	end)
+	release(client, brake)
+	rig:run(0.5)
+end
+
+local function chassisOf(rig: any, client: any): string
+	local car, out = rig:car(client, rig.server), {}
+	for _, part in car.model:GetChildren() do
+		if part:IsA("BasePart") then
+			local at = (car.root.CFrame:Inverse() * part.CFrame).Position
+			local numbers = {}
+			for _, v in { part.Size.x, part.Size.y, part.Size.z, at.x, at.y, at.z } do
+				table.insert(numbers, math.round(v * 100) + 0)
+			end
+			table.insert(out, `{part.Name} {table.concat(numbers, " ")} {part.CanCollide} {part.Massless}`)
+		end
+	end
+	return table.concat(out, "\n")
+end
+
+scenario("dents", function(place)
+	local rig = start(place)
+	local a, b = phone(rig, "driver", 101), phone(rig, "watcher", 102)
+	ready(rig, a)
+	ready(rig, b)
+	goTo(rig, b, "crash_lane")
+	rig:run(2)
+	driveOn(rig, b, 100)
+	goTo(rig, a, "crash_lane")
+	rig:run(2)
+	local new, chassis = look(rig, a, a), chassisOf(rig, a)
+	check("both see the new car alike", #differences(new, look(rig, a, b)) == 0)
+	check("no dents, no list", rig:car(a, rig.server).model:GetAttribute("Dents") == "")
+	crashInto(rig, a, 50)
+	rig:run(4)
+	local mine, theirs = look(rig, a, a), look(rig, a, b)
+	local list = rig:car(a, b.peer).model:GetAttribute("Dents")
+	check("the other client receives the dents", #list > 0 and #list % 22 == 0, list)
+	local changed = differences(new, mine)
+	check(
+		"front parts are bent, those behind are not",
+		table.find(changed, "bumper_front")
+			and table.find(changed, "hood")
+			and table.find(changed, "body")
+			and not table.find(changed, "trunk")
+			and not table.find(changed, "bumper_rear")
+			and not table.find(changed, "seats"),
+		table.concat(changed, " ")
+	)
+	local pushed = noseOf(mine) - noseOf(new)
+	check("the nose is pushed in", pushed > 0.1 and pushed < 0.6, `{f(pushed)} m`)
+	local differ = differences(mine, theirs)
+	check("both clients see exactly the same shape", #differ == 0, table.concat(differ, " "))
+	differ = differences(look(rig, b, a), look(rig, b, b))
+	check("the other car, too", #differ == 0, table.concat(differ, " "))
+	check(
+		"editable meshes are freed",
+		a.peer.meshes == 0 and b.peer.meshes == 0,
+		`{tostring(a.peer.meshes)}, {tostring(b.peer.meshes)}`
+	)
+	check("the chassis keeps its shape", chassisOf(rig, a) == chassis)
+	local solid = 0
+	for _, client in { a, b } do
+		for _, folder in client.peer.workspace:GetChildren() do
+			for _, part in if string.sub(folder.Name, 1, 7) == "Visual_" then folder:GetChildren() else {} do
+				solid += if part.CanCollide or part.CanQuery or part.CanTouch or not part.Anchored then 1 else 0
+			end
+		end
+	end
+	check("nothing of the picture can be touched", solid == 0, solid)
+
+	local late = phone(rig, "late", 103)
+	ready(rig, late)
+	goTo(rig, late, "crash_lane")
+	rig:run(1)
+	driveOn(rig, late, 80)
+	rig:run(3)
+	differ = differences(mine, look(rig, a, late))
+	check("somebody who joins later sees the same", #differ == 0, table.concat(differ, " "))
+
+	goTo(rig, late, "oval")
+	rig:run(3)
+	local away = vector.magnitude(rig:car(late).p - rig:car(a).p)
+	differ = differences(new, look(rig, a, late))
+	check("from far away it costs nothing: original meshes", away > 90 and #differ == 0, `{f(away)} m`)
+	rig:leave(late)
+
+	local brake = press(a, "touch.handbrake")
+	rig:run(4)
+	release(a, brake)
+	openTab(rig, a, "workshop")
+	tapRow(rig, a, text(a, "menu.repair"), text(a, "menu.order"))
+	rig:run(3)
+	closeMenu(rig, a)
+	check("after the repair the list is empty", rig:car(a, b.peer).model:GetAttribute("Dents") == "")
+	differ = differences(new, look(rig, a, a))
+	check("repaired: exactly the original for the driver", #differ == 0, table.concat(differ, " "))
+	differ = differences(new, look(rig, a, b))
+	check("repaired: exactly the original for the other", #differ == 0, table.concat(differ, " "))
+	noErrors(rig)
+end)
+
+-- One dent in the front left, as the server would write it
+local function dentText(client: any, depth: number): string
+	local codec = client.peer:require(client.peer.game, "@game/ReplicatedStorage/Redline/damage/Codec")
+	return codec.dentsToText({ { x = -0.6, y = 0, z = -2.1, dx = 0, dy = 0, dz = 1, depth = depth, radius = 0.8 } })
+end
+
+scenario("dents without memory", function(place)
+	local rig = start(place)
+	local client = phone(rig, "phone", 101)
+	ready(rig, client)
+	rig:run(3)
+	local new = look(rig, client, client)
+	check("the car has its meshes", new.bumper_front ~= nil)
+	client.peer.config.mesh = "budget"
+	local model = rig:car(client, rig.server).model
+	model:SetAttribute("Dents", dentText(client, 0.4))
+	rig:run(2)
+	local poor = look(rig, client, client)
+	local shift = vector.magnitude(poor.bumper_front.frame.Position - new.bumper_front.frame.Position) * 0.28
+	check("no memory: the panel is pushed in a little", shift > 0.005 and shift <= 0.0501, `{f(shift, 3)} m`)
+	check("no memory: and looks dirty", poor.bumper_front.color.R < new.bumper_front.color.R - 0.05)
+	check("no memory: same meshes", sameList(poor.bumper_front.points, new.bumper_front.points))
+	check("no memory: the boot is untouched", poor.trunk.color == new.trunk.color)
+	model:SetAttribute("Dents", "")
+	rig:run(1)
+	local differ = differences(new, look(rig, client, client))
+	check("no memory: repaired exactly", #differ == 0, table.concat(differ, " "))
+
+	-- Runs out in the middle of a car: no mixture of dented meshes and whole panels
+	client.peer.config.mesh = "ok"
+	rig:run(31)
+	local parts = 0
+	client.peer.config.meshFailure = function()
+		parts += 1
+		return parts > 3
+	end
+	model:SetAttribute("Dents", dentText(client, 0.3))
+	rig:run(3)
+	poor = look(rig, client, client)
+	local mixed = {}
+	for name, item in poor do
+		if not sameList(item.points, new[name].points) then
+			table.insert(mixed, name)
+		end
+	end
+	check("memory ends halfway: no part is left dented", parts > 3 and #mixed == 0, table.concat(mixed, " "))
+	client.peer.config.meshFailure = nil
+	rig:run(31)
+	local rich = look(rig, client, client)
+	check("memory is back: real dents", not sameList(rich.bumper_front.points, new.bumper_front.points))
+	check("memory is back: no dark panels left", rich.bumper_front.color == new.bumper_front.color)
+	check("editable meshes are freed", client.peer.meshes == 0, tostring(client.peer.meshes))
+
+	-- A quick series: only the last list counts.
+	for i = 1, 6 do
+		model:SetAttribute("Dents", dentText(client, 0.05 * i))
+		rig:run(0.15)
+	end
+	rig:run(3)
+	differ = differences(rich, look(rig, client, client))
+	check("after a quick series the last list is shown", #differ == 0, table.concat(differ, " "))
+	model:SetAttribute("Dents", "rubbish")
+	rig:run(3)
+	differ = differences(new, look(rig, client, client))
+	check("a list nobody can read shows no dents", #differ == 0, table.concat(differ, " "))
+	-- The car goes while its parts are being built.
+	model:SetAttribute("Dents", dentText(client, 0.4))
+	rig:run(0.15)
+	rig:leave(client)
+	rig:run(1)
+	noErrors(rig)
+end)
+
+-- The view itself on a slow phone: many cars, and things that happen while parts are being built
+scenario("dents in a pile-up", function(place)
+	local rig = start(place)
+	local client = phone(rig, "phone", 101)
+	ready(rig, client)
+	rig:run(3)
+	local peer = client.peer
+	local function module(name: string): any
+		return peer:require(peer.game, `@game/ReplicatedStorage/Redline/{name}`)
+	end
+	local CarModel, codec = module("roblox/CarModel"), module("damage/Codec")
+	local spec = module("vehicles/catalog/tsurugane_setsuna_rs")
+	local script = peer.localPlayer:FindFirstChild("DeformationView", true)
+	local view = peer:require(peer.game, script).new()
+	local cars, made = {}, {}
+	local create = peer.create
+	function peer.create(self, class: string)
+		local new = create(self, class)
+		if class == "MeshPart" then
+			table.insert(made, new)
+		end
+		return new
+	end
+	local function act(action: () -> ())
+		peer:resume(coroutine.create(action))
+		peer:flush()
+	end
+	local function go(seconds: number)
+		rig:run(seconds, function()
+			act(function()
+				for _, car in cars do
+					car.visual:setLights(true, false)
+					car.visual:update()
+				end
+				view:update(vector.zero, 1 / 60)
+			end)
+		end)
+	end
+	local function put(car: any, metres: number)
+		car.root.CFrame = peer.globals.CFrame.new(metres / 0.28, 0, 0)
+	end
+	local function add(metres: number): any
+		local model, root = create(peer, "Model"), create(peer, "Part")
+		root.Anchored = true
+		root.Parent = model
+		model.PrimaryPart = root
+		model.Parent = peer.workspace
+		local car = { model = model, root = root }
+		put(car, metres)
+		act(function()
+			car.visual = CarModel.new(root, spec, CAR)
+			view:track(car.visual, model, spec)
+		end)
+		table.insert(cars, car)
+		return car
+	end
+	local function dents(car: any, count: number, depth: number)
+		local list = {}
+		for i = 1, count do
+			list[i] = { x = 0.12 * i - 0.6, y = 0, z = -2.1, dx = 0, dy = 0, dz = 1, depth = depth, radius = 0.8 }
+		end
+		car.model:SetAttribute("Dents", codec.dentsToText(list))
+	end
+	local function shaped(car: any): number
+		local count = 0
+		for _, piece in car.visual._pieces do
+			local template = piece.template
+			count += if template and piece.part._i.points ~= template.part._i.points then 1 else 0
+		end
+		return count
+	end
+	local function alive(): number
+		local count = 0
+		for _, part in made do
+			count += if part._i.destroyed then 0 else 1
+		end
+		return count
+	end
+
+	for i = 1, 10 do
+		add(5 * i)
+	end
+	go(3)
+	check("the cars have meshes", not cars[10].visual.placeholder)
+	local front
+	for _, piece in cars[1].visual._pieces do
+		front = if piece.material == "light_front" then piece else front
+	end
+	local lit = front.part.Material
+	for _, car in cars do
+		dents(car, 2, 0.4)
+	end
+	go(12)
+	local counts = {}
+	for i, car in cars do
+		counts[i] = shaped(car)
+	end
+	check(
+		"the 8 nearest cars are shaped, no more",
+		counts[1] > 3 and counts[8] == counts[1] and counts[9] == 0 and counts[10] == 0,
+		table.concat(counts, " ")
+	)
+	check("lamps stay switched on in a new mesh", front.part.Material == lit and lit == peer.globals.Enum.Material.Neon)
+	local creases = 0
+	for _, piece in cars[1].visual._pieces do
+		creases += piece.part._i.creases or 0
+	end
+	check("creases have their own shading", creases > 50, creases)
+	local before = #made
+	for k = 1, 10 do
+		put(cars[8], if k % 2 == 0 then 40 else 41)
+		put(cars[9], 40.5)
+		go(0.3)
+	end
+	check("two cars side by side do not take turns", #made == before, #made - before)
+	put(cars[9], 20)
+	go(5)
+	check("a car that is clearly nearer does get its turn", shaped(cars[9]) > 0 and shaped(cars[8]) == 0)
+
+	-- 1 ms per look at the clock: the budget of a frame is 3 ms.
+	for i = 3, 10 do
+		cars[i].model:SetAttribute("Dents", "")
+	end
+	cars[1].model:SetAttribute("Dents", "")
+	cars[2].model:SetAttribute("Dents", "")
+	go(4)
+	local base = alive()
+	peer.config.slow, peer.longest = 0.001, 0
+	dents(cars[1], 6, 0.5)
+	go(6)
+	check("a slow phone builds in slices", peer.longest < 0.03, `{f(peer.longest * 1000)} ms`)
+	check("and gets there", shaped(cars[1]) > 3)
+
+	cars[1].model:SetAttribute("Dents", "")
+	go(1)
+	peer.config.slow = 0.004
+	local late = 0
+	for k = 1, 12 do
+		dents(cars[1], 4, 0.4)
+		go(0.1 + 0.07 * k)
+		cars[1].model:SetAttribute("Dents", "")
+		go(0.12) -- the view looks every 0.1 s
+		for _ = 1, 15 do
+			late = math.max(late, shaped(cars[1]))
+			go(1 / 60)
+		end
+	end
+	check("a repair while parts are built: at once as new", late == 0, late)
+
+	-- A hit at the back while the front is still being built: no front part is built twice.
+	local times = 0
+	for k = 1, 6 do
+		go(2)
+		local start = #made
+		local list = { { x = 0, y = 0, z = -2.1, dx = 0, dy = 0, dz = 1, depth = 0.4, radius = 0.6 } }
+		cars[1].model:SetAttribute("Dents", codec.dentsToText(list))
+		go(0.1 * k)
+		table.insert(list, { x = 0, y = 0.1, z = 2.2, dx = 0, dy = 0, dz = -1, depth = 0.4, radius = 0.6 })
+		cars[1].model:SetAttribute("Dents", codec.dentsToText(list))
+		go(8)
+		for i = start + 1, #made do
+			local name = made[i].Name
+			times += if name == "metal" or name == "light_front" or name == "bumper_front" then 1 else 0
+		end
+		cars[1].model:SetAttribute("Dents", "")
+	end
+	check("a second hit does not waste the part in work", times == 18, `{times} front parts built for 18`)
+	go(1)
+
+	-- Another player's car leaves at any moment of the work.
+	for k = 1, 10 do
+		local guest = add(6)
+		go(0.5)
+		dents(guest, 5, 0.5)
+		go(0.05 + 0.08 * k)
+		table.remove(cars)
+		act(function()
+			view:forget(guest.visual)
+			guest.visual:destroy()
+		end)
+		go(0.3)
+	end
+	go(2)
+	check("cars that leave take all their parts along", alive() == base, `{alive()}, was {base}`)
+	check("editable meshes are freed", peer.meshes == 0, tostring(peer.meshes))
+
+	peer.config.slow = nil
+	peer.config.mesh = "live"
+	dents(cars[2], 2, 0.4)
+	go(1)
+	check("no room for the content: the editable mesh is freed", peer.meshes == 0, tostring(peer.meshes))
+	check("and the panels are dressed", shaped(cars[2]) == 0 and cars[2].visual._pieces[1].part.Parent ~= nil)
+	peer.config.mesh = "ok"
+	go(31)
+	check("30 s later the real dents", shaped(cars[2]) > 3)
+
+	-- A defect in one part
+	local broken = front.template
+	local data, warnings = broken.data, #peer.log
+	broken.data = buffer.create(1)
+	dents(cars[1], 3, 0.4)
+	go(35)
+	local told = 0
+	for i = warnings + 1, #peer.log do
+		told += if string.find(peer.log[i].text, "[client] dents:", 1, true) then 1 else 0
+	end
+	while #peer.log > warnings do
+		table.remove(peer.log) -- wanted here
+	end
+	check("an error is reported once", told == 1, told)
+	check("and the car still looks hit", cars[1].visual._pieces[1].part ~= nil and view._cars[cars[1].visual].dressed)
+	broken.data = data
+	go(31)
+	check("the dents come back after an error", shaped(cars[1]) > 3)
+	noErrors(rig)
+end)
+
+scenario("dents on boxes", function(place)
+	local rig = start(place)
+	local a = phone(rig, "driver", 101, { mesh = "refused" })
+	local b = phone(rig, "watcher", 102, { mesh = "refused" })
+	ready(rig, a)
+	ready(rig, b)
+	rig:run(1)
+	local new = look(rig, a, a)
+	local model = rig:car(a, rig.server).model
+	model:SetAttribute("Dents", dentText(a, 0.4))
+	rig:run(0.5)
+	local mine, theirs = look(rig, a, a), look(rig, a, b)
+	local left, right = mine.Nose.size.z / new.Nose.size.z, mine.Nose3.size.z / new.Nose3.size.z
+	check("a box body", new.Nose ~= nil and new.body == nil)
+	check("the box is shorter where it was hit", left < 0.9 and right > left + 0.05, `{f(left)} left, {f(right)} right`)
+	check("and has another colour", mine.Nose.color ~= new.Nose.color)
+	check("the tail is as new", mine.Tail.size == new.Tail.size and mine.Tail2.color == new.Tail2.color)
+	local differ = differences(mine, theirs)
+	check("both see the same boxes", #differ == 0, table.concat(differ, " "))
+	model:SetAttribute("Dents", "")
+	rig:run(0.5)
+	differ = differences(new, look(rig, a, a))
+	check("repaired exactly", #differ == 0, table.concat(differ, " "))
+	noErrors(rig)
+end)
+
 scenario("multiplayer", function(place)
 	local rig = start(place)
 	local a = phone(rig, "phone", 101)

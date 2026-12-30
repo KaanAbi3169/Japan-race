@@ -109,3 +109,7 @@
 {"time": "2026-12-29T21:01:52Z", "agent": "npc-behavior-reviewer", "roles": ["RJ-088"], "task": "T-07-02", "event": "reviewed", "note": "pure core ACCEPT with two conditions: two standing cars on opposite sides, standing car near his line in a bend"}
 {"time": "2026-12-30T00:11:53Z", "agent": "body-deformation-engineer", "roles": ["RJ-018"], "task": "T-03-03", "event": "handed_over", "note": "dents on every client, fallback without editable mesh, 15 tests; review started"}
 {"time": "2026-12-30T00:14:16Z", "agent": "main-session", "roles": ["RJ-005"], "task": null, "event": "progress", "note": "dashboard section Screenshots with 16 previews"}
+{"time": "2026-12-30T00:19:23Z", "agent": "terrain-landscape-engineer", "roles": ["RJ-038"], "task": "T-05-03", "event": "started", "note": "trees, shrubs, fields and grass for the first district"}
+{"time": "2026-12-30T00:23:14Z", "agent": "collision-qa-specialist", "roles": ["RJ-086"], "task": "T-03-03", "event": "reviewed", "note": "ACCEPT; test gaps in the client view and small robustness points go back to the engineer"}
+{"time": "2026-12-30T01:16:26Z", "agent": "racing-ai-engineer", "roles": ["RJ-046"], "task": "T-07-02", "event": "handed_over", "note": "opponents fill free grid places: line-up by record, prizes, name tags, own damage; review started"}
+{"time": "2026-12-30T01:18:01Z", "agent": "collision-qa-specialist", "roles": ["RJ-086"], "task": "T-03-03", "event": "reviewed", "note": "follow-ups ACCEPT; trim may touch a steered front tire after hard hits, documented"}

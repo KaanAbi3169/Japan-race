@@ -16,6 +16,7 @@ local ImpactAnalysis = require("@game/ReplicatedStorage/Redline/damage/ImpactAna
 local ImpactReport = require("@game/ReplicatedStorage/Redline/network/ImpactReport")
 local KerbContact = require("@game/ReplicatedStorage/Redline/roblox/KerbContact")
 local PhysicsTypes = require("@game/ReplicatedStorage/Redline/physics/Types")
+local Protocol = require("@game/ReplicatedStorage/Redline/network/Protocol")
 local Settings = require("@game/ReplicatedStorage/Redline/damage/Settings")
 local SurfaceTags = require("@game/ReplicatedStorage/Redline/roblox/SurfaceTags")
 local Vehicle = require("@game/ReplicatedStorage/Redline/physics/Vehicle")
@@ -56,6 +57,7 @@ function CarDamage.new(
 	state: DamageTypes.DamageState
 ): CarDamage
 	local low, high = ChassisBuilder.extents(spec)
+	model:SetAttribute(Protocol.ATTRIBUTE_DENTS, Codec.dentsToText(state.dents))
 	return setmetatable(
 		{
 			model = model,
@@ -276,6 +278,11 @@ function CarDamage.step(self: CarDamage, now: number, dt: number): buffer?
 		return nil
 	end
 	self.encoded = encoded
+	-- An attribute reaches every client that has the car, also one that joins or drives up later.
+	local dents = Codec.dentsToText(self.state.dents)
+	if self.model:GetAttribute(Protocol.ATTRIBUTE_DENTS) ~= dents then
+		self.model:SetAttribute(Protocol.ATTRIBUTE_DENTS, dents)
+	end
 	return encoded
 end
 

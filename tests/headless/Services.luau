@@ -797,9 +797,13 @@ method["AssetService.CreateEditableMesh"] = function(self)
 	elseif mode == "budget" then
 		return nil
 	end
+	if peer.config.meshFailure and peer.config.meshFailure() then
+		return nil -- the budget ends here
+	end
 	local mesh = peer:create("EditableMesh")
 	mesh._i.lists = {}
 	mesh._i.kindOf = {}
+	mesh._i.place = {} -- of an id in its list
 	peer.meshes = (peer.meshes or 0) + 1
 	return mesh
 end
@@ -823,11 +827,16 @@ method["EditableMesh.BatchAdd"] = function(self, attribute, data)
 		end
 		local id = Peer.newId()
 		i.kindOf[id] = kind
+		i.place[id] = k
 		ids[k] = id
 	end
 	i.lists[kind] = (i.lists[kind] or 0) + #data
 	if kind == "Vertex" then
 		i.points = data
+	elseif kind == "Normal" then
+		i.normals = data
+	elseif kind == "Face" then
+		i.faces = data
 	end
 	if (i.lists.Vertex or 0) > 60000 or (i.lists.Face or 0) > 20000 then
 		error("EditableMesh: more than 60,000 vertices or 20,000 triangles", 3)
@@ -848,6 +857,14 @@ method["EditableMesh.BatchSetFaceAttributes"] = function(self, faces, attributes
 			kind = kind or i.kindOf[id]
 			if kind == nil or kind == "Vertex" or kind == "Face" or i.kindOf[id] ~= kind then
 				error(`BatchSetFaceAttributes: {tostring(id)} is not an id of one face attribute`, 3)
+			end
+		end
+	end
+	if kind == "Normal" then
+		i.creases = 0 -- corners with a normal of their own
+		for k, ids in attributes do
+			for c, id in ids do
+				i.creases += if i.place[id] == i.place[i.faces[k][c]] then 0 else 1
 			end
 		end
 	end
@@ -893,6 +910,8 @@ method["AssetService.CreateMeshPartAsync"] = function(self, content, options)
 	local part = peer:create("MeshPart")
 	part._i.props.Size = vector.max(high - low, vector.one * 0.001)
 	part._i.triangles = mesh._i.lists.Face
+	part._i.points, part._i.normals = mesh._i.points, mesh._i.normals -- what a player would see
+	part._i.creases = mesh._i.creases
 	return part
 end
 

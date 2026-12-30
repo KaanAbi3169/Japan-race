@@ -28,6 +28,7 @@ Protocol.ATTRIBUTE_WORLD = "World"
 Protocol.ATTRIBUTE_STEER = "Steer"
 Protocol.ATTRIBUTE_BRAKE = "Brake"
 Protocol.ATTRIBUTE_LIGHTS = "Lights"
+Protocol.ATTRIBUTE_DENTS = "Dents" -- Codec.dentsToText, for everybody who sees the car
 Protocol.ATTRIBUTE_TRAFFIC = "TrafficId" -- on a wreck: the vehicle it was
 Protocol.CAR_TAG = "RedlineCar"
 Protocol.WORLD_FOLDER = "ProvingGround"

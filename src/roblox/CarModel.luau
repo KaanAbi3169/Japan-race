@@ -22,11 +22,24 @@ export type WheelPose = {
 	attached: boolean,
 }
 
-type Piece = { part: BasePart, offset: CFrame, corner: number, spins: boolean, material: string, transparency: number }
+export type Piece = {
+	part: BasePart,
+	offset: CFrame,
+	corner: number, -- 0 = body
+	spins: boolean,
+	material: string,
+	transparency: number,
+	index: number,
+	template: MeshLoader.Template?, -- nil = placeholder box
+	center: vector, -- as built, m in the body frame
+	size: vector,
+	home: { offset: CFrame, size: Vector3, color: Color3 }, -- the same for the engine, to restore it exactly
+}
 
 type Fields = {
 	placeholder: boolean,
 	placeholderReason: string?,
+	built: number, -- grows with every new set of pieces
 	wheels: { WheelPose },
 	staticCompression: { number },
 	_root: BasePart,
@@ -43,6 +56,8 @@ type Fields = {
 }
 export type CarModel = typeof(setmetatable({} :: Fields, CarModel))
 
+local BARE = Color3.fromRGB(58, 52, 48) -- darker than paint, lighter than black plastic
+
 local function placeholderPart(name: string, size: vector, material: string, shape: Enum.PartType?): Part
 	local part = Instance.new("Part")
 	part.Name = name
@@ -58,7 +73,15 @@ local function placeholderPart(name: string, size: vector, material: string, sha
 	return part
 end
 
-local function add(self: CarModel, part: BasePart, offset: CFrame, corner: number, spins: boolean, material: string)
+local function add(
+	self: CarModel,
+	part: BasePart,
+	offset: CFrame,
+	corner: number,
+	spins: boolean,
+	material: string,
+	template: MeshLoader.Template?
+)
 	part.Parent = self._folder
 	table.insert(self._pieces, {
 		part = part,
@@ -67,6 +90,11 @@ local function add(self: CarModel, part: BasePart, offset: CFrame, corner: numbe
 		spins = spins,
 		material = material,
 		transparency = part.Transparency,
+		index = #self._pieces + 1,
+		template = template,
+		center = Convert.meters(offset.Position),
+		size = Convert.meters(part.Size),
+		home = { offset = offset, size = part.Size, color = part.Color },
 	})
 	table.insert(self._parts, part)
 	table.insert(self._frames, CFrame.identity)
@@ -80,13 +108,60 @@ local function clear(self: CarModel)
 	table.clear(self._parts)
 	table.clear(self._frames)
 	self._lights, self._braking = nil, nil
+	self.built += 1
+end
+
+function CarModel.body(self: CarModel): { Piece }
+	local result = {}
+	for _, piece in self._pieces do
+		if piece.corner == 0 then
+			table.insert(result, piece)
+		end
+	end
+	return result
+end
+
+--[[
+	Damage, visuals only: the chassis on the server keeps its boxes. part, center: another mesh for this piece and its
+	middle in the body frame; nil = the original one, exactly as built.
+]]
+function CarModel.reshape(self: CarModel, piece: Piece, part: MeshPart?, center: vector?)
+	local template = piece.template
+	local fresh = part or (if template then template.part:Clone() else nil)
+	if not fresh then
+		return
+	end
+	fresh.CFrame = piece.part.CFrame
+	fresh.Parent = self._folder
+	piece.part:Destroy()
+	piece.part = fresh
+	piece.offset = if part and center then CFrame.new(Convert.studs(center)) else piece.home.offset
+	self._parts[piece.index] = fresh
+	self._lights, self._braking = nil, nil -- lamps are switched again
+end
+
+-- Without another mesh: the same part moved, resized and discoloured (hurt: 0..1). No arguments: as built.
+function CarModel.dress(_self: CarModel, piece: Piece, center: vector?, size: vector?, hurt: number?)
+	local home = piece.home
+	piece.offset = if center then CFrame.new(Convert.studs(center)) else home.offset
+	piece.part.Size = if size then Convert.studs(size) else home.size
+	if not Materials.LIT[piece.material] then
+		piece.part.Color = home.color:Lerp(BARE, 0.6 * (hurt or 0))
+	end
 end
 
 local function buildPlaceholder(self: CarModel, spec: PhysicsTypes.VehicleSpec)
 	for _, box in ChassisBuilder.shell(spec) do
 		local cabin = box.name == "Cabin"
-		local part = placeholderPart(box.name, box.size, if cabin then "glass" else "black_trim")
-		add(self, part, CFrame.new(Convert.studs(box.center)), 0, false, "")
+		-- Nose and tail in three columns, so that dents show on the side that was hit
+		local columns = if box.name == "Nose" or box.name == "Tail" then 3 else 1
+		local size = vector.create(box.size.x / columns, box.size.y, box.size.z)
+		local part
+		for column = 1, columns do
+			part = placeholderPart(box.name, size, if cabin then "glass" else "black_trim")
+			local at = box.center + vector.create((column - (columns + 1) / 2) * size.x, 0, 0)
+			add(self, part, CFrame.new(Convert.studs(at)), 0, false, "")
+		end
 		if cabin then
 			local gui = Instance.new("BillboardGui")
 			gui.Size = UDim2.fromOffset(220, 26)
@@ -136,7 +211,7 @@ local function buildMeshes(self: CarModel, templates: { MeshLoader.Template })
 		local origin = self._meshOrigin
 		if not role then
 			local offset = CFrame.new(Convert.studs(template.center + origin))
-			add(self, template.part:Clone(), offset, 0, false, template.material)
+			add(self, template.part:Clone(), offset, 0, false, template.material, template)
 		elseif role.corner > 0 then
 			local offset = CFrame.new(Convert.studs(template.center + origin - self._hubs[role.corner]))
 			add(self, template.part:Clone(), offset, role.corner, role.spins, template.material)
@@ -182,6 +257,7 @@ function CarModel.new(
 		{
 			placeholder = true,
 			placeholderReason = nil,
+			built = 0,
 			wheels = wheels,
 			staticCompression = static,
 			_root = root,

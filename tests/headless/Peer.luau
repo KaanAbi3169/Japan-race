@@ -583,6 +583,7 @@ function Peer.clone(self, source: any): any
 		n.attributes = table.clone(i.attributes)
 		n.tags = table.clone(i.tags)
 		n.file, n.source, n.kind = i.file, i.source, i.kind
+		n.points, n.normals, n.triangles = i.points, i.normals, i.triangles
 		for _, child in i.children do
 			local c = copy(child)
 			c._i.parent = new
@@ -821,7 +822,13 @@ function Peer.new(place: any, options: any): any
 	globals.shared = {}
 	globals.os = table.freeze({
 		clock = function()
-			-- `work`: s this frame has cost so far, see Terrain.WriteVoxelChannels
+			-- `work`: s this frame has cost so far, see Terrain.WriteVoxelChannels. config.slow: s that pass between
+			-- two looks at the clock; without it time stands still within a frame.
+			if self.config.slow then
+				self.work = (if self.workFrame == self.clock.frame then self.work else 0) + self.config.slow
+				self.workFrame = self.clock.frame
+				self.longest = math.max(self.longest or 0, self.work)
+			end
 			return self.clock.t + offset + (if self.workFrame == self.clock.frame then self.work else 0)
 		end,
 		time = function()

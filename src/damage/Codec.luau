@@ -42,6 +42,39 @@ local function crc16(data: buffer, length: number): number
 	return crc
 end
 
+local function writeDent(data: buffer, at: number, dent: DamageTypes.Dent)
+	for i, value in { dent.x, dent.y, dent.z } do
+		buffer.writei16(data, at + 2 * i - 2, math.round(value / DamageTypes.DENT_POSITION_UNIT))
+	end
+	for i, value in { dent.dx, dent.dy, dent.dz } do
+		buffer.writei8(data, at + 5 + i, math.round(value * 127))
+	end
+	buffer.writeu8(data, at + 9, math.round(dent.depth / LENGTH_UNIT))
+	buffer.writeu8(data, at + 10, math.round(dent.radius / LENGTH_UNIT))
+end
+
+-- nil = out of range
+local function readDent(data: buffer, at: number): DamageTypes.Dent?
+	local unit, limit = DamageTypes.DENT_POSITION_UNIT, DamageTypes.DENT_POSITION_LIMIT + 1e-9
+	local dent: DamageTypes.Dent = {
+		x = buffer.readi16(data, at) * unit,
+		y = buffer.readi16(data, at + 2) * unit,
+		z = buffer.readi16(data, at + 4) * unit,
+		dx = buffer.readi8(data, at + 6) / 127,
+		dy = buffer.readi8(data, at + 7) / 127,
+		dz = buffer.readi8(data, at + 8) / 127,
+		depth = buffer.readu8(data, at + 9) * LENGTH_UNIT,
+		radius = buffer.readu8(data, at + 10) * LENGTH_UNIT,
+	}
+	local valid = math.max(math.abs(dent.x), math.abs(dent.y), math.abs(dent.z)) <= limit
+		and math.max(math.abs(dent.dx), math.abs(dent.dy), math.abs(dent.dz)) <= 1 + 1e-9
+		and dent.depth > 0
+		and dent.depth <= DamageTypes.MAX_CRUSH + 1e-9
+		and dent.radius > 0
+		and dent.radius <= DamageTypes.MAX_DENT_RADIUS + 1e-9
+	return if valid then dent else nil
+end
+
 -- Invalid fields are replaced as described in State.sanitize; never errors.
 function Codec.encode(input: DamageState): buffer
 	local state = State.sanitize(input)
@@ -92,15 +125,8 @@ function Codec.encode(input: DamageState): buffer
 	u16(state.frameHistory * 65535)
 	u8(#state.dents)
 	for _, dent in state.dents do
-		i16(dent.x / DamageTypes.DENT_POSITION_UNIT)
-		i16(dent.y / DamageTypes.DENT_POSITION_UNIT)
-		i16(dent.z / DamageTypes.DENT_POSITION_UNIT)
-		for _, component in { dent.dx, dent.dy, dent.dz } do
-			buffer.writei8(data, at, math.round(component * 127))
-			at += 1
-		end
-		u8(dent.depth / LENGTH_UNIT)
-		u8(dent.radius / LENGTH_UNIT)
+		writeDent(data, at, dent)
+		at += DENT_SIZE
 	end
 	buffer.writeu16(data, at, crc16(data, at))
 	return data
@@ -144,10 +170,6 @@ function Codec.decode(input: any): (DamageState?, string?)
 		at += 2
 		return buffer.readi16(data, at - 2)
 	end
-	local function i8(): number
-		at += 1
-		return buffer.readi8(data, at - 1)
-	end
 	local function units(list: { number })
 		for i = 1, #list do
 			list[i] = u8() / 255
@@ -186,19 +208,10 @@ function Codec.decode(input: any): (DamageState?, string?)
 		return nil, "bad dent count"
 	end
 	for i = 1, count do
-		local unit, limit = DamageTypes.DENT_POSITION_UNIT, DamageTypes.DENT_POSITION_LIMIT
-		local dent: DamageTypes.Dent = {
-			x = check(i16() * unit, limit),
-			y = check(i16() * unit, limit),
-			z = check(i16() * unit, limit),
-			dx = check(i8() / 127, 1),
-			dy = check(i8() / 127, 1),
-			dz = check(i8() / 127, 1),
-			depth = check(u8() * LENGTH_UNIT, DamageTypes.MAX_CRUSH),
-			radius = check(u8() * LENGTH_UNIT, DamageTypes.MAX_DENT_RADIUS),
-		}
-		if dent.depth <= 0 or dent.radius <= 0 then
-			valid = false
+		local dent = readDent(data, at)
+		at += DENT_SIZE
+		if not dent then
+			return nil, "value out of range"
 		end
 		state.dents[i] = dent
 	end
@@ -206,6 +219,49 @@ function Codec.decode(input: any): (DamageState?, string?)
 		return nil, "value out of range"
 	end
 	return state, nil
+end
+
+--[[
+	The dents alone as text for an attribute of the car model: whoever sees the car, now or later, can shape it. Hex digits,
+	DENT_TEXT characters per dent, at most 264.
+]]
+Codec.DENT_TEXT = 2 * DENT_SIZE
+
+function Codec.dentsToText(dents: { DamageTypes.Dent }): string
+	local clean = State.sanitize({ dents = dents }).dents
+	local pieces = table.create(#clean * DENT_SIZE)
+	local data = buffer.create(DENT_SIZE)
+	for _, dent in clean do
+		writeDent(data, 0, dent)
+		for i = 0, DENT_SIZE - 1 do
+			table.insert(pieces, string.format("%02x", buffer.readu8(data, i)))
+		end
+	end
+	return table.concat(pieces)
+end
+
+-- nil = not such a text. Never errors, whatever is passed in.
+function Codec.dentsFromText(text: any): { DamageTypes.Dent }?
+	if type(text) ~= "string" or #text % Codec.DENT_TEXT ~= 0 or string.find(text, "%X") then
+		return nil
+	end
+	local count = #text // Codec.DENT_TEXT
+	if count > DamageTypes.MAX_DENTS then
+		return nil
+	end
+	local data = buffer.create(#text // 2)
+	for i = 0, buffer.len(data) - 1 do
+		buffer.writeu8(data, i, tonumber(string.sub(text, 2 * i + 1, 2 * i + 2), 16) :: number)
+	end
+	local dents: { DamageTypes.Dent } = {}
+	for i = 1, count do
+		local dent = readDent(data, (i - 1) * DENT_SIZE)
+		if not dent then
+			return nil
+		end
+		dents[i] = dent
+	end
+	return dents
 end
 
 return table.freeze(Codec)

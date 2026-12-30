@@ -101,11 +101,62 @@ PLANTED = [
      "streaming race", r"FAIL the ground of the grid is asked for"),
     ("the start counts from green for everybody", "src/race/Director.luau", "if known and waits then", "if false then", "streaming race",
      r"FAIL and gets his time to start"),
+    ("dents reach the driver only", "src/server/CarDamage.luau", "\t\tself.model:SetAttribute(Protocol.ATTRIBUTE_DENTS, dents)\n", "",
+     "dents", r"FAIL the other client receives the dents"),
+    ("dents of other cars are not shown", "src/client/ClientMain.luau", "\t\t\t\t\tdents:track(visual, model :: Model, spec)\n", "",
+     "dents", r"FAIL both clients see exactly the same shape"),
+    ("a repair leaves the dents", "src/client/vehicle/DeformationView.luau", "\t\tcar.visual:reshape(piece)\n", "\t\t_ = piece\n",
+     "dents", r"FAIL repaired: exactly the original for the driver"),
+    ("the picture can be hit", "src/roblox/MeshLoader.luau", "\tpart.CanQuery = false\n", "", "dents",
+     r"FAIL nothing of the picture can be touched"),
+    ("every car keeps its dented meshes", "src/client/vehicle/DeformationView.luau", "local NEAR, FAR = 70, 90", "local NEAR, FAR = 7000, 9000",
+     "dents", r"FAIL from far away it costs nothing"),
+    ("editable meshes pile up", "src/roblox/MeshLoader.luau", "\tif converted then\n\t\tmesh:Destroy()\n\tend\n", "", "dents",
+     r"FAIL editable meshes are freed"),
+    ("a mixture of dented and whole parts", "src/client/vehicle/DeformationView.luau",
+     "\trestore(car)\n\tdress(car, car.wanted)\n", "\tdress(car, car.wanted)\n", "dents without memory", r"FAIL memory ends halfway"),
+    ("no fallback", "src/client/vehicle/DeformationView.luau", "\t\t\tself.refusedUntil = os.clock() + RETRY\n\t\telse", "\t\t\ttask.wait()\n\t\telse",
+     "dents without memory", r"FAIL no memory: the panel is pushed in"),
+    ("boxes without dents", "src/client/vehicle/DeformationView.luau", "\t\t\t\tguarded(self, simple, car)\n", "\t\t\t\t_ = simple\n",
+     "dents on boxes", r"FAIL the box is shorter"),
+    ("an outdated part is shown", "src/client/vehicle/DeformationView.luau",
+     "if not alive or newer and (car.wanted == \"\" or keyOf(shapeOf(car, car.wanted), car.wanted, piece) ~= key) then", "if not alive then",
+     "dents in a pile-up", r"FAIL a repair while parts"),
+    ("a repair during the work is taken for done", "src/client/vehicle/DeformationView.luau",
+     "\t\tcar.shown = nil -- a mixture until all parts are done, also if a repair in the meantime thought otherwise\n", "",
+     "dents in a pile-up", r"FAIL a repair while parts"),
+    ("the part in work is thrown away", "src/client/vehicle/DeformationView.luau",
+     "if not alive or newer and (", "if not alive or newer or (",
+     "dents in a pile-up", r"FAIL a second hit does not waste"),
+    ("cars that left are still built", "src/client/vehicle/DeformationView.luau",
+     "\t\tcar.gone = true\n", "",
+     "dents in a pile-up", r"FAIL cars that leave take"),
+    ("no limit of cars", "src/client/vehicle/DeformationView.luau",
+     "local MAX_CARS = 8", "local MAX_CARS = 99",
+     "dents in a pile-up", r"FAIL the 8 nearest cars"),
+    ("two cars take turns", "src/client/vehicle/DeformationView.luau",
+     "local KEEP = 10", "local KEEP = 0",
+     "dents in a pile-up", r"FAIL two cars side by side"),
+    ("the budget never yields", "src/client/vehicle/DeformationView.luau",
+     "if os.clock() - started > BUDGET then", "if os.clock() - started > 1e9 then",
+     "dents in a pile-up", r"FAIL a slow phone builds in slices"),
+    ("an error ends the dents", "src/client/vehicle/DeformationView.luau",
+     "\tguarded(self, build, self)\n", "\tbuild(self)\n",
+     "dents in a pile-up", r"FAIL .*error"),
+    ("lamps go out with a new mesh", "src/roblox/CarModel.luau",
+     "\tself._lights, self._braking = nil, nil -- lamps are switched again\n", "",
+     "dents in a pile-up", r"FAIL lamps stay switched on"),
+    ("creases without shading", "src/roblox/MeshLoader.luau",
+     "geometry.normalIndices or geometry.indices", "geometry.indices",
+     "dents in a pile-up", r"FAIL creases have their own"),
+    ("a failed mesh is not freed", "src/roblox/MeshLoader.luau",
+     "\tif not ok then\n\t\tmesh:Destroy()\n", "\tif not ok then\n",
+     "dents in a pile-up", r"FAIL no room for the content"),
 ]
 
 
 SPACED = ("server rules", "same physics", "streaming join", "streaming placement", "streaming limit", "streaming pause", "streaming race",
-          "streaming rules", "streaming silent device", "streaming ghost and traffic", "reset beside a wall")
+          "dents without memory", "dents on boxes", "dents in a pile-up", "streaming rules", "streaming silent device", "streaming ghost and traffic", "reset beside a wall")
 
 
 def run(root, scenarios):
@@ -126,8 +177,12 @@ with tempfile.TemporaryDirectory() as folder:
     copy = pathlib.Path(folder)
     shutil.copy(GAME / "default.project.json", copy)
     shutil.copytree(GAME / "src", copy / "src", ignore=shutil.ignore_patterns("meshes"))
+    meshes = copy / "src/roblox/meshes"  # slow to load, so only where the scenario is about them
     needed = sorted({s for p in PLANTED for s in ([p[4]] if p[4] in SPACED else p[4].split())})
-    _, control = run(copy, " ".join(needed))
+    _, control = run(copy, " ".join(n for n in needed if not n.startswith("dents")))
+    shutil.copytree(GAME / "src/roblox/meshes", meshes)
+    control += run(copy, " ".join(n for n in needed if n.startswith("dents")))[1]
+    shutil.rmtree(meshes)
     for i, (what, file, old, new, scenarios, expected) in enumerate(PLANTED, 1):
         if wanted and i not in wanted:
             continue
@@ -138,7 +193,10 @@ with tempfile.TemporaryDirectory() as folder:
             missed += 1
             continue
         path.write_text(source.replace(old, new, 1))
+        if scenarios.startswith("dents"):
+            shutil.copytree(GAME / "src/roblox/meshes", meshes)
         code, output = run(copy, scenarios)
+        shutil.rmtree(meshes, ignore_errors=True)
         path.write_text(source)
         found = re.search(expected, output)
         good = code != 0 and found and not re.search(expected, control)

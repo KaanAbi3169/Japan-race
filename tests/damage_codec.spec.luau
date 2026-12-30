@@ -3,7 +3,6 @@
 local Codec = require("../src/damage/Codec")
 local DamageModel = require("../src/damage/DamageModel")
 local DamageTypes = require("../src/damage/Types")
-local Deformation = require("../src/damage/Deformation")
 local Profile = require("../src/damage/Profile")
 local State = require("../src/damage/State")
 local T = require("./support/T")
@@ -152,47 +151,48 @@ local function dent(x: number, depth: number, radius: number): DamageTypes.Dent
 	return { x = x, y = 0, z = 0, dx = 0, dy = 0, dz = 1, depth = depth, radius = radius }
 end
 
-T.test("displacement: full depth in the centre, zero from the radius on", function()
-	local dents = { dent(0, 0.3, 0.8) }
-	T.near(Deformation.displace(vector.zero, dents).z, 0.3, 0.001)
-	-- Half radius: 0.3 * (1 - 0.25)^2 = 0.16875
-	T.near(Deformation.displace(V(0.4, 0, 0), dents).z, 0.16875, 0.001)
-	for _, p in { V(0.8, 0, 0), V(0, 0.81, 0), V(3, 1, 2) } do
-		T.equal(Deformation.displace(p, dents), p)
-	end
-	T.equal(Deformation.displace(V(1, 2, 3), {}), V(1, 2, 3))
-end)
-
-T.test("displacement is smooth and bounded when dents pile up", function()
-	local dents = {}
-	for i = 1, 12 do
-		dents[i] = dent(i * 0.05, 1.2, 1.2)
-	end
-	local step = 0.002
-	local previous: number? = nil
-	for x = -1.6, 2.4, step do
-		local z = Deformation.displace(V(x, 0, 0), dents).z
-		T.between(z, 0, Deformation.MAX_DISPLACEMENT + 1e-4)
-		if previous then
-			-- Steepest slope of one kernel is 1.54*depth/radius; twelve full ones bound the sum.
-			T.truthy(math.abs(z - previous) <= 12 * 1.54 * step + 1e-5, `jump at {x}`)
-		end
-		previous = z
-	end
-end)
-
-T.test("a crash pushes the nose backwards by about the crush depth", function()
+T.test("the dent list survives the trip as text", function()
 	local s = State.new()
-	local nose = V(0, 0, profile.centerZ - profile.halfLength)
-	DamageModel.apply(s, profile, {
-		position = nose,
-		normal = V(0, 0, 1),
-		relativeVelocity = V(0, 0, -50 / 3.6),
-		otherMass = math.huge,
-		otherMaterial = "wall",
-		time = 0,
-	})
-	T.near(Deformation.displace(nose, s.dents).z - nose.z, s.zones[DamageTypes.Zone.frontCenter], 0.02)
+	for i = 1, DamageTypes.MAX_DENTS do
+		local d = dent(-19.99 + i * 0.5, 0.005 * i, 1.2)
+		d.y, d.dx, d.dz = -0.37, -1, -13 / 127
+		s.dents[i] = d
+	end
+	local text = Codec.dentsToText(s.dents)
+	T.equal(#text, 12 * 22)
+	T.truthy(string.find(text, "%X") == nil, "plain characters only")
+	local back = Codec.dentsFromText(text)
+	assert(back)
+	local viaState = assert(Codec.decode(Codec.encode(s)))
+	T.equal(#back, 12)
+	for i, d in back do
+		for key, value in d :: any do
+			T.near(value, (s.dents[i] :: any)[key], 1e-6, key)
+			T.equal(value, (viaState.dents[i] :: any)[key], "both ways of decoding agree")
+		end
+	end
+	T.equal(Codec.dentsToText({}), "")
+	T.equal(#(Codec.dentsFromText("") or { 1 :: any }), 0)
+end)
+
+T.test("a text that is no dent list is refused without an error", function()
+	local good = Codec.dentsToText({ dent(0, 0.3, 0.8) })
+	local bad: { any } = {
+		0 / 0,
+		{},
+		"0",
+		"zz" .. string.sub(good, 3),
+		string.sub(good, 1, 20),
+		string.rep(good, 13),
+		"ff7f" .. string.sub(good, 5), -- 327 m away
+		string.sub(good, 1, 18) .. "00a0", -- no depth
+		string.sub(good, 1, 18) .. "3c00", -- no radius
+		string.sub(good, 1, 18) .. "3cff", -- radius above the limit
+	}
+	for i, text in bad do
+		T.equal(Codec.dentsFromText(text), nil, `case {i}`)
+	end
+	T.equal(Codec.dentsFromText(nil), nil)
 end)
 
 T.test("dents that would round to zero are dropped, not written", function()

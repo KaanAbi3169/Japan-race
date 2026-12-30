@@ -16,6 +16,7 @@ local Convert = require("@game/ReplicatedStorage/Redline/roblox/Convert")
 local DamageSettings = require("@game/ReplicatedStorage/Redline/damage/Settings")
 local DamageState = require("@game/ReplicatedStorage/Redline/damage/State")
 local DamageTypes = require("@game/ReplicatedStorage/Redline/damage/Types")
+local DeformationView = require("./vehicle/DeformationView")
 local Director = require("@game/ReplicatedStorage/Redline/race/Director")
 local DriverState = require("@game/ReplicatedStorage/Redline/network/DriverState")
 local Events = require("@game/ReplicatedStorage/Redline/race/Events")
@@ -148,12 +149,13 @@ local function vehicleOf(model: Instance): (string, PhysicsTypes.VehicleSpec?)
 end
 
 -- Cars of other players: pose from replication, details from attributes.
-local function trackRemoteCars(): (dt: number) -> ()
+local function trackRemoteCars(dents: DeformationView.DeformationView): (dt: number) -> ()
 	local cars: { [Instance]: RemoteCar } = {}
 	local function remove(model: Instance)
 		local car = cars[model]
 		if car then
 			cars[model] = nil
+			dents:forget(car.visual)
 			car.visual:destroy()
 		end
 	end
@@ -164,8 +166,9 @@ local function trackRemoteCars(): (dt: number) -> ()
 			if root and not cars[model] and model:GetAttribute(Protocol.ATTRIBUTE_OWNER) ~= player.UserId then
 				local id, spec = vehicleOf(model)
 				if spec then
-					cars[model] =
-						{ model = model :: Model, root = root, spec = spec, visual = CarModel.new(root, spec, id) }
+					local visual = CarModel.new(root, spec, id)
+					cars[model] = { model = model :: Model, root = root, spec = spec, visual = visual }
+					dents:track(visual, model :: Model, spec)
 				end
 			end
 		end
@@ -247,7 +250,8 @@ local function run(playerGui: Instance, loading: ScreenGui, progress: Progress)
 	local signals = if world.network then SignalView.new(world.network) else nil
 	local input = Input.new()
 	local inputState = InputLogic.newState()
-	local updateRemoteCars = trackRemoteCars()
+	local dents = DeformationView.new()
+	local updateRemoteCars = trackRemoteCars(dents)
 
 	-- Everything that belongs to one car; rebuilt when the server hands out a new one.
 	progress("state.wait_car")
@@ -344,6 +348,7 @@ local function run(playerGui: Instance, loading: ScreenGui, progress: Progress)
 				hud:toast(t("state.placeholder"), 5)
 			end
 		end)
+		dents:track(visual, newModel, spec)
 		local mode = if camera then camera.mode else 1
 		camera = CameraRig.new(spec, { newModel })
 		camera.mode = mode
@@ -574,6 +579,7 @@ local function run(playerGui: Instance, loading: ScreenGui, progress: Progress)
 			-- The server replaced the car (garage, or it fell out of the world).
 			local replacement = findOwnCar(model)
 			if replacement then
+				dents:forget(visual)
 				visual:destroy()
 				attach(replacement)
 			end
@@ -594,6 +600,7 @@ local function run(playerGui: Instance, loading: ScreenGui, progress: Progress)
 		visual:setLights(lights, adapter.controls.brake > 0.05)
 		visual:update()
 		updateRemoteCars(dt)
+		dents:update(Convert.meters(workspace.CurrentCamera.CFrame.Position), dt)
 
 		camera.reducedMotion = GuiService.ReducedMotionEnabled
 		camera:update(adapter.root, telemetry.accelLong, input:isDown("LookBack"), dt)

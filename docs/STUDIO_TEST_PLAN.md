@@ -90,7 +90,7 @@ T assists. Gamepad: RT/LT, left stick, A handbrake, RB/LB shift, Y camera, D-pad
 | 7 | Hit a wall with a script that blocks the Impact remote | Server applies a frontal impact by itself about 0.4 s later, on the side that was hit |  |  |
 | 8 | Two clients (Test > Clients and Servers): off-centre car-to-car hit | Both cars are pushed and spun plausibly, both damaged, nobody gains speed; no `[movement]` correction for the car that was hit |  |  |
 | 9 | Crash and press R within half a second | The damage of the crash is kept |  |  |
-| 10 | Two clients: damage one car, look at it from the other | The other client does not show it yet (sent to the driver only) |  |  |
+| 10 | Two clients: damage one car, look at it from the other | The same dents on both screens, see section H |  |  |
 
 ## E. Camera, visuals, server
 
@@ -142,3 +142,20 @@ Settings > Network > Incoming Replication Lag, or a phone on a throttled connect
 | 10 | Leave the road at speed on a slow connection | Pause with the text, then the car goes on; no fall |  |  |
 | 11 | Two devices: press RESET on the road, switch the app at once, drive the other car there after 15 s | The other car passes through the waiting one; after coming back it is solid and drives |  |  |
 | 12 | During any pause look for the notice of the engine | Only the text of the game shows |  |  |
+
+## H. Dents (`docs/vehicle-design/deformation.md`)
+
+Needs "Allow Mesh / Image APIs" in Studio. Studio has no memory limit for editable meshes: rows 7 to 9 need a phone.
+
+| # | Do | Expected | Measured | OK? |
+|---|---|---|---|---|
+| 1 | Hit a wall at 20, 50 and 100 km/h with the front, one corner, the side and the rear | Looks like bent sheet metal; no holes, no black or flickering faces, creases sharp; compare with the offline pictures |  |  |
+| 2 | Look at wheels and cabin after each hit | No metal in the wheels at full lock and full travel, none in the seats; lamps and number plates whole |  |  |
+| 3 | Two clients, crash one car, take the same view on both | Same shape; also for a client that joins after the crash |  |  |
+| 4 | Repair with TEST / N | Car exactly as before the crash, on both clients |  |  |
+| 5 | Same crash at the same speed with the script `ClientMain` view disabled and enabled | Same path and same damage: the picture does not change the driving |  |  |
+| 6 | MicroProfiler during a hard hit | No frame longer than before by more than about 5 ms; note the longest call of `CreateDataModelContentAsync` and `CreateMeshPartAsync` |  |  |
+| 7 | Phone: 1, 4 and 8 damaged cars side by side | No refusal (panels only discoloured); note frame rate and memory |  |  |
+| 8 | Phone: 50 times crash and repair | Memory returns to about the starting value |  |  |
+| 9 | Switch the mesh API off, restart, crash | Panels pushed in and discoloured or box car with shorter boxes; no error in the output |  |  |
+| 10 | Drive 100 m away from a damaged car and back | Dents gone unnoticed in the distance, back when near |  |  |

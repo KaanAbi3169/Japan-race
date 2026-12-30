@@ -715,8 +715,7 @@ function GameServer.start()
 			log:info("chassis", `{car.spec.id}: mass, centre of mass and gravity match the spec`)
 		end
 		place(visit, car, stationFrame(car.spec, car, 1), "spawn")
-		-- Only the driver: damage of other cars is not shown yet. Once it is, a client also needs
-		-- the state of every car that streams in.
+		-- The complete state is for the driver only. The dents, which everybody sees, are an attribute of the model.
 		damage:FireClient(player, car.model, car.damage.encoded)
 		showGarage(visit)
 	end)
