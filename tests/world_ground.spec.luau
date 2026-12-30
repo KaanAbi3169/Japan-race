@@ -825,7 +825,8 @@ T.test("voxels carry the height of the ground and the water", function()
 	local columns, rows = Voxels.count(ground)
 	T.equal(columns, 32)
 	T.equal(rows, 37)
-	local palette = { air = "air", grass = "grass", forest = "forest", rock = "rock", earth = "earth", bed = "bed" }
+	local palette: Voxels.Palette<string> =
+		{ air = "air", grass = "grass", forest = "forest", rock = "rock", earth = "earth", bed = "bed" }
 	local wet = 0
 	for _, at in { { 16, 30 }, { 3, 28 }, { 9, 11 }, { 20, 2 }, { 31, 36 }, { 0, 0 } } do
 		local chunk = Voxels.chunk(ground, at[1], at[2], palette)

@@ -41,6 +41,8 @@ local TestTimers = require("@game/ReplicatedStorage/Redline/world/TestTimers")
 local TouchControls = require("./TouchControls")
 local SignalView = require("./traffic/SignalView")
 local TrafficLoop = require("./TrafficLoop")
+local UserInputService = game:GetService("UserInputService")
+local VegetationView = require("@game/ReplicatedStorage/Redline/roblox/VegetationView")
 local Weather = require("@game/ReplicatedStorage/Redline/world/Weather")
 local WeatherView = require("./weather/WeatherView")
 local World = require("@game/ReplicatedStorage/Redline/world/World")
@@ -248,6 +250,14 @@ local function run(playerGui: Instance, loading: ScreenGui, progress: Progress)
 		)
 		else nil
 	local signals = if world.network then SignalView.new(world.network) else nil
+	local plants: VegetationView.VegetationView? = nil
+	if world.network then
+		-- Beside everything else: the car must not wait for plants.
+		task.spawn(function()
+			local tier = VegetationView.tier(UserInputService.TouchEnabled, UserInputService.MouseEnabled)
+			plants = VegetationView.new(ReplicatedStorage, tier, workspace:WaitForChild(Protocol.WORLD_FOLDER))
+		end)
+	end
 	local input = Input.new()
 	local inputState = InputLogic.newState()
 	local dents = DeformationView.new()
@@ -614,6 +624,9 @@ local function run(playerGui: Instance, loading: ScreenGui, progress: Progress)
 		end
 		if signals then
 			signals:update(workspace:GetServerTimeNow(), workspace.CurrentCamera.CFrame.Position)
+		end
+		if plants then
+			plants:update(Convert.meters(workspace.CurrentCamera.CFrame.Position))
 		end
 
 		ground:update(spec, os.clock())

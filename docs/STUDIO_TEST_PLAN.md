@@ -164,4 +164,15 @@ Needs "Allow Mesh / Image APIs" in Studio. Studio has no memory limit for editab
 
 | # | Do | Expected | Measured | OK? |
 |---|---|---|---|---|
-| 1 | Scrape along the kerb of the town circuit at 30, 60 and 90 km/h for 200 m, each side of the street | The car slides along, no sudden stop at the joints of the pavement. If it does stop: put car bodies and pavement into collision groups that do not touch |  |  |
+| 1 | Scrape along the kerb of the town circuit at 30, 60 and 90 km/h for 200 m, each side of the street | The wheels climb the kerb or the car slides along, no sudden stop at the joints of the pavement. If it does stop: put car bodies and pavement into collision groups that do not touch |  |  |
+
+## Vegetation (`docs/world-design/vegetation.md`)
+
+| # | Do | Expected | Measured | OK? |
+|---|---|---|---|---|
+| 1 | Phone: drive the pass at full speed, MicroProfiler or frame rate shown | No hitch when plants appear; note frame rate and memory with and without plants |  |  |
+| 2 | Phone: the same drive, look at the roadside | No solid trunk is ever invisible; a trunk may stand without its crown for a moment |  |  |
+| 3 | Look at the mountain from the west street, low and high graphics level | Dark green forest, no floating pieces, slate of the far forest does not look like rock |  |  |
+| 4 | Join on a slow connection | Plants arrive after the road; note the time until the crowns stand |  |  |
+| 5 | Switch the mesh API off, restart | Crowns are balls, one warning, no error |  |  |
+| 6 | Leave the road into a trunk at 50 km/h, near the road and deep in the forest | The car stops; damage shows; no refusal of the position |  |  |

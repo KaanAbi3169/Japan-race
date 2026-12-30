@@ -16,6 +16,7 @@ local RoadTypes = require("./roads/RoadTypes")
 local SignalParts = require("./traffic/SignalParts")
 local Town = require("./buildings/Town")
 local Track = require("./Track")
+local Vegetation = require("./vegetation/Vegetation")
 
 export type Id = "district" | "proving_ground"
 export type Station = { id: string, position: vector, heading: number }
@@ -107,8 +108,8 @@ function World.load(id: Id): World
 	return if id == "district" then district() else provingGround()
 end
 
--- The parts of the world, and its terrain if it has one. Only the server needs them.
-function World.build(world: World): ({ Primitives.Primitive }, Ground.Ground?)
+-- The parts of the world, and its terrain and plants if it has some. Only the server needs them.
+function World.build(world: World): ({ Primitives.Primitive }, Ground.Ground?, Vegetation.Planting?)
 	local net, layout = world.network, world.provingGround
 	if net then
 		local ground = Ground.build(net, FirstDistrictGround)
@@ -119,9 +120,12 @@ function World.build(world: World): ({ Primitives.Primitive }, Ground.Ground?)
 		table.move(town.primitives, 1, #town.primitives, #primitives + 1, primitives)
 		local signals = SignalParts.generate(net)
 		table.move(signals.primitives, 1, #signals.primitives, #primitives + 1, primitives)
-		return primitives, ground
+		local plants = Vegetation.generate(net, ground, primitives, town.plots)
+		table.move(plants.primitives, 1, #plants.primitives, #primitives + 1, primitives)
+		ground.cover = plants.cover
+		return primitives, ground, plants.planting
 	end
-	return (layout :: ProvingGroundLayout.Layout).primitives, nil
+	return (layout :: ProvingGroundLayout.Layout).primitives, nil, nil
 end
 
 -- One per car: roads remember where each wheel was.

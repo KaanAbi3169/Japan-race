@@ -2278,6 +2278,375 @@ scenario("district", function(place)
 	noErrors(rig)
 end)
 
+scenario("district plants", function(place)
+	local rig = start(place, "district")
+	local client = phone(rig, "phone", 101)
+	-- A telephone with a gamepad is still a telephone.
+	local other = phone(rig, "refused", 102, { mesh = "refused", input = "Gamepad", touch = true })
+	check("the car is ready", ready(rig, client) and ready(rig, other))
+	-- Everything of the folder, by kind
+	local function plants(who: any): (number, { [string]: number }, { any })
+		local folder = who.peer.workspace:FindFirstChild("Plants")
+		local kinds, trunks, total = {}, {}, 0
+		for _, part in if folder then folder:GetChildren() else {} do
+			total += 1
+			kinds[part.Name] = (kinds[part.Name] or 0) + 1
+			if part.CanCollide then
+				table.insert(trunks, part)
+			end
+		end
+		return total, kinds, trunks
+	end
+	-- Until nothing is added any more
+	local function settle(who: any): number
+		local last, calm = -1, 0
+		rig:run(60, function()
+			local now = plants(who)
+			calm = if now == last then calm + 1 else 0
+			last = now
+			return calm > 40 and now > 0
+		end)
+		return last
+	end
+	goTo(rig, client, "summit")
+	goTo(rig, other, "summit")
+	rig:run(3)
+	local total = settle(client)
+	local _, kinds, trunks = plants(client)
+	local names, foreign = {}, {}
+	for name, n in kinds do
+		table.insert(names, `{name} {n}`)
+	end
+	table.sort(names)
+	check("plants stand around the car", total > 500 and total < 4000, `{total}: {table.concat(names, ", ")}`)
+	local bad = {}
+	for _, part in trunks do
+		if part:GetAttribute("DamageMaterial") ~= "tree" or not part.Anchored then
+			table.insert(bad, part.Name)
+		end
+	end
+	for _, part in client.peer.workspace.Plants:GetChildren() do
+		if
+			not part.CanCollide
+			and (part.CanQuery or part.CanTouch or not part.Anchored or part.ClassName ~= "MeshPart")
+		then
+			table.insert(foreign, part.Name)
+		end
+	end
+	check("only trunks are solid, all of them are trees for the damage model", #trunks > 20 and #bad == 0, #trunks)
+	check("leaves let everything through", #foreign == 0, foreign[1])
+	check("meshes are freed", client.peer.meshes == 0, client.peer.meshes)
+
+	-- The data as this device got them
+	local function load(path: string): any
+		return client.peer:require(client.peer.game, `@game/ReplicatedStorage/Redline/{path}`)
+	end
+	local Vegetation, Species = load("world/vegetation/Vegetation"), load("world/vegetation/Species")
+	local Convert, MeshCodec, Shapes = load("roblox/Convert"), load("roblox/MeshCodec"), load("world/vegetation/Shapes")
+	local pieces, sent = {}, client.peer.game.ReplicatedStorage.Vegetation
+	for i = 1, sent:GetAttribute("Count") do
+		pieces[i] = sent:FindFirstChild(tostring(i)).Value
+	end
+	local planting = Vegetation.read(MeshCodec.base64(table.concat(pieces)))
+	local range = Vegetation.TIERS.low
+	-- What this device has to build, worked out from the camera
+	local function expected(who: any): { { at: vector, must: boolean, found: number } }
+		local camera = Convert.meters(who.peer.camera.CFrame.Position)
+		local all: { { at: vector, must: boolean, found: number } } = {}
+		for index in planting.cells do
+			local x = planting.x0 + (index % planting.columns + 0.5) * Vegetation.CELL
+			local z = planting.z0 + (index // planting.columns + 0.5) * Vegetation.CELL
+			local dx = math.max(math.abs(x - camera.x) - Vegetation.CELL / 2, 0)
+			local dz = math.max(math.abs(z - camera.z) - Vegetation.CELL / 2, 0)
+			local away = math.sqrt(dx * dx + dz * dz)
+			if away < range.forest + 20 then
+				for _, plant in Vegetation.decode(planting, index).forest do
+					local limit = if plant.edge then range.forest else range.ground
+					if not plant.served and away < limit + 10 then
+						for _, trunk in Vegetation.trunks(plant) do
+							table.insert(all, { at = trunk.position, must = away < limit, found = 0 })
+						end
+					end
+				end
+			end
+		end
+		return all
+	end
+	local wanted = expected(client)
+	local strange, twice, missing, needed = 0, 0, 0, 0
+	for _, part in trunks do
+		local at = Convert.meters(part.Position)
+		local known = false
+		for _, want in wanted do
+			if vector.magnitude(want.at - at) < 0.05 then
+				want.found += 1
+				known = true
+			end
+		end
+		strange += if known then 0 else 1
+	end
+	for _, want in wanted do
+		needed += if want.must then 1 else 0
+		missing += if want.must and want.found == 0 then 1 else 0
+		twice += if want.found > 1 then 1 else 0
+	end
+	check(
+		"trunks of the device: each at its place, none twice, none missing, none of the server's",
+		strange == 0 and twice == 0 and missing == 0 and needed > 20,
+		`{needed} wanted; {strange} strange, {twice} twice, {missing} missing`
+	)
+	local function squareDistance(at: vector, camera: vector): number
+		local cell = Vegetation.CELL
+		local dx = math.abs(((at.x - planting.x0) // cell + 0.5) * cell + planting.x0 - camera.x) - cell / 2
+		local dz = math.abs(((at.z - planting.z0) // cell + 0.5) * cell + planting.z0 - camera.z) - cell / 2
+		return math.sqrt(math.max(dx, 0) ^ 2 + math.max(dz, 0) ^ 2)
+	end
+	-- Trunks of the server that are solid but invisible although crowns belong there at this distance
+	local served = {}
+	for _, part in client.peer.workspace:FindFirstChild(load("network/Protocol").WORLD_FOLDER).Detail:GetChildren() do
+		if part:GetAttribute("DamageMaterial") == "tree" then
+			local limit = if part.Name == "bark_lone" then range.lone else range.forest
+			table.insert(served, { part = part, at = Convert.meters(part.Position), limit = limit })
+		end
+	end
+	local function traps(): (number, number)
+		local camera, count, near = Convert.meters(client.peer.camera.CFrame.Position), 0, 0
+		for _, item in served do
+			local d = item.at - camera
+			if d.x * d.x + d.z * d.z < 350 * 350 and squareDistance(item.at, camera) < item.limit then
+				near += 1
+				count += if item.part.CanCollide and item.part.Transparency > 0 then 1 else 0
+			end
+		end
+		return count, near
+	end
+	-- A trunk of the server is solid at any distance, but beyond one more square than the crowns it is not seen.
+	local function barks(who: any): (number, number, number)
+		local crowns: { [string]: { vector } } = {}
+		local function bin(p: vector, i: number, j: number): string
+			return `{p.x // 8 + i} {p.z // 8 + j}`
+		end
+		for _, part in who.peer.workspace.Plants:GetChildren() do
+			if not part.CanCollide and string.sub(part.Name, 1, 4) ~= "far_" then
+				local p = Convert.meters(part.Position)
+				crowns[bin(p, 0, 0)] = crowns[bin(p, 0, 0)] or {}
+				table.insert(crowns[bin(p, 0, 0)], p)
+			end
+		end
+		local shown, hidden, bald = 0, 0, 0
+		local world = who.peer.workspace:FindFirstChild(load("network/Protocol").WORLD_FOLDER)
+		for _, part in world.Detail:GetChildren() do
+			if part:GetAttribute("DamageMaterial") ~= "tree" then
+				continue
+			end
+			if part.Transparency >= 1 then
+				hidden += if part.CanCollide then 1 else -1e6
+				continue
+			end
+			shown += 1
+			local p, near = Convert.meters(part.Position), false
+			for i = -1, 1 do
+				for j = -1, 1 do
+					for _, q in crowns[bin(p, i, j)] or {} do
+						near = near or (p.x - q.x) ^ 2 + (p.z - q.z) ^ 2 < 9
+					end
+				end
+			end
+			local limit = if part.Name == "bark_lone" then range.lone else range.forest
+			local away = squareDistance(p, Convert.meters(who.peer.camera.CFrame.Position))
+			bald += if near or (away >= limit and away < limit + Vegetation.CELL + 16) then 0 else 1
+		end
+		return shown, hidden, bald
+	end
+	local shown, hidden, bald = barks(client)
+	check(
+		"no trunk without a crown but at the limit, the hidden ones stay solid",
+		shown > 20 and hidden > 20 and bald == 0,
+		`{shown} seen, {hidden} hidden, {bald} bald`
+	)
+	-- Touch means the small tier: no tree farther than that of a square
+	local function farthest(who: any): number
+		local camera, most = Convert.meters(who.peer.camera.CFrame.Position), 0
+		for _, part in who.peer.workspace.Plants:GetChildren() do
+			if string.sub(part.Name, 1, 5) == "cedar" then
+				local d = Convert.meters(part.Position) - camera
+				most = math.max(most, math.sqrt(d.x * d.x + d.z * d.z))
+			end
+		end
+		return most
+	end
+	local View = load("roblox/VegetationView")
+	local reach = range.forest + 10 + Vegetation.CELL * 1.5
+
+	settle(other)
+	local touchMost, padMost = farthest(client), farthest(other)
+	check(
+		"telephones get the small tier, also with a gamepad; a mouse gets the large one",
+		touchMost > 60 and touchMost < reach and padMost > 60 and padMost < reach and View.tier(true, true) == "high",
+		`{touchMost // 1} m, {padMost // 1} m`
+	)
+	local warned = 0
+	for _, entry in other.peer.log do
+		warned += if string.find(entry.text, "PLACEHOLDER crowns", 1, true) then 1 else 0
+	end
+	local rest, balls, solid = plants(other)
+	check(
+		"without meshes: balls for crowns, one warning",
+		warned == 1 and rest > 300,
+		`{rest} parts, {warned} warnings`
+	)
+	check("without meshes: no small plants", not balls.grass and not balls.sasa and (balls.cedar or balls.broad) ~= nil)
+	-- The other car stands a few metres away.
+	check("without meshes: trunks as before", #solid > #trunks / 2, `{#solid} and {#trunks}`)
+
+	-- Somewhere else and back: the same picture, nothing left behind
+	goTo(rig, client, "garage")
+	rig:run(3)
+	local town = settle(client)
+	check("fewer plants in the valley", town < total, town)
+	-- The clock of the device moves 0.1 ms with every look: at most 15 looks fit into 1.5 ms, 30 while something close
+	-- is missing.
+	client.peer.config.slow = 1e-4
+	local before, most, higher, normal = plants(client), 0, 0, 0
+	client.peer.game.ReplicatedStorage.RedlineRemotes.RequestReset:FireServer("station", stationIndex(client, "summit"))
+	rig:run(4, function()
+		local now = plants(client)
+		most = math.max(most, now - before)
+		higher += if now - before > 17 then 1 else 0
+		normal += if now - before > 10 and now - before <= 17 then 1 else 0
+		before = now
+		return false
+	end)
+	client.peer.config.slow = nil
+	check(
+		"building keeps to its time per frame",
+		most > 17 and most <= 32 and higher < 30 and normal >= 15,
+		`{most} parts in one frame, {higher} frames with more than 17, {normal} with 11 to 17`
+	)
+	rig:run(1)
+	local again = settle(client)
+	check("the same plants after coming back", math.abs(again - total) <= total * 0.06, `{total}, then {again}`)
+
+	-- A mistake in the middle of a square: nothing half built stays
+	goTo(rig, client, "garage")
+	settle(client)
+	local cedar = Shapes.MESHES.cedar
+	Shapes.MESHES.cedar = nil
+	goTo(rig, client, "summit")
+	rig:run(3)
+	settle(client)
+	local _, broken = plants(client)
+	-- Squares with a cedar of the first mesh cannot be built: nothing of the forest may stand in them.
+	local halves = 0
+	for _, part in client.peer.workspace.Plants:GetChildren() do
+		if part.Name == "cedar_b" then
+			local at = Convert.meters(part.Position)
+			local u, w = (at.x - planting.x0) / Vegetation.CELL, (at.z - planting.z0) / Vegetation.CELL
+			local inside = math.min(u % 1, 1 - u % 1, w % 1, 1 - w % 1) * Vegetation.CELL > 0.6
+			local cell = Vegetation.decode(planting, w // 1 * planting.columns + u // 1)
+			for _, plant in if inside then cell.forest else {} do
+				if Species.meshOf(Species.KINDS[plant.species], plant.byte) == "cedar" then
+					halves += 1
+					break
+				end
+			end
+		end
+	end
+	local invisible, around = traps()
+	check("after an error no solid trunk is invisible", around > 20 and invisible == 0, `{invisible} of {around}`)
+	local complaints = 0
+	for _, entry in client.peer.log do
+		complaints += if string.find(entry.text, "[plants]", 1, true) then entry.count or 1 else 0
+	end
+	check(
+		"an error while building leaves no parts and is not repeated every frame",
+		halves == 0 and (broken.far_cedar or 0) > 100 and complaints > 0 and complaints < 60,
+		`{halves} trees in broken squares, {complaints} complaints`
+	)
+	for i = #client.peer.log, 1, -1 do -- expected, everything else is still an error below
+		if string.find(client.peer.log[i].text, "index nil with 'low'", 1, true) then
+			table.remove(client.peer.log, i)
+		end
+	end
+	Shapes.MESHES.cedar = cedar
+	goTo(rig, client, "garage")
+	settle(client)
+	goTo(rig, client, "summit")
+	rig:run(3)
+	local healed = settle(client)
+	check("the forest is complete after the next visit", math.abs(healed - total) <= total * 0.06, healed)
+
+	-- A trunk that arrives beside the camera is seen at once.
+	local arriving = nil
+	for _, item in served do
+		if squareDistance(item.at, Convert.meters(client.peer.camera.CFrame.Position)) < 30 then
+			arriving = item.part
+		end
+	end
+	local home = arriving.Parent
+	arriving.Parent = nil
+	arriving.Transparency = 0.5
+	arriving.Parent = home
+	rig:run(0.1)
+	check("a trunk that streams in beside the car is visible", arriving.Transparency == 0, arriving.Transparency)
+
+	-- Down the pass at 60 m/s on a device that needs 0.2 ms for every part. The car is carried there, the server objects.
+	noCorrection(rig)
+	local peer, G = client.peer, rig.place.G
+	local pass = worldOf(client).network.roadById.pass
+	local roadAt = load("world/roads/RoadSurface").at
+	local car = rig:car(client)
+	for _, part in car.model:GetChildren() do
+		if part:IsA("BasePart") then
+			part.CanCollide = false
+		end
+	end
+	local assembly = peer.physics:assembly(car.root._i)
+	peer.config.slow = 2e-4
+	local worst, looks, passed = 0, 0, {}
+	for frame = 1, 1200 do
+		local s = 600 + frame
+		local p, q = roadAt(pass.surface, s, 0), roadAt(pass.surface, s + 1, 0)
+		local here = (p + vector.create(0, 0.5, 0)) / 0.28
+		local ahead = vector.normalize(q - p)
+		peer.physics:pose(assembly, G.CFrame.lookAt(here, here + ahead))
+		assembly.motion.lin, assembly.motion.ang = ahead * 60 / 0.28, vector.zero
+		rig:run(1 / 60)
+		if frame % 6 == 0 then
+			local count, near = traps()
+			worst = math.max(worst, count)
+			looks += near
+			local camera = Convert.meters(peer.camera.CFrame.Position)
+			passed[camera.x // 100 * 1000 + camera.z // 100] = true
+		end
+	end
+	peer.config.slow = nil
+	local places = 0
+	for _ in passed do
+		places += 1
+	end
+	check(
+		"60 m/s on a slow device: no solid trunk is invisible",
+		worst == 0 and looks > 5000 and places > 5,
+		`{worst} at worst, {looks} looks, {places} places`
+	)
+
+	-- The server's trunks
+	local ofServer, persistent = 0, 0
+	for _, part in rig.server.workspace:GetDescendants() do
+		if part:IsA("BasePart") and part:GetAttribute("DamageMaterial") == "tree" then
+			ofServer += 1
+			persistent += if part.Parent.ClassName == "Model" then 1 else 0
+		end
+	end
+	check(
+		"trunks beside the roads are parts of the server and stream",
+		ofServer > 3000 and persistent == 0,
+		`{ofServer}, {persistent} persistent`
+	)
+	noErrors(rig)
+end)
+
 scenario("district drive", function(place)
 	-- A thumb on the steering strip follows the town circuit, no assistance beyond that of the game.
 	local rig = start(place, "district")

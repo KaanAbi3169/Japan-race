@@ -46,6 +46,7 @@ local VehicleRecord = require("@game/ReplicatedStorage/Redline/vehicles/VehicleR
 local VehicleSpecs = require("@game/ReplicatedStorage/Redline/roblox/VehicleSpecs")
 local Weather = require("@game/ReplicatedStorage/Redline/world/Weather")
 local World = require("@game/ReplicatedStorage/Redline/world/World")
+local VegetationView = require("@game/ReplicatedStorage/Redline/roblox/VegetationView")
 local WorldBuilder = require("@game/ReplicatedStorage/Redline/roblox/WorldBuilder")
 
 local GameServer = {}
@@ -1228,8 +1229,11 @@ function GameServer.start()
 		data:closeAll()
 	end)
 	local started = os.clock()
-	local primitives, ground = World.build(world)
+	local primitives, ground, planting = World.build(world)
 	local folder = WorldBuilder.build(primitives, workspace)
+	if planting then
+		VegetationView.publish(planting, ReplicatedStorage)
+	end
 	local barriers: { Instance } = {}
 	for _, part in folder:GetDescendants() do
 		local material = part:GetAttribute(SurfaceTags.DAMAGE)

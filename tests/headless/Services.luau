@@ -458,6 +458,12 @@ end
 get["UserInputService.PreferredInput"] = function(_, i)
 	return Values.enums.PreferredInput[i.peer.config.input or "Touch"]
 end
+get["UserInputService.TouchEnabled"] = function(_, i)
+	return (i.peer.config.input or "Touch") == "Touch" or i.peer.config.touch == true
+end
+get["UserInputService.MouseEnabled"] = function(_, i)
+	return i.peer.config.input == "KeyboardAndMouse"
+end
 get["Workspace.CurrentCamera"] = function(_, i)
 	local peer = i.peer
 	if not peer.camera then

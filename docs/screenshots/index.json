@@ -28,7 +28,7 @@
 			"file": "town.webp",
 			"area": "Stadt",
 			"title": "Stadt von oben",
-			"text": "Häuser, Läden, Bahnhof und Parkplätze an echten Straßenzügen. Bäume und mehr Bepflanzung fehlen noch.",
+			"text": "Häuser, Läden, Bahnhof und Parkplätze an echten Straßenzügen. Das Bild ist älter als die Bepflanzung.",
 			"state": "In der Karte eingebaut",
 			"time": "2026-12-30T00:11:51Z"
 		},
@@ -41,10 +41,42 @@
 			"time": "2026-12-30T00:11:51Z"
 		},
 		{
+			"file": "plants_pass.webp",
+			"area": "Straßen und Landschaft",
+			"title": "Bergpass mit Wald",
+			"text": "Zedern, Laubbäume und Farn am Pass, Ansicht für starke Geräte. Vorschau, nicht in Roblox aufgenommen.",
+			"state": "In der Karte eingebaut",
+			"time": "2026-12-30T14:00:29Z"
+		},
+		{
+			"file": "plants_night.webp",
+			"area": "Straßen und Landschaft",
+			"title": "Bergpass bei Nacht",
+			"text": "Die Scheinwerfer beleuchten die Bäume am Rand. Ansicht für Handys.",
+			"state": "In der Karte eingebaut",
+			"time": "2026-12-30T14:00:29Z"
+		},
+		{
+			"file": "plants_phone.webp",
+			"area": "Straßen und Landschaft",
+			"title": "Blick zum Berg am Handy",
+			"text": "Der Berg ist auch in der sparsamen Handy-Ansicht grün. Weit entfernter Wald ist nur gefärbter Boden.",
+			"state": "In der Karte eingebaut",
+			"time": "2026-12-30T14:00:29Z"
+		},
+		{
+			"file": "plants_wet.webp",
+			"area": "Straßen und Landschaft",
+			"title": "Stadt bei Nässe",
+			"text": "Nasse Straße mit Spiegelung. Ansicht für Handys.",
+			"state": "In der Karte eingebaut",
+			"time": "2026-12-30T14:00:29Z"
+		},
+		{
 			"file": "car_pass.webp",
 			"area": "Straßen und Landschaft",
-			"title": "Bergpass",
-			"text": "Kurvige Bergstraße für Touge-Rennen, bis 227 Meter hoch. Bäume fehlen noch.",
+			"title": "Bergpass ohne Pflanzen",
+			"text": "Kurvige Bergstraße für Touge-Rennen, bis 227 Meter hoch. Älteres Bild von vor der Bepflanzung.",
 			"state": "In der Karte eingebaut",
 			"time": "2026-12-30T00:11:51Z"
 		},

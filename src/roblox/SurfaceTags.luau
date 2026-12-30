@@ -31,6 +31,7 @@ local BY_MATERIAL: { [Enum.Material]: PhysicsTypes.SurfaceId } = {
 	[Enum.Material.Sand] = "gravel",
 	[Enum.Material.Mud] = "gravel",
 	[Enum.Material.Rock] = "gravel",
+	[Enum.Material.Slate] = "gravel", -- floor of the deep forest, see TerrainBuilder
 	[Enum.Material.Grass] = "grass",
 	[Enum.Material.LeafyGrass] = "grass",
 	[Enum.Material.Snow] = "snow",

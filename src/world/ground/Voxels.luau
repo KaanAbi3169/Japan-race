@@ -8,7 +8,19 @@
 ]]
 local Ground = require("./Ground")
 
-export type Palette<T> = { air: T, grass: T, forest: T, rock: T, earth: T, bed: T }
+-- `lawn` and the rest are for grounds with a cover (Land.COVER); without them their place is taken by grass or earth.
+export type Palette<T> = {
+	air: T,
+	grass: T,
+	forest: T,
+	rock: T,
+	earth: T,
+	bed: T,
+	lawn: T?,
+	paddy: T?,
+	shingle: T?,
+	canopy: T?,
+}
 export type Chunk<T> = {
 	-- lowest corner in voxels, world position = voxel * SIZE
 	x: number,
@@ -41,7 +53,23 @@ end
 
 -- i, j from 0. The origin of the ground has to lie on the voxel grid.
 function Voxels.chunk<T>(ground: Ground.Ground, i: number, j: number, palette: Palette<T>): Chunk<T>
-	local nx, heights, water = ground.nx, ground.heights, ground.water
+	local nx, heights, water, cover = ground.nx, ground.heights, ground.water, ground.cover
+	local kinds: { T } = {} -- by number of Land.COVER
+	local canopy = (palette.canopy or palette.forest) :: T
+	if cover then
+		kinds = {
+			palette.grass, -- meadow
+			(palette.lawn or palette.grass) :: T,
+			palette.forest, -- broad-leaved forest
+			palette.earth, -- cedars: needles
+			palette.earth, -- bamboo: dry leaves
+			palette.grass, -- clearing
+			(palette.paddy or palette.earth) :: T,
+			palette.earth, -- vegetable field
+			(palette.shingle or palette.earth) :: T,
+			canopy,
+		}
+	end
 	local cells = CHUNK // PER_STEP
 	local gi, gj = i * cells, j * cells
 	-- Heights of the columns with a border of one, in voxels
@@ -108,8 +136,15 @@ function Voxels.chunk<T>(ground: Ground.Ground, i: number, j: number, palette: P
 				kind = palette.bed
 			elseif steep > 0.9 then
 				kind = palette.rock
-			elseif steep > 0.42 then
+			elseif steep > 0.42 and not cover then
 				kind = palette.earth
+			elseif cover then
+				local ci = ((i * CHUNK + x - 0.5) * SIZE) // cover.step
+				local cj = ((j * CHUNK + z - 0.5) * SIZE) // cover.step
+				kind = kinds[buffer.readu8(cover.kinds, cj * cover.nx + ci)]
+				if steep > 0.42 and kind ~= canopy then
+					kind = palette.earth
+				end
 			else
 				local wx = ground.x0 + (i * CHUNK + x) * SIZE
 				local wz = ground.z0 + (j * CHUNK + z) * SIZE

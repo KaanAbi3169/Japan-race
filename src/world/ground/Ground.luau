@@ -25,6 +25,8 @@ export type Plan = {
 	hills: number, -- m, height of the hills far from roads
 	seed: number,
 }
+-- Kinds of ground on a finer grid, numbers of Land.COVER. Only the material depends on it, never the shape.
+export type Cover = { x0: number, z0: number, step: number, nx: number, kinds: buffer }
 export type Ground = {
 	plan: Plan,
 	x0: number,
@@ -34,6 +36,7 @@ export type Ground = {
 	step: number,
 	heights: { number }, -- row by row along x
 	water: { number }, -- height of the water surface, -math.huge where there is none
+	cover: Cover?,
 }
 
 local Ground = {}

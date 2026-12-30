@@ -29,7 +29,7 @@ memory of the persistent parts.
 
 ## Decisions
 
-* **Everything a car can hit is persistent** (12 600 of 24 900 parts: road facets, kerbs, verges, barriers, walls). The road
+* **Everything a car can hit is persistent, except trunks** (12 600 parts: road facets, kerbs, verges, barriers, walls). The road
   therefore exists at any distance ahead, at any speed, and nothing depends on the transfer rate while driving. The
   documentation advises against many persistent parts; the reason to accept it is that the target radius is only 3.2 s
   at 90 m/s, before any transfer time, and a missing road means a fall. Price: a longer loading screen and
@@ -37,7 +37,8 @@ memory of the persistent parts.
   device cannot hold them: verges (2 699) and sidewalks (2 382) away from the lanes could stream (the engine pauses a car
   before it enters a region without them), or neighbouring facets could be merged. Buildings and walls are only about
   1 000 parts.
-* **Markings, props and terrain stream.** They need no grouping: loose parts stream one by one, and there are no nonatomic
+* **Markings, props, trunks and terrain stream.** A trunk stands at least 3 m beside the road and nobody falls if it is
+  late; plants without a trunk are built by the device (`vegetation.md`). They need no grouping: loose parts stream one by one, and there are no nonatomic
   models that `ModelStreamingBehavior.Improved` could help.
 * **No extra replication focus.** Each one costs the server like another player (S). Requests ahead are temporary.
 

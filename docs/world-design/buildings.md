@@ -158,7 +158,7 @@ been done.
 
 ## Known weaknesses
 
-* Fields between the streets are empty: no trees, crops or fences.
+* Fields between the streets have crops, trees and hedges (`vegetation.md`), but no fences.
 * Side and back walls are plain; the detail is on the street side.
 * No interiors. Open workshop doors are dark panels.
 * Gaps of 1.0 to 2.4 m remain between some solid parts; a car can get wedged there.

@@ -24,6 +24,7 @@ export type Primitive = {
 	smooth: { id: string, hint: number }?, -- analytic surface this part approximates
 	text: string?, -- sign text or localisation key
 	oneSided: boolean?, -- text on the front only: a sign on a wall
+	streams: boolean?, -- solid, but may be missing far away: trunks, not roads
 }
 
 local Y = vector.create(0, 1, 0)

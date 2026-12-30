@@ -20,13 +20,19 @@ local PALETTE: Voxels.Palette<Enum.Material> = {
 	rock = Enum.Material.Rock,
 	earth = Enum.Material.Ground,
 	bed = Enum.Material.Mud,
+	lawn = Enum.Material.LeafyGrass, -- Grass grows blades (Decoration), which would come up through a road
+	paddy = Enum.Material.Mud,
+	shingle = Enum.Material.Sand,
+	canopy = Enum.Material.Slate, -- not used elsewhere: every material has one colour
 }
 local COLORS: { [Enum.Material]: Color3 } = {
-	[Enum.Material.Grass] = Color3.fromRGB(86, 100, 58),
-	[Enum.Material.LeafyGrass] = Color3.fromRGB(62, 82, 48),
+	[Enum.Material.Grass] = Color3.fromRGB(94, 112, 58),
+	[Enum.Material.LeafyGrass] = Color3.fromRGB(78, 94, 52),
 	[Enum.Material.Rock] = Color3.fromRGB(104, 102, 96),
 	[Enum.Material.Ground] = Color3.fromRGB(98, 88, 66),
 	[Enum.Material.Mud] = Color3.fromRGB(88, 82, 70),
+	[Enum.Material.Slate] = Color3.fromRGB(52, 70, 40), -- crowns of a forest from afar
+	[Enum.Material.Sand] = Color3.fromRGB(148, 144, 130), -- shingle of the river
 }
 
 -- Yields. `places`: where ground is needed now (m), asked again for every chunk. Returns the number of chunks and the
@@ -37,6 +43,9 @@ function TerrainBuilder.build(ground: Ground.Ground, places: () -> { vector }): 
 	for material, color in COLORS do
 		terrain:SetMaterialColor(material, color)
 	end
+	-- Blades on Enum.Material.Grass only (docs: Terrain.Decoration), short enough not to hide a car
+	terrain.Decoration = true
+	terrain.GrassLength = 0.2
 	terrain.WaterColor = Color3.fromRGB(38, 66, 66)
 	terrain.WaterTransparency = 0.35
 	terrain.WaterWaveSize = 0.05

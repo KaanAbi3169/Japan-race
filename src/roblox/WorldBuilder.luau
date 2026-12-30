@@ -1,7 +1,7 @@
 --!strict
 --[[
 	Turns the primitives of a world into parts (server). Drivable surfaces and barriers go into
-	persistent models: raycast wheels must never outrun streaming. Markings and props stream.
+	persistent models: raycast wheels must never outrun streaming. Markings, props and trunks stream.
 ]]
 local CollectionService = game:GetService("CollectionService")
 local Convert = require("./Convert")
@@ -10,6 +10,7 @@ local Primitives = require("../world/Primitives")
 local Protocol = require("../network/Protocol")
 local SurfaceTags = require("./SurfaceTags")
 local SignalParts = require("../world/traffic/SignalParts")
+local Species = require("../world/vegetation/Species")
 local Town = require("../world/buildings/Town")
 
 local WorldBuilder = {}
@@ -76,6 +77,7 @@ local function add(styles: { [string]: any })
 end
 add(Town.STYLES)
 add(SignalParts.STYLES)
+add(Species.STYLES)
 local UNKNOWN: Style = { color = rgb(255, 0, 255), material = Enum.Material.SmoothPlastic }
 
 -- Dark letters on light signs
@@ -195,14 +197,14 @@ function WorldBuilder.build(primitives: { Primitives.Primitive }, parent: Instan
 	detail.Parent = folder
 	local solidCount = 0
 	for i, p in primitives do
-		local isSolid = p.group == "surface" or p.group == "barrier"
+		local isSolid = (p.group == "surface" or p.group == "barrier") and not p.streams
 		solidCount += if isSolid then 1 else 0
 		WorldBuilder.createPart(p).Parent = if isSolid then areaOf(p.position) else detail
 		if i % 500 == 0 then
 			task.wait()
 		end
 	end
-	-- Lets clients check that every solid part has arrived before the car is released.
+	-- Lets clients check that every persistent part has arrived before the car is released.
 	folder:SetAttribute("SolidCount", solidCount)
 	folder.Parent = parent
 	return folder
