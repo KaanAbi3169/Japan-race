@@ -1047,6 +1047,8 @@ scenario("meshes", function(place)
 	noErrors(rig)
 end)
 
+local FOUR_DOORS = { kobune_hiyori_1600 = true, kaltenrode_markgraf_v8 = true }
+
 -- The generated body of a car: found by its id, complete, of the right size and colour, wheels at their hubs.
 local function realMeshes(place: any, id: string)
 	local rig = start(place)
@@ -1092,12 +1094,21 @@ local function realMeshes(place: any, id: string)
 	local size = high - low
 	check(
 		"size of a car",
-		size.x > 1.6 and size.x < 2.3 and size.y > 1 and size.y < 1.6 and size.z > 4 and size.z < 5,
+		-- the mirrors stand beside the body, the exhaust a little behind it
+		size.x > spec.width
+			and size.x < spec.width + 0.4
+			and near(size.y, spec.height, 0.08)
+			and near(size.z, spec.length, 0.08),
 		`{f(size.x)} x {f(size.y)} x {f(size.z)} m`
 	)
 	check("stands on the road", near(low.y + car.p.y, 0, 0.05), `lowest point at {f(low.y + car.p.y, 3)} m`)
 	local tires = shown.wheel_tire or {}
-	check("four wheels from one shared wheel", #tires == 4, #tires)
+	if shown.wheel_front_tire then -- other tires at the rear: one shared wheel per axle
+		check("two wheels per axle", #shown.wheel_front_tire == 2 and #shown.wheel_rear_tire == 2 and #tires == 0)
+		tires =
+			{ shown.wheel_front_tire[1], shown.wheel_front_tire[2], shown.wheel_rear_tire[1], shown.wheel_rear_tire[2] }
+	end
+	check("four wheels from shared wheels", #tires == 4, #tires)
 	local worst = 0
 	for _, at in tires do
 		local track = if at.z > 0 then spec.trackFront else spec.trackRear
@@ -1106,16 +1117,12 @@ local function realMeshes(place: any, id: string)
 	check("wheels stand on their track", worst < 0.02, `{f(worst * 1000, 1)} mm off`)
 	local wanted = manifest.colors and manifest.colors.paint
 	local color = wanted and place.G.Color3.fromRGB(wanted[1], wanted[2], wanted[3])
-	check(
-		"paint of the design",
-		if id == "kobune_hiyori_1600" then color and paint == color else not color,
-		tostring(paint)
-	)
+	check("paint of the design", if id == CAR then not color else color and paint == color, tostring(paint))
 	local doors = 0
 	for name in shown do
 		doors += if string.find(name, "^door_") then 1 else 0
 	end
-	check("doors", doors == (if id == "kobune_hiyori_1600" then 4 else 2), doors)
+	check("doors", doors == (if FOUR_DOORS[id] then 4 else 2), doors)
 	local front, left = shown.bumper_front, shown.door_L
 	check("front bumper is in front", front and front[1].z > 1, front and f(front[1].z))
 	check("left door is on the left", left and left[1].x < -0.5, left and f(left[1].x))
@@ -1160,9 +1167,18 @@ scenario("real meshes", function(place)
 	realMeshes(place, CAR)
 end)
 
-scenario("starter saloon", function(place)
-	realMeshes(place, "kobune_hiyori_1600")
-end)
+-- Every other car with a generated body. A new one is added here.
+for _, entry in
+	{
+		{ "starter saloon", "kobune_hiyori_1600" },
+		{ "harbour hatchback", "kobune_tomari" },
+		{ "express saloon", "kaltenrode_markgraf_v8" },
+	}
+do
+	scenario(entry[1], function(place)
+		realMeshes(place, entry[2])
+	end)
+end
 
 -- Dents ------------------------------------------------------------------------------------------
 

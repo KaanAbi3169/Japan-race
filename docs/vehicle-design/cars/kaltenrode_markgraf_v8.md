@@ -1,6 +1,6 @@
 # Kaltenrode Markgraf V8
 
-2021, performance saloon, front engine, all-wheel drive. Numbers: `tools/blender/designs/kaltenrode_markgraf_v8.py`. State: design, not modelled.
+2021, performance saloon, front engine, all-wheel drive. Numbers: `tools/blender/designs/kaltenrode_markgraf_v8.py`. State: modelled, version 0.1.0 (`docs/VEHICLE_ASSET_PIPELINE.md`). NOT RUN IN STUDIO.
 
 ![sheet](kaltenrode_markgraf_v8.webp)
 
@@ -68,6 +68,8 @@ Half width of the skin at height z, and its top on the centre line. The rounded 
 **Colours.** Gauge Grey `#59626A`, Signal Box Green `#24433A`, Level Crossing White `#DDE1E2`. The first is the default.
 
 **Plate.** `REDLINE 330 / MG 44-21`, 330 x 165 mm, invented series.
+
+**As built.** The rear doors end in the wheel opening instead of beside it, their upper rear corner steps forward below the fixed window. The front doors have a cut upper front corner, else 2 cm of metal would stay below the windscreen. The boot lid runs over the rear edge and above the lamp. The vent behind the front wheel and the sill are glued on. The upper edge of the rear window is one arc, level at the centre line (z 1.328 there, 1.310 at the corners); so is that of the windscreen (1.394 and 1.372).
 
 ## Interior
 

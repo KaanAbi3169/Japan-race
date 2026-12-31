@@ -132,7 +132,7 @@
 			"file": "cars_sheets.webp",
 			"area": "Autos",
 			"title": "Entwürfe der sechs neuen Autos",
-			"text": "Tomari, Hiyori 1600, Saltpan 7.0, Markgraf V8, Falcetta und Isoshigi. Nur der Hiyori ist schon als 3D-Modell gebaut.",
+			"text": "Tomari, Hiyori 1600, Saltpan 7.0, Markgraf V8, Falcetta und Isoshigi. Tomari, Hiyori und Markgraf sind schon als 3D-Modell gebaut.",
 			"state": "Entwurf unabhängig geprüft",
 			"time": "2026-12-30T18:11:38Z"
 		},
@@ -150,7 +150,7 @@
 			"title": "Kobune Hiyori 1600",
 			"text": "Das Startauto, jetzt als ausgearbeitetes 3D-Modell mit vier Türen.",
 			"state": "3D-Modell fertig und unabhängig geprüft",
-			"time": "2026-12-30T23:50:00Z"
+			"time": "2026-12-31T05:33:22Z"
 		},
 		{
 			"file": "hiyori_rear34.webp",
@@ -158,7 +158,7 @@
 			"title": "Hiyori 1600 von hinten",
 			"text": "Abfallendes Heck und dreifarbige Rückleuchten.",
 			"state": "3D-Modell fertig und unabhängig geprüft",
-			"time": "2026-12-30T23:50:00Z"
+			"time": "2026-12-31T05:33:22Z"
 		},
 		{
 			"file": "hiyori_side.webp",
@@ -166,7 +166,7 @@
 			"title": "Hiyori 1600 von der Seite",
 			"text": "Die Wellenlinie ist das Erkennungszeichen der Marke Kobune.",
 			"state": "3D-Modell fertig und unabhängig geprüft",
-			"time": "2026-12-30T23:50:00Z"
+			"time": "2026-12-31T05:33:22Z"
 		},
 		{
 			"file": "hiyori_cockpit.webp",
@@ -174,7 +174,71 @@
 			"title": "Cockpit des Hiyori 1600",
 			"text": "Einfacher Innenraum. Die ausgearbeitete Fassung kommt noch.",
 			"state": "3D-Modell fertig und unabhängig geprüft",
-			"time": "2026-12-30T23:50:00Z"
+			"time": "2026-12-31T05:33:22Z"
+		},
+		{
+			"file": "tomari_front34.webp",
+			"area": "Autos",
+			"title": "Kobune Tomari",
+			"text": "Der kleine Stadtwagen mit Dachkante über der Scheibe.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-31T05:33:22Z"
+		},
+		{
+			"file": "tomari_rear34.webp",
+			"area": "Autos",
+			"title": "Tomari von hinten",
+			"text": "Steiles Heck mit großer Klappe und hohen Rückleuchten.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-31T05:33:22Z"
+		},
+		{
+			"file": "tomari_side.webp",
+			"area": "Autos",
+			"title": "Tomari von der Seite",
+			"text": "Auch er trägt die Wellenlinie der Marke Kobune.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-31T05:33:22Z"
+		},
+		{
+			"file": "tomari_cockpit.webp",
+			"area": "Autos",
+			"title": "Cockpit des Tomari",
+			"text": "Ein einzelnes Rundinstrument und Teile in Wagenfarbe.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-31T05:33:22Z"
+		},
+		{
+			"file": "markgraf_front34.webp",
+			"area": "Autos",
+			"title": "Kaltenrode Markgraf V8",
+			"text": "Die große Reiselimousine mit eckigen Leuchten.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-31T05:33:22Z"
+		},
+		{
+			"file": "markgraf_rear34.webp",
+			"area": "Autos",
+			"title": "Markgraf V8 von hinten",
+			"text": "Winkelförmige Rückleuchten und vier Auspuffrohre.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-31T05:33:22Z"
+		},
+		{
+			"file": "markgraf_side.webp",
+			"area": "Autos",
+			"title": "Markgraf V8 von der Seite",
+			"text": "Lange Haube und flach auslaufendes Dach.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-31T05:33:22Z"
+		},
+		{
+			"file": "markgraf_cockpit.webp",
+			"area": "Autos",
+			"title": "Cockpit des Markgraf V8",
+			"text": "Breites Anzeigefeld mit bernsteinfarbener Linie.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-31T05:33:22Z"
 		},
 		{
 			"file": "car_front.webp",

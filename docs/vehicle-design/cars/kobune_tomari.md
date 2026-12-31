@@ -1,6 +1,6 @@
 # Kobune Tomari 1.2
 
-2019, city class, front engine, front drive. Numbers: `tools/blender/designs/kobune_tomari.py`. State: design, not modelled.
+2019, city class, front engine, front drive. Numbers: `tools/blender/designs/kobune_tomari.py`. State: modelled, version 0.1.0 (`docs/VEHICLE_ASSET_PIPELINE.md`). NOT RUN IN STUDIO.
 
 ![sheet](kobune_tomari.webp)
 
@@ -65,6 +65,8 @@ Half width of the skin at height z, and its top on the centre line. The rounded 
 **Colours.** Harbour Mint `#9CC9B8`, Lantern Yellow `#E3B23C`, Net Grey `#7C8488`. The first is the default.
 
 **Plate.** `REDLINE 500 / TM 12-19`, 330 x 165 mm, invented series.
+
+**As built.** The front bumper is the whole face: its shut line runs from the wheel opening into the lamp and goes on above it to the edge of the bonnet, so no line crosses the face. The rear bumper ends in the edge of the tail door. The black bands run on into the wheel openings, the amber square of the rear lamp reaches its outer edge. The exhaust hangs below the lip of the rear bumper (z 0.196). The handbrake stands between the seats, nothing else. The upper edges of windscreen and rear window are arcs, level at the centre line; the lid above keeps its slight peak.
 
 ## Interior
 

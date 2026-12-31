@@ -129,10 +129,15 @@ class Skin:
         s = np.linspace(far, near, steps)
         prev = self.F(*(o + d * s[0]).T)
         lo, hi = np.full(n, np.nan), np.full(n, np.nan)
+        left, oo, dd = np.arange(n), o, d  # rays still under way
         for i in range(1, steps):
-            cur = self.F(*(o + d * s[i]).T)
-            m = np.isnan(lo) & (prev > 0) & (cur <= 0)
-            lo[m], hi[m] = s[i], s[i - 1]
+            if not len(left):
+                break
+            cur = self.F(*(oo + dd * s[i]).T)
+            m = (prev > 0) & (cur <= 0)
+            if m.any():
+                lo[left[m]], hi[left[m]] = s[i], s[i - 1]
+                left, oo, dd, cur = left[~m], oo[~m], dd[~m], cur[~m]
             prev = cur
         ok = ~np.isnan(lo)
         a, b = lo[ok], hi[ok]

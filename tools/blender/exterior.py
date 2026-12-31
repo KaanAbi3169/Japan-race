@@ -161,7 +161,7 @@ class Cutter:
     """All outlines of one design and the parts between them."""
 
     def __init__(self, design, h):
-        self.d, self.h, self.skin = design, h, design.SKIN
+        self.d, self.h, self.skin = design, h, getattr(design, "BASE_SKIN", design.SKIN)
         self.error = MAX_ERROR[0 if Quality.rolled_edges else 1]
         s = self.skin
         self.front = s.front + s.R * np.pi / 2 + s.cx  # unrolled position of the centre line at the nose
@@ -172,11 +172,14 @@ class Cutter:
         self.lines, self.maps = None, {}
         self.chains = {}  # outlines from centre line to centre line, 3D
         self.closed = {}  # outlines around something, 3D
+        self.ends = {}  # upper shut line of a painted bumper, from the wheel opening to the centre line, 3D
+        self.seams = []  # lines where two sheets of the body meet without a gap, 3D
         opened = {}
         for name, kind, view, points, close in design.FEATURES:
             if kind == "crease":
                 continue
             self.kind.setdefault(name, kind)
+            points = getattr(design, "OUTLINES", {}).get((name, view), points)
             p = self.lift(view, kit.path(points, close), name)
             if close:
                 self.closed.setdefault(name, []).append(p[:-1])
@@ -186,6 +189,9 @@ class Cutter:
             line = getattr(design, "DOOR_LINES", {}).get(name) or next(q for n, _, _, q, _ in design.FEATURES if n == name)
             opened.pop(name)
             self.closed[name] = [self.lift("side", kit.path([*line, *tops], True), name)[:-1]]
+        for name, lines in getattr(design, "LINES", {}).items():
+            opened.pop(name, None)
+            (self.ends if name.startswith("bumper") else self.chains)[name] = self.joined([self.lift(view, kit.path(q), name) for view, q in lines])
         for name, lines in opened.items():
             self.chains[name] = lines[0] if len(lines) == 1 else np.concatenate([lines[0], lines[1][::-1]])
         for screen in (n for n in self.names("glass") if n in self.chains):
@@ -210,6 +216,16 @@ class Cutter:
             raise ValueError(f"outline {name} leaves the skin in the {view} view near {q[np.isnan(p[:, 0])][0].round(3).tolist()}")
         return p
 
+    def joined(self, lines):
+        """Lines drawn in different views end to end; what lies between them follows the skin around the edge of the car."""
+        out = [lines[0]]
+        for q in lines[1:]:
+            a, b = self.skin.to_domain(np.array([out[-1][-1], q[0]]))
+            n = int(np.linalg.norm(b - a) / 0.004)
+            out += [self.skin.lift(a + (b - a) * np.linspace(0, 1, n + 2)[1:-1, None])] if n else []
+            out.append(q)
+        return np.concatenate(out)
+
     def names(self, *kinds):
         return [n for n, k in self.kind.items() if k in kinds]
 
@@ -218,6 +234,8 @@ class Cutter:
         key = (name, getattr(domain, "k", None))
         if key not in self.maps:
             out = [dense((domain or self.skin).to_domain(p)) for p in self.closed.get(name, [])]
+            if name in self.ends:
+                out.append(self._end(name))
             if name in self.chains:
                 out.append(dense(self._lid(name, domain) if domain else self._across(name)))
             self.maps[key] = out
@@ -242,8 +260,21 @@ class Cutter:
             ends = [ends[0][:1], ends[1][:1]]  # both ends on the same face: a slot, not a lid
         return np.array([*q, *ends[1], *ends[0][::-1]])
 
+    def _end(self, name):
+        """Everything of the shell that lies below the shut line of a bumper, between wheel opening and centre line."""
+        q = self.skin.to_domain(self.ends[name])
+        beyond = self.front + 0.1 if self.ends[name][-1, 1] > 0 else self.rear - 0.1
+        area = dense(np.array([*q, (beyond, q[-1, 1]), (beyond, -1.0), (q[0, 0], -1.0)]))
+        shell = self.shell()
+        return max((i[0] for i in region([area, shell], lambda p: inside(area, p) & inside(shell, p))), key=lambda q: np.ptp(q, axis=0).prod())
+
     def shell(self):
         """Unrolled outline of the right half: lower edge of the body, centre lines of nose, roof and tail."""
+        if "" not in self.maps:
+            self.maps[""] = self._shell()
+        return self.maps[""]
+
+    def _shell(self):
         s, u = self.skin, np.array(sorted(self.d.UNDER))
         t = np.linspace(self.rear, self.front, 260)
         z = np.interp(np.clip(t, u[0, 0], u[-1, 0]), u[:, 0], u[:, 1])
@@ -270,9 +301,13 @@ class Cutter:
         kind: what the edges are (carkit.mesh.panel), a pair for the outer edge and the holes.
         """
         dom = domain or self.skin
-        keep = lambda q: np.any([inside(p, q) for p in take], axis=0) & ~np.any([np.zeros(len(q), bool), *(inside(p, q) for p in drop)], axis=0)
+        bounds = []
+        if not domain and any(p[:, 0].max() > self.front or p[:, 0].min() < self.rear for p in take):
+            # outlines drawn across the centre line run past it; the mirrored half brings the rest
+            bounds = [dense(np.array([(self.rear, -1.0), (self.front, -1.0), (self.front, FAR + 1), (self.rear, FAR + 1)]), 0.1)]
+        keep = lambda q: np.any([inside(p, q) for p in take], axis=0) & np.all([np.ones(len(q), bool), *(inside(p, q) for p in bounds)], axis=0) & ~np.any([np.zeros(len(q), bool), *(inside(p, q) for p in drop)], axis=0)
         parts = []
-        for island in region([*take, *drop], keep):
+        for island in region([*take, *drop, *bounds], keep):
             if len(island) == 1 and options.get("gap", 0.0028) > 0 and thickness(island[0]) < 0.008:
                 continue  # what is left of a strip beside a door edge, eaten up by the gaps
             loops = [self.segments(dom.lift(q), kind if isinstance(kind, str) else kind[min(i, 1)]) for i, q in enumerate(island)]
@@ -321,6 +356,13 @@ class Cutter:
         for a, b in zip(ends, np.roll(ends, -1)):
             ids = np.arange(a, b + 1 if b > a else b + n + 1) % n
             q = p[ids]
+            if any(np.linalg.norm(q[len(q) // 2] - s, axis=1).min() < 1e-3 for s in self.seams):
+                # both sheets get their corners at the same points of the seam
+                stations = self.seams[0][:: max(int(self.h * 0.8 / 0.004), 1)]
+                at = [i for i in range(1, len(q) - 1) if np.linalg.norm(stations - q[i], axis=1).min() < 2e-4]
+                at = [0, *at, len(q) - 1]
+                out += [(q[i : j + 1], "sym" if on[a] else "raw") for i, j in zip(at, at[1:])]
+                continue
             if on[a]:
                 q = q * [0, 1, 1]
             out.append((q, "sym" if on[a] else kind))
@@ -347,7 +389,7 @@ class Cutter:
                 continue
             a = np.linspace(-0.2, np.pi + 0.2, 70)
             r = kit.arch_radius(a, *arch[1:])
-            for o in (0.012, 0.030, 0.050) if fine else (0.012, 0.045):
+            for o in (*((0.012, 0.030, 0.050) if fine else (0.012, 0.045)), *getattr(d, "ARCH_ROWS", ())):
                 y, z = wy + (r + o) * np.cos(a), arch[0] + (r + o) * np.sin(a)
                 ok = z > d.SILL_Z + 0.03
                 out.append(self.skin.side(y[ok], z[ok]))
@@ -383,19 +425,41 @@ class Cutter:
         out = {"arches": self.wheels()}
         overlay = getattr(d, "OVERLAYS", ())
         for name, kind in self.kind.items():
-            if name in overlay or kind == "plate" or kind == "chrome":
+            if name in overlay or kind == "plate" or kind == "chrome" or (kind == "paint" and Quality.far):
                 continue
             out[name] = self.flat(name)
             if kind == "glass" and name in self.closed:
                 out[name] = [grow(q, d.SEAL) for q in out[name]]
         if hasattr(d, "COWL"):
             out["cowl"] = [self._cowl()]
+        if hasattr(d, "ROOF_PANEL"):
+            out["roof"] = self.roof()
         return out
+
+    def roof(self):
+        """Middle of the roof, cut in the plan view: the unrolled plane has a cut there."""
+        y1, x, y0 = self.d.ROOF_PANEL
+        p = self.lift("top", path([(0, y1), (x, y1), (x, y0), (0, y0)], 0.004), "roof")
+        self.seams = [p]
+        q = self.skin.to_domain(p)
+        return [np.array([*q, (q[-1, 0], FAR), (q[0, 0], FAR)])]
+
+    def roof_panel(self, **options):
+        """The sheet that closes the hole of `roof`, edge on edge."""
+        dom = TiltDomain(self.skin, 0.0)
+        self.roof()
+        q = dom.to_domain(self.seams[0])
+        q[[0, -1], 0] = 0.0
+        return self.cut([dense(q)], [], self.h, dom, **options)
 
     def _cowl(self):
         p = self.lift("top", kit.path(self.d.COWL), "cowl")
         q = self.skin.to_domain(p)
         return dense(np.array([*q, (q[-1, 0], FAR), (q[0, 0], FAR)]))
+
+    def hatches(self):
+        """Lids that stand upright and carry a screen: cut in the unrolled plane, lined inside like a door."""
+        return getattr(self.d, "HATCHES", ())
 
     def notched(self, name, domain=None):
         """Polygons that a lid leaves free around lamps it would otherwise cut through."""
@@ -418,7 +482,8 @@ class Cutter:
         shell = self.shell()
         h, rows = self.h, self.rows()
         if not back:
-            return self.cut([shell], drop, h, rows=rows, body_uv=self.uv, flange=0.020, max_error=self.error)
+            m = self.cut([shell], drop, h, rows=rows, body_uv=self.uv, flange=0.020, max_error=self.error)
+            return join([m, self.roof_panel(body_uv=self.uv, max_error=self.error)]) if o.get("roof") else m
         every = [shell, *drop, *(q for a, b in back for q in (*a, *b))]
 
         def keep(q):
@@ -434,19 +499,23 @@ class Cutter:
     def painted(self, name):
         """Door, lid or bumper with everything that is let into it cut out."""
         domain = {"hood": self.lids["nose"], "trunk": self.lids["tail"]}.get(name)
+        if name in self.hatches():
+            domain = None
         take = self.flat(name, domain)
         drop = self.notched(name, domain)
         if not domain:
             drop += self.wheels()
         for other, kind in self.kind.items():
-            if other == name or other in getattr(self.d, "OVERLAYS", ()) or kind in ("gap", "plate", "chrome"):
+            if other == name or other in getattr(self.d, "OVERLAYS", ()) or kind in ("gap", "plate", "chrome") or (kind == "paint" and Quality.far):
                 continue
             if domain and other not in getattr(self.d, "IN_LIDS", ()):
                 continue
             for q in self.flat(other, domain):
-                q = grow(q, self.d.SEAL) if kind == "glass" else q
+                q = grow(q, self.d.SEAL) if kind == "glass" and other in self.closed else q
                 if any(inside(t, q).any() for t in take) and np.ptp(q, axis=0).prod() < max(np.ptp(t, axis=0).prod() for t in take):
                     drop.append(q)
+        if name in self.ends:  # its line may run on below a lid, whose edge is the seam there
+            drop += [q for lid in ("hood", "trunk") if lid in self.kind for q in self.flat(lid)]
         m = self.cut(take, drop, self.h, domain, self.rows(), body_uv=self.uv, flange=0.020, max_error=self.error)
         return m
 
@@ -456,7 +525,7 @@ class Cutter:
         for name in self.names("glass"):
             if name in self.closed:
                 q = self.flat(name)
-                wide = [grow(p, self.d.SEAL - 0.002) for p in q]
+                wide = [grow(p, self.d.SEAL + 0.0015) for p in q]
                 seal = None if Quality.far else self.cut(wide, q, self.h * 1.4, offset=-0.0015, flange=0.010, gap=0.0, kind=("open", "gap"))
                 out[name] = (self.cut(wide if Quality.far else q, (), self.h * 1.8, offset=-0.008, flange=0.0, gap=-0.004), seal)
         return out
@@ -488,11 +557,20 @@ class Cutter:
     def lining(self, h):
         """Inner side of roof, pillars and window frames, above the belt."""
         o = self.openings()
-        doors = [n for n in o if n.startswith("door")]
-        m = self.cut([self.shell()], [q for n, qs in o.items() if n not in doors for q in qs], h, flange=0, gap=-0.003, offset=-0.024).flip()
+        doors = [n for n in o if n.startswith("door") or n in self.hatches()]
+        m = self.cut([self.shell()], [q for n, qs in o.items() if n not in doors for q in qs], h, rows=self.rows(), max_error=40, flange=0, gap=-0.003, offset=-0.024).flip()
+        if o.get("roof"):
+            m = join([m, self.roof_panel(flange=0, offset=-0.024).flip()])
         c = m.v[m.f]
         s = self.skin
-        keep = (c[:, :, 2].min(1) > self.d.CABIN["belt"] - 0.05) & (c[:, :, 1].max(1) < s.front - 0.35) & (c[:, :, 1].min(1) > self.d.REAR[0] + 0.02 if getattr(self.d, "REAR", None) else -9)
+        front = max(s.front - 0.35, self.chains["glass_windshield"][0, 1] + 0.06)
+        # every triangle that reaches above belt and parcel shelf, else its lower edge is a row of teeth with daylight between them
+        low = min([self.d.CABIN["belt"], *self.d.CABIN.get("bench", ())[4:]]) - 0.02
+        keep = (c[:, :, 2].max(1) > low) & (c[:, :, 1].max(1) < front) & (c[:, :, 1].min(1) > self.d.REAR[0] + 0.02 if getattr(self.d, "REAR", None) and not self.hatches() else True)
+        # the lowest ones may not cut the corner of a hollow shoulder; the side trim stands behind them
+        mid = np.concatenate([c[:, None].mean(2), (c + np.roll(c, 1, 1)) / 2], 1)
+        proud = self.skin.F(*mid.reshape(-1, 3).T).reshape(-1, 4).max(1) > -0.004
+        keep &= ~(proud & (c[:, :, 2].min(1) <= self.d.CABIN["belt"] - 0.05))
         m.f = m.f[keep]
         return m.both()
 

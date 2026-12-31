@@ -81,7 +81,8 @@ def assemble(design, lod, h):
         if name not in c.closed or name.startswith("plate"):
             continue
         kind = c.kind[name]
-        make = d.small_lamp if name in nested or kind in ("light_indicator", "plate") else d.headlamp if kind == "light_front" else d.tail_lamp
+        style = getattr(design, "LAMP_STYLES", {}).get(name)  # another make than the one its kind asks for
+        make = getattr(d, style) if style else d.small_lamp if name in nested or kind in ("light_indicator", "plate") else d.headlamp if kind == "light_front" else d.tail_lamp
         if far and name in nested:
             continue
         for stem, mesh in make(c, name).items():
@@ -89,6 +90,13 @@ def assemble(design, lod, h):
             add(name if stem == "light" else f"{name}_{stem}", material, mesh.both())
 
     # black and bright trim
+    for name, others in getattr(design, "COVERED", {}).items():
+        if not far:
+            add(f"{name}_glass", "glass", d.cover(c, name, others).both())
+    for name in c.names("paint"):  # flush handles, a panel of their own in the door
+        if not far:
+            door = min((n for n in c.names("gap") if n.startswith("door")), key=lambda n: abs(np.mean([p[:, 1].mean() for p in c.closed[n]]) - c.at(name)[0][1]))
+            both(name, "paint", c.cut(c.flat(name), (), h, body_uv=c.uv, offset=-0.0008, flange=0.012, gap=0.0018), door)
     for name in c.names("black_trim"):
         if name.startswith("bumper"):
             continue
@@ -107,7 +115,7 @@ def assemble(design, lod, h):
             add(name, "black_trim", d.slot(c, name))
     if not far:
         for name in c.names("chrome"):
-            add(name, "chrome", d.badge(c, name))
+            add(name, "chrome", d.badge(c, name) if name in c.closed else d.bar(c, name))
         white, black = d.plates(c, design.PLATE_TEXT)
         add("plates", "plate", white)
         add("plate_text", "black_trim", black)
@@ -185,6 +193,8 @@ def target_of(name, material, parts):
         return BY_MATERIAL[material]
     if name.startswith("mirror_"):
         return "door" + name[6:8]
+    if name.startswith("body_"):
+        return "body"
     # painted handles and flaps move with the longest panel name they start with
     return next((p for p in sorted(parts, key=len, reverse=True) if p != name and name.startswith(p + "_") and parts[p][0] == "paint" and p.startswith(("door", "side"))), name)
 

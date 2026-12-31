@@ -128,6 +128,30 @@ PIVOTS = {"door_R": (0.800, 0.640, 0.55), "hood": (0.0, 0.790, 0.860), "trunk": 
 
 # --- for validate_asset.py: this car was modelled before the check for holes and stays byte for byte as accepted -------------
 SAG = {0: 0.005, 1: 0.0105, 2: 0.065}  # m; the foot of the rear pillar is 10.2 mm flat at LOD1
+# The distant model was made before this check existed: its plain floor runs into the rear tires, 92 mm at most. Not loaded by the game yet.
+KNOWN_CONTACTS = (("LOD2", "interior", ("RL", "RR"), 0.095),)  # level, part, wheels, greatest depth in m
+# FLAWS found by later checks, not intended: level, low corner, high corner (x, y, z, right half, stands for both), most rays that may go through.
+# From below: there are no covers under nose and tail, so one looks past the bumpers, and under the rear of the cabin into it; LOD2 has no floor at the sills.
+KNOWN_BELOW = (
+    (0, (0.0, 1.69, 0.1), (0.75, 2.05, 0.2), 38000),
+    (0, (0.42, -2.09, 0.1), (0.81, -0.92, 0.2), 168000),
+    (1, (0.0, 1.69, 0.1), (0.75, 2.05, 0.2), 41000),
+    (1, (0.0, -2.11, 0.1), (0.81, -0.92, 0.2), 178000),
+    (1, (0.79, -0.85, 0.1), (0.80, -0.81, 0.2), 30),  # 6 mm beside the sill
+    (2, (0.0, 1.69, 0.1), (0.75, 2.05, 0.2), 56000),
+    (2, (0.0, -2.11, 0.1), (0.81, -1.18, 0.2), 106000),
+    (2, (0.50, -0.85, 0.1), (0.80, 0.85, 0.2), 118000),
+)
+# From the driver's eye out through painted sheet
+KNOWN_INSIDE = (
+    (0, (0.80, 0.70, 0.17), (0.86, 0.96, 0.37), 360),  # side of the foot well in front of the door
+    (0, (0.86, -1.07, 0.63), (0.88, -0.69, 0.78), 90),  # flank behind the door
+    (0, (0.80, 0.08, 0.82), (0.82, 0.46, 0.84), 66),  # upper edge of the left door
+    (1, (0.80, 0.70, 0.17), (0.86, 0.96, 0.37), 380),
+    (1, (0.84, -1.07, 0.63), (0.88, -0.69, 0.81), 405),
+    (1, (0.80, 0.08, 0.82), (0.82, 0.46, 0.84), 66),
+    (1, (2.35, -1.72, 0.48), (2.37, -1.66, 0.86), 28),  # slit beside the rear pillar that meets no sheet at all, so its place is 2 m away
+)
 # Boxes (low corner, high corner; x, y, z, right half) where one looks deep into the car
 KNOWN_GAPS = (
     ((0.0, 1.70, 0.0), (0.95, 2.30, 0.62)),  # grille, ducts and lip of the front bumper

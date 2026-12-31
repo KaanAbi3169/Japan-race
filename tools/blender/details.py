@@ -170,13 +170,15 @@ def arms(w, rim, half):
     for t in np.linspace(0, 2 * np.pi, w["spokes"], endpoint=False) + np.pi / 2:
         for s in (-1, 1) if w.get("pair") else (0,):
             rings = []
-            for u in np.linspace(0, 1, 4 if Quality.rolled_edges else 3):
+            for u in np.linspace(0, 1, 4 if Quality.rolled_edges else 2 if Quality.far else 3):
                 r, b = rim * (lo + (hi - lo) * u), rim * (wide[0] + (wide[1] - wide[0]) * u) / 2
                 x = half * (0.62 + 0.30 * u**1.6)
                 e, n = np.array([0, np.cos(t), np.sin(t)]), np.array([0, -np.sin(t), np.cos(t)])
                 c = e * r + n * s * w.get("pair", 0) * rim / 2 + n * w.get("sweep", 0) * rim * u * u
                 ax = np.array([1.0, 0, 0])
                 rings.append([c + ax * x + n * b * 0.7, c + ax * (x - 0.006) + n * b, c + ax * (x - 0.026) + n * b * 0.85, c + ax * (x - 0.026) - n * b * 0.85, c + ax * (x - 0.006) - n * b, c + ax * x - n * b * 0.7])
+                if Quality.far:
+                    rings[-1] = [rings[-1][i] for i in (0, 2, 3, 5)]
             m = loft(rings, True, False, 32)
             out.append(m if np.sum((m.v - m.v.mean(0)) * m.n) > 0 else m.flip())
     return out
@@ -223,6 +225,21 @@ def headlamp(c, name):
     return out
 
 
+def lantern(c, name):
+    """Square ring of light around a clear bowl with one square lens: a ship's lantern seen from the front."""
+    if Quality.far:
+        return {"light": c.cut([c.flat(name)[0]], (), offset=-0.004, flange=0, gap=0)}
+    d = getattr(c.d, "LAMP_DEPTH", 0.05)
+    q = c.flat(name)[0]
+    ring, a, b, lens = (grow(q, -m) for m in (0.008, 0.011, 0.027, 0.050))
+    return {
+        "frame": c.cut([q], [ring], offset=-0.0015, flange=0.012, gap=0.0025),
+        "glass": c.cut([ring], (), c.h * 1.5, offset=-0.004, flange=0, gap=0.0),
+        "chrome": join([tub(c, ring, 0.006, d, 0.16), c.cut([ring], (), c.h * 1.5, offset=-d + 0.002, flange=0, gap=0.004)]),
+        "light": join([c.cut([a], [b], offset=-0.010, flange=0.012, gap=0.0004), c.cut([lens], (), offset=-d * 0.5, flange=0.020, gap=0.0004)]),
+    }
+
+
 def tail_lamp(c, name):
     """Flat block: black base, lens cut around the smaller lamps inside it and divided by thin grooves."""
     q = c.flat(name)[0]
@@ -235,7 +252,7 @@ def tail_lamp(c, name):
         p = np.array(outline, float)
         lines.append(dense(c.skin.to_domain(c.lift(view, dense(p, 0.02), name))))
     # A lamp close to the edge of the lens reaches it, no hair-thin strip stays between them: straight on, not around its corners.
-    moves = [np.array(m) * 0.012 for m in ((1, 0), (-1, 0), (0, 1), (0, -1))]
+    moves = [np.array(m) * getattr(c.d, "LAMP_MARGIN", 0.012) for m in ((1, 0), (-1, 0), (0, 1), (0, -1))]
     beside = [(cut + m, lens - m) for cut in cuts for m in moves]  # in the first and outside the second: between lamp and edge
 
     def keep(p):
@@ -314,12 +331,37 @@ def badge(c, name="badge"):
     return m if np.sum((m.v - (mid - n * 0.002)) * m.n) > 0 else m.flip()
 
 
+def recessed(c, name):
+    """Flat light on the floor of a dark opening: bright frame, lens inside it."""
+    q = c.flat(name)[0]
+    d = getattr(c.d, "LAMP_DEPTH", 0.05) * 0.45
+    if Quality.far:
+        return {"light": c.cut([q], (), offset=-0.004, flange=0, gap=0)}
+    ring = grow(q, -0.005)
+    return {
+        "chrome": c.cut([q], [ring], offset=-d, flange=0.012, gap=0.0004),
+        "light": c.cut([ring], (), offset=-d - 0.002, flange=0.006, gap=0.0004),
+    }
+
+
+def cover(c, name, others):
+    """Clear pane over a dark opening, cut around the lamps that reach into it."""
+    q = c.flat(name)[0]
+    return c.cut([grow(q, -0.001)], [grow(c.flat(n)[0], 0.001) for n in others], c.h * 1.5, offset=-0.0035, flange=0, gap=0.001)
+
+
+def bar(c, name):
+    """Thin bright strip across an opening, from centre line to centre line."""
+    return c.cut(c.flat(name), (), offset=-0.003, flange=0.010, gap=0.0004).both()
+
+
+SLOT_REACH = 0.022  # m the back of an opening goes on behind its edge, else light shows below it from above
+
+
 def slot(c, name, depth=0.030, blades=1):
     """Dark back of an opening with thin blades across it."""
-    q = c.flat(name)[0]
-    wide = grow(q, 0.012)
-    wide = wide[wide[:, 0] < c.front] if name in c.chains and c.chains[name][0, 1] > 0 else wide
-    back = c.cut([dense(q)], [], offset=-depth, flange=0, gap=0.0)
+    blades, depth = getattr(c.d, "SLOTS", {}).get(name, (blades, depth))
+    back = c.cut([grow(c.flat(name)[0], SLOT_REACH)], [], offset=-depth, flange=0, gap=0.0, max_error=None if Quality.far else 10)
     out = [back.both() if name in c.chains else join([back, back.mirror()])]
     p = c.chains.get(name)
     if p is not None and not Quality.far:
@@ -382,25 +424,57 @@ def exhaust(design):
     """Tail pipes at (x, z, radius): (tips, dark cores)."""
     tips, cores = [], []
     for x, z, r in design.EXHAUST:
-        y = design.TAIL + 0.055
+        # the end looks 14 mm out of the bumper above it, wherever that is
+        y = design.SKIN.tail(abs(x), z + r)[0, 1]
         prof = [(-0.16, r * 0.90), (0.0, r * 0.96), (0.012, r), (0.014, r * 0.94), (0.010, r * 0.86), (-0.10, r * 0.84)]
         if not Quality.rolled_edges:
-            prof = [prof[i] for i in (0, 2, 5)]
-        tips.append(lathe(prof, 22, "y", 35).rotate((0, 0, 1), 180).rotate((1, 0, 0), 12).move(x, y, z))
-        cores.append(lathe([(-0.03, r * 0.86), (-0.03, 0.0)], 12, "y").rotate((0, 0, 1), 180).rotate((1, 0, 0), 12).move(x, y, z))
+            prof = [(-0.16, r * 0.90), (0.0, r), (0.0, r * 0.80), (-0.06, r * 0.80)]  # tube with a flat ring as its end
+        around = 22 if Quality.rolled_edges else 34  # the dark end wall has as many corners as the pipe, else light falls past it
+        tips.append(lathe(prof, around, "y", 35).rotate((0, 0, 1), 180).rotate((1, 0, 0), 12).move(x, y, z))
+        cores.append(lathe([(-0.03, r * 0.86), (-0.03, 0.0)], around, "y").rotate((0, 0, 1), 180).rotate((1, 0, 0), 12).move(x, y, z))
     return join(tips), join(cores)
 
 
 # -- hidden structure --------------------------------------------------------------------------------------------------------
+LINER = 0.024  # m between the wheel opening and its liner
+INSET = 0.010  # m between skin and edge of a cover; the sheet of the body is folded in by 18 mm, so they overlap
+LOCK = np.radians(40)  # the largest steering angle in the catalogue
+
+
+def liner_wall(d, front):
+    """x of the inner wall of a liner: where the cabin may begin beside a wheel. In front the tire turns by LOCK."""
+    if front:
+        return d.TRACK_F / 2 - d.TIRE_FRONT[0] * np.sin(LOCK) - d.TIRE_FRONT[1] / 2 * np.cos(LOCK) - 0.010
+    return d.TRACK_R / 2 - d.TIRE_REAR[1] / 2 - 0.05
+
+
+def liner_top(d, y):
+    """Height of the liners at y, 0 away from the wheels. Cabin parts outside liner_wall end there."""
+    z = np.zeros(np.shape(y))
+    for arch, wy in ((d.ARCH_FRONT, d.AXLE), (d.ARCH_REAR, -d.AXLE)):
+        if arch is not None:
+            a = np.linspace(np.pi, 0, 181)
+            r = kit.arch_radius(a, *arch[1:]) + LINER
+            z = np.maximum(z, np.interp(y, wy + r * np.cos(a), arch[0] + r * np.sin(a), 0, 0))
+    return z
+
+
+def liner_foot(arch, z):
+    """Distance of a liner from the middle of its wheel, along the car, at a height below that middle."""
+    a = np.radians(np.linspace(-32, 0, 33))
+    r = kit.arch_radius(a, *arch[1:]) + LINER
+    return float(np.interp(z, arch[0] + r * np.sin(a), r * np.cos(a)))
+
+
 def wheel_wells(c, seg=22):
-    """Liners between the opening and the frame, hollow above the wheel."""
+    """Liners between the opening and the frame, hollow above the wheel. Two sheets: from the cabin they are the wheel boxes."""
     d, seg, out = c.d, segments_for(seg, 10), []
-    for arch, wy, track, size, steers in ((d.ARCH_FRONT, d.AXLE, d.TRACK_F, d.TIRE_FRONT, True), (d.ARCH_REAR, -d.AXLE, d.TRACK_R, d.TIRE_REAR, False)):
+    for arch, wy, track, size, front in ((d.ARCH_FRONT, d.AXLE, d.TRACK_F, d.TIRE_FRONT, True), (d.ARCH_REAR, -d.AXLE, d.TRACK_R, d.TIRE_REAR, False)):
         if arch is None:
             continue
-        inner = track / 2 - size[1] / 2 - (0.13 if steers else 0.05)
+        inner = liner_wall(d, front)
         a = np.radians(np.linspace(-32, 212, seg))
-        r = kit.arch_radius(a, *arch[1:]) + 0.024
+        r = kit.arch_radius(a, *arch[1:]) + LINER
         y, z = wy + r * np.cos(a), np.maximum(d.SILL_Z, arch[0] + r * np.sin(a))
         outer = c.skin.side(y, z)[:, 0] - 0.012
         v = [(inner, *q) for q in zip(y, z)] + list(zip(outer, y, z))
@@ -409,23 +483,46 @@ def wheel_wells(c, seg=22):
         v.append((inner, wy, 0.25))
         f += [(i, 2 * n, i + 1) for i in range(n - 1)]
         m = shade(v, f, 40)
-        toward = np.array([track / 2, wy, size[0]]) - m.v
-        out.append(m.flip() if (np.sum(m.n[m.f[:, 0]] * toward[m.f[:, 0]], 1) < 0).mean() > 0.5 else m)
+        out += [m, m.copy().flip().offset(0.002)]  # apart, else they count as one sheet folded over
     return join(out).both()
+
+
+def trays(d):
+    """Covers below nose and tail, up to the folded lower edge of the body, and a floor between the wheels."""
+    out, u = [], np.array(sorted(d.UNDER))
+    inner = min(d.TRACK_F / 2 - d.TIRE_FRONT[1] / 2 - 0.14, d.TRACK_R / 2 - d.TIRE_REAR[1] / 2 - 0.05)
+    low = min(u[:, 1])
+    out.append(rbox((2 * inner, 2 * d.AXLE + 0.20, 0.016), (0, 0, low), 0.004))
+    for s, arch, view in ((1, d.ARCH_FRONT, d.SKIN.nose), (-1, d.ARCH_REAR, d.SKIN.tail)):
+        start = s * (d.AXLE + arch[1] + 0.012)
+        z = lambda y: np.interp(y, u[:, 0], u[:, 1]) + 0.022  # not to be seen below the edge of the bumper
+        across = np.array([-1.0, 0.0, 1.0])
+        # beside the wheels up to the liners, which leave more room for the front wheels because they turn
+        beside = inner if s > 0 else liner_wall(d, False) + 0.004
+        rows = [np.stack([across * beside, 0 * across + y, 0 * across + h], 1) for y, h in ((s * (d.AXLE - (0 if s > 0 else arch[1] + 0.03)), low + 0.010), (s * (d.AXLE + 0.09), low + 0.010), (start - s * 0.004, z(start)))]
+        end, x = view(0, z(s * 9))[0, 1] - s * INSET, np.linspace(0, 1.2, 1201)
+        for t in np.linspace(0, 1, 9 if Quality.far else 12):  # close together at the end, where the bumper turns across the car
+            y = start + (end - start) * (1 - (1 - t) ** 3)
+            free = d.SKIN.F(x, 0 * x + y, 0 * x + z(y)) < -INSET  # as wide as the body is there
+            half = x[free].max() if free.any() else 0.02
+            rows.append(np.stack([across * half, 0 * across + y, 0 * across + z(y)], 1))
+        # two sheets, 2 mm apart: on the same place Mesh.clean takes them for one sheet folded over and removes both
+        out += [loft(rows, False, False, 40, (0, 0, -1)), loft(rows, False, False, 40, (0, 0, 1)).offset(0.002)]
+    return out
 
 
 def underbody(d):
     """Closed floor, exhaust pipe, axles: (black, metal)."""
     z = min(q[1] for q in d.UNDER) - 0.012
     half = d.HALF_WIDTH(0.0) if hasattr(d, "HALF_WIDTH") else d.WIDTH / 2
-    inner = d.TRACK_F / 2 - d.TIRE_FRONT[1] / 2 - 0.14
     a = d.AXLE
-    black = [
-        rbox((2 * inner, d.NOSE - d.TAIL - 0.36, 0.016), (0, (d.NOSE + d.TAIL) / 2, z + 0.012), 0.004),
-        rbox((2 * half - 0.10, 2 * a - 2 * (d.ARCH_FRONT or (0, d.TIRE_FRONT[0] + 0.05))[1] - 0.02, 0.016), (0, 0, z + 0.010), 0.004),
-        rbox((2 * half - 0.16, 0.30, 0.012), (0, d.NOSE - 0.27, z + 0.030), 0.003),
-        rbox((2 * half - 0.16, 0.44, 0.012), (0, d.TAIL + 0.38, z + 0.060), 0.003),
-    ]
+    black = [rbox((2 * half - 0.10, 2 * a - 2 * (d.ARCH_FRONT or (0, d.TIRE_FRONT[0] + 0.05))[1] - 0.02, 0.016), (0, 0, z + 0.010), 0.004), *trays(d)]
+    if d.ARCH_FRONT:  # from the floor to the folded lower edge of the sills
+        u = np.array(sorted(d.UNDER))
+        y = np.linspace(-a + d.ARCH_REAR[1] + 0.012, a - d.ARCH_FRONT[1] - 0.012, 5 if Quality.far else 9)
+        h = np.interp(y, *u.T) + 0.022
+        edge = d.SKIN.side(y, h)[:, 0] - INSET
+        black.append(loft([[(min(q, half) - 0.10, p, z + 0.012), (q, p, e)] for p, e, q in zip(y, h, edge)], False, False, 40, (0, 0, -1)).both())
     metal = []
     for sign, track, size in ((1, d.TRACK_F, d.TIRE_FRONT), (-1, d.TRACK_R, d.TIRE_REAR)):
         x = track / 2 - 0.10

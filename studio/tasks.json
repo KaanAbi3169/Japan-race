@@ -1238,7 +1238,9 @@
    "status": "in_progress",
    "evidence": [
     "tools/blender/build.py",
-    "assets/manifests/kobune_hiyori_1600.json"
+    "assets/manifests/kobune_hiyori_1600.json",
+    "assets/manifests/kobune_tomari.json",
+    "assets/manifests/kaltenrode_markgraf_v8.json"
    ],
    "blocker": null,
    "acceptedBy": null

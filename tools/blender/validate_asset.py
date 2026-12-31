@@ -165,6 +165,32 @@ def check_holes(vehicle, levels):
             check(not found, f"{job[0]} {'right' if job[4] > 0 else 'left'}: hole in the skin, {text}")
 
 
+def look_through(job):
+    """One level from below or from one eye in the cabin (a process of its own)."""
+    vehicle, parts, materials, level, eye = job
+    design = importlib.import_module("designs." + vehicle)
+    return skin_rays.from_below(parts, materials, design, level) if eye is None else skin_rays.from_inside(parts, materials, design, eye, level)
+
+
+def check_open(vehicle, design, levels, runtime):
+    """Nothing to look through: from the road into the car (all levels), from two eyes in the cabin out of it (LOD0 and the modules)."""
+    jobs, names, glb = [], [], {q[1]: q for q in levels if q[0] != "modules"}
+    for where, level, parts, materials in levels:
+        if where == "modules":  # its wheels lie at the origin, the GLB of the same level has them in place
+            own = {k: v for k, v in parts.items() if not k.startswith("wheel_")}
+            parts, materials = [own | {k: v for k, v in q.items() if k.startswith("wheel_")} for own, q in ((own, glb[level][2]), ({k: materials[k] for k in own}, glb[level][3]))]
+        elif level == runtime:
+            continue
+        seen = {k: (v[:, [0, 2, 1]] * [1, -1, 1], f) for k, (v, _, f) in parts.items()}
+        for name, eye in [("from below", None), *(skin_rays.eyes(design).items() if level < 2 else ())]:
+            jobs.append((vehicle, seen, materials, level, eye))
+            names.append(f"{where} {name}" if eye is None else f"{where} from the eye of the {name}")
+    with ProcessPoolExecutor(2) as pool:
+        for name, found in zip(names, pool.map(look_through, jobs)):
+            text = "; ".join(f"{n} {part} x {a[0]} to {b[0]}, y {a[1]} to {b[1]}, z {a[2]} to {b[2]}" for part, n, a, b in found[:5])
+            check(not found, f"{name}: {sum(q[1] for q in found)} rays go through the car, {text}")
+
+
 def check_skin(where, parts, skin, shading, paint):
     """parts: name -> (vertices in car coordinates, normals, triangles). paint: names of the painted parts."""
     worst = (0, "")
@@ -299,6 +325,83 @@ def check_glb(level, path, spec, entry, design, tires):
     return parts
 
 
+CABIN = ("interior_dark", "interior_accent", "seat_fabric")
+
+
+def in_tire(tri, hub, radius, width):
+    """First point of triangles inside the cylinder of a tire, None if they are clear of it. Exact: every triangle is clipped to the tire's width."""
+    q = tri - hub
+    near = (q[:, :, 0].max(1) > -width / 2) & (q[:, :, 0].min(1) < width / 2) & np.all((q[:, :, 1:].max(1) > -radius) & (q[:, :, 1:].min(1) < radius), axis=1)
+    for t in q[near]:
+        poly = list(t)
+        for s in (1, -1):
+            out = []
+            for a, b in zip(poly, poly[1:] + poly[:1]):
+                u, w = width / 2 - s * a[0], width / 2 - s * b[0]
+                if u >= 0:
+                    out.append(a)
+                if u * w < 0:
+                    out.append(a + (b - a) * u / (u - w))
+            poly = out
+        if len(poly) < 3:
+            continue
+        p = np.array(poly)[:, 1:]
+        d = np.roll(p, -1, 0) - p
+        f = np.clip(-np.sum(p * d, 1) / np.maximum(np.sum(d * d, 1), 1e-15), 0, 1)
+        foot = p + d * f[:, None]
+        cross = p[:, 0] * d[:, 1] - p[:, 1] * d[:, 0]
+        i = np.argmin(np.hypot(*foot.T))
+        if np.hypot(*foot[i]) < radius or (np.abs(np.sum(cross)) > 1e-9 and (np.all(cross > 0) or np.all(cross < 0))):
+            return np.array(poly).mean(0) + hub
+    return None
+
+
+def crossing(a, b):
+    """Points where edges of the triangles a pass through the triangles b."""
+    out = []
+    for p0, p1, p2 in b:
+        near = np.all((a.max(1) > np.minimum(np.minimum(p0, p1), p2)) & (a.min(1) < np.maximum(np.maximum(p0, p1), p2)), axis=1)
+        if not near.any():
+            continue
+        o = a[near].reshape(-1, 3)
+        d = np.roll(a[near], -1, 1).reshape(-1, 3) - o
+        e1, e2 = p1 - p0, p2 - p0
+        h = np.cross(d, e2)
+        det = h @ e1
+        ok = np.abs(det) > 1e-14
+        inv = 1 / np.where(ok, det, 1)
+        s = o - p0
+        u, q = np.sum(s * h, 1) * inv, np.cross(s, e1)
+        v, t = np.sum(d * q, 1) * inv, (q @ e2) * inv
+        hit = ok & (u >= 0) & (v >= 0) & (u + v <= 1) & (t >= 0) & (t <= 1)
+        out += list((o + d * t[:, None])[hit])
+    return np.array(out).reshape(-1, 3)
+
+
+def check_contacts(where, parts, materials, design, tires, spec):
+    """At rest no part of the cabin stands in a tire, and no tail pipe goes through painted sheet or a bumper. parts: (v, n, f) in car coordinates."""
+    cabin = {k: p[0][p[2]] for k, p in parts.items() if materials[k] in CABIN}
+    known = getattr(design, "KNOWN_CONTACTS", ())
+    for corner, sx, sz, track in (("FL", -1, -1, "trackFront"), ("FR", 1, -1, "trackFront"), ("RL", -1, 1, "trackRear"), ("RR", 1, 1, "trackRear")):
+        radius, width = tires[sz > 0]
+        hub = np.array([sx * spec[track] / 2, radius, sz * spec["wheelbase"] / 2])
+        for name, tri in cabin.items():
+            deep = max([0.0, *(q[3] for q in known if q[:2] == (where, name) and corner in q[2])])  # m, a tire smaller by that on all sides is clear
+            at = in_tire(tri, hub, radius - 0.001 - deep, width - 0.002 - 2 * deep)
+            check(at is None, f"{where} {name}: stands {'more than %.0f mm deep ' % (deep * 1000) if deep else ''}in the tire {corner}, triangle around {None if at is None else at.round(3).tolist()}")
+    for x, height, r in getattr(design, "EXHAUST", ()):
+        tail = -design.TAIL
+        pipes = np.concatenate([p[0][p[2]] for k, p in parts.items() if materials[k] == "chrome"] or [np.zeros((0, 3, 3))])
+        c = pipes.mean(1)
+        pipes = pipes[(np.abs(c[:, 0] - x) < r * 1.3) & (np.abs(c[:, 1] - height) < r * 1.3 + 0.045) & (c[:, 2] > tail - 0.35)]
+        check(len(pipes) > 0 or where == "LOD2", f"{where}: tail pipe at x {x} is missing")
+        for name, (v, _, f) in parts.items():
+            if len(pipes) and (name.startswith("bumper") or materials[name] == "paint"):
+                tri = v[f]
+                hits = np.concatenate([crossing(pipes, tri), crossing(tri, pipes)])
+                check(not len(hits), f"{where}: tail pipe at x {x} goes through {name}, {len(hits)} crossings, first at {hits[:1].round(3).tolist()}")
+
+
 def check_modules(folder, spec, manifest, reference, design, tires):
     """Independent decoder for the chunked base64 format, compared with the GLB of the same level."""
     text = open(os.path.join(folder, "init.luau")).read()
@@ -380,9 +483,11 @@ def main():
     shell = check_modules(os.path.join(ROOT, manifest["runtime"]["modules"]), spec, manifest, levels[manifest["runtime"]["lod"]], design, tires)
     seen = [(f"LOD{k}", k, {n: (p[2] + p[1], p[3], p[5]) for n, p in parts.items()}, {n: p[0] for n, p in parts.items()}) for k, parts in sorted(levels.items())]
     seen.append(("modules", manifest["runtime"]["lod"], *shell))
-    for where, level, parts, _ in seen:
+    for where, level, parts, materials in seen:
+        check_contacts(where, parts, materials, design, tires, spec)
         check_sag(where, {k: p for k, p in parts.items() if not k.startswith("wheel")}, design, level)
     check_holes(vehicle, [q for q in seen if q[0] != f"LOD{manifest['runtime']['lod']}"])  # the modules are that level
+    check_open(vehicle, design, seen, manifest["runtime"]["lod"])
     check_collision(manifest, spec, design)
     for path, digest in manifest["sha256"].items():
         full = os.path.join(ROOT, path)

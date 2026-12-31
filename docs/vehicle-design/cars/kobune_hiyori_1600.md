@@ -59,6 +59,7 @@ Half width of the skin at height z, and its top on the centre line. The rounded 
 * Between the lamps closed sheet metal with one 40 mm slot. No grille.
 * Rear: lying blocks 325 x 105 mm, amber strip near the top, white square inside. The plate sits in the bumper, as in front; the boot face between the lamps is plain.
 * Side: black rubbing strip, 60 mm high, from wheel opening to wheel opening in one wave of 80 mm: middle at z 0.515 in the front door, 0.435 in the rear door. It stays between z 0.40 and 0.55 and meets the height of both bumpers.
+* Windscreen and rear window: upper edges are arcs, level at the centre line.
 * Mirrors: small flat black boxes on the door. Handles: black pull flaps. Exhaust: one 36 mm pipe on the right, points down.
 
 **Wheel.** Steel disc, 10 round holes, plain hub cap, 4 nuts. Rim 359 mm. No alloy wheels as standard.

@@ -82,7 +82,7 @@ FEATURES = [
     ("vent_front", "black_trim", "side", [(1.080, 0.700, 0.01), (1.050, 0.700, 0.01), (1.050, 0.420, 0.01), (1.080, 0.420, 0.01)], True),
     ("hood", "gap", "top", [(0.0, 2.270), (0.560, 2.225, 0.05), (0.720, 2.02, 0.1), (0.760, 1.055)], False),
     ("trunk", "gap", "top", [(0.0, -2.185), (0.630, -2.160, 0.04), (0.690, -2.540)], False),
-    ("glass_windshield", "glass", "nose", [(0.0, 1.045), (0.690, 1.050, 0.04), (0.575, 1.372, 0.05), (0.0, 1.402)], False),
+    ("glass_windshield", "glass", "nose", [(0.0, 1.045), (0.690, 1.050, 0.04), (0.575, 1.372, 0.05), *((x, 1.3942 - 0.0078 * (x / 0.30) ** 2) for x in (0.30, 0.22, 0.14, 0.06)), (0.0, 1.3942)], False),
     ("headlight", "black_trim", "nose", [(0.520, 0.760, 0.012), (0.850, 0.760, 0.02), (0.850, 0.860, 0.02), (0.520, 0.860, 0.012)], True),
     ("headlight_low", "light_front", "nose", [(0.545, 0.790, 0.006), (0.775, 0.790, 0.006), (0.775, 0.835, 0.006), (0.545, 0.835, 0.006)], True),
     ("daytime_L", "light_front", "nose", [(0.800, 0.860, 0.006), (0.838, 0.860, 0.006), (0.838, 0.620, 0.006), (0.578, 0.620, 0.006), (0.578, 0.652, 0.006), (0.800, 0.652, 0.006)], True),
@@ -93,7 +93,7 @@ FEATURES = [
     ("badge", "chrome", "nose", [(-0.045, 0.680, 0.004), (0.045, 0.680, 0.004), (0.045, 0.745, 0.004), (-0.045, 0.745, 0.004)], True),
     ("plate_front", "plate", "nose", [(-0.165, 0.428), (0.165, 0.428), (0.165, 0.593), (-0.165, 0.593)], True),
     ("trunk", "gap", "tail", [(0.0, 0.640), (0.480, 0.640, 0.02), (0.480, 0.950, 0.02)], False),
-    ("glass_rear", "glass", "tail", [(0.0, 1.070), (0.640, 1.070, 0.04), (0.560, 1.310, 0.05), (0.0, 1.345)], False),
+    ("glass_rear", "glass", "tail", [(0.0, 1.070), (0.640, 1.070, 0.04), (0.560, 1.310, 0.05), *((x, 1.328 - 0.018 * (x / 0.56) ** 2) for x in (0.46, 0.36, 0.26, 0.16, 0.06)), (0.0, 1.328)], False),
     ("taillight", "light_rear", "tail", [(0.500, 0.905, 0.006), (0.850, 0.905, 0.012), (0.850, 0.640, 0.006), (0.812, 0.640, 0.006), (0.812, 0.866, 0.006), (0.500, 0.866, 0.006)], True),
     ("indicator_rear", "light_indicator", "tail", [(0.500, 0.832, 0.004), (0.795, 0.832, 0.004), (0.795, 0.852, 0.004), (0.500, 0.852, 0.004)], True),
     ("diffuser", "black_trim", "tail", [(0.0, 0.280), (0.760, 0.290, 0.03), (0.790, 0.420, 0.02), (0.0, 0.420)], False),
@@ -106,3 +106,69 @@ DRIVER = {"x": 0.385, "hip": (-0.080, 0.430), "eye": (-0.200, 1.145), "pedal": (
 COLORS = [("Gauge Grey", "#59626A"), ("Signal Box Green", "#24433A"), ("Level Crossing White", "#DDE1E2")]
 # x, y, z of the moving panels, right side
 PIVOTS = {"door_R": (0.880, 0.955, 0.60), "door_rear_R": (0.880, -0.340, 0.60), "hood": (0, 1.055, 0.985), "trunk": (0, -2.170, 1.010), "bumper_front": (0, 2.100, 0.40), "bumper_rear": (0, -2.250, 0.42)}
+
+# --- modelling data, read by exterior.py, details.py and cabin.py ------------------------------------------------------------
+SEAL, FRIT = 0.010, 0.024  # m, rubber around the side windows, printed border of the screens
+# The door lines stop at the belt; these points close them around the windows. The fixed window stays in the body.
+DOOR_TOPS = {
+    "door_R": [(-0.340, 1.411, 0.01), (0.378, 1.373, 0.14), (0.880, 1.046, 0.03), (0.912, 0.985, 0.04)],
+    "door_rear_R": [(-1.0575, 1.003, 0.012), (-1.0575, 1.358, 0.012), (-0.340, 1.411, 0.01)],
+}
+# The rear line of FEATURES touches the wheel opening twice and leaves a splinter of metal: here the door ends in the opening. The front one
+# leaves 2 cm between its upper corner and the strip below the windscreen: here the corner is cut off.
+DOOR_LINES = {
+    "door_R": [(0.985, 0.895, 0.05), (0.985, 0.215, 0.06), (-0.310, 0.215, 0.06), (-0.330, 1.000, 0.02)],
+    "door_rear_R": [(-0.310, 0.215), (-1.140, 0.215), (-1.200, 0.600), (-1.260, 0.745, 0.10), (-1.260, 1.000, 0.02)],
+}
+# Upper shut line of the bumpers from inside the wheel opening to the centre line; at the rear it ends in the edge of the boot lid.
+LINES = {
+    "bumper_front": [("side", [(1.812, 0.530), (1.930, 0.600, 0.05), (2.220, 0.600)]), ("nose", [(0.820, 0.600), (0.0, 0.600)])],
+    "bumper_rear": [("side", [(-1.812, 0.560), (-1.930, 0.620, 0.05), (-2.460, 0.620)]), ("tail", [(0.800, 0.620), (0.500, 0.620, 0.01), (0.460, 0.660), (0.0, 0.660)])],
+    # the two views of the sheet leave open how the lid gets from the deck to the tail: straight over the edge, then above the lamp
+    "trunk": [("top", [(0.0, -2.185), (0.630, -2.160, 0.04), (0.684, -2.500)]), ("tail", [(0.680, 0.980), (0.672, 0.944, 0.02), (0.480, 0.944, 0.02), (0.480, 0.640, 0.02), (0.0, 0.640)])],
+}
+OVERLAYS = ("sill", "vent_front", "badge", "plate_front", "plate_rear")  # on the skin, nothing is cut out below
+COWL = [(0.0, 1.082), (0.752, 1.082), (0.752, 1.040), (0.680, 0.840), (0.600, 0.880), (0.300, 0.932), (0.0, 0.954)]  # overlaps bonnet and screen, both win
+_y = np.linspace(1.22, -2.34, 40)
+_h = np.linspace(2.18, 1.12, 24)
+# lines that become mesh edges: view, points, offsets (up in the side view, outwards in the top view)
+ROWS = [
+    ("side", np.stack([_y, 0 * _y + RAIL_Z], 1), (-0.010, -0.002, 0.006, 0.016)),
+    ("top", np.stack([0 * _h + 0.400, _h], 1), (-0.020, -0.007, 0.007, 0.020)),
+    ("tail", np.array([(0.0, 0.940), (0.150, 0.940), (0.300, 0.940), (0.460, 0.940)]), (0.0,)),  # the lid is hollow here, without it one normal in the middle is off
+]
+_roof = [(0.85, 1.000, 1.092), (0.65, 1.143, 1.237), (0.45, 1.283, 1.373), (0.25, 1.347, 1.421), (0.05, 1.360, 1.436), (-0.35, 1.367, 1.444), (-0.75, 1.347, 1.421), (-0.95, 1.319, 1.397), (-1.35, 1.247, 1.325), (-1.55, 1.203, 1.281), (-1.75, 1.131, 1.221), (-1.93, 1.036, 1.120)]
+# Where the skin turns quickly: view and line below, view and line above, the generator spaces mesh rows between them.
+FOLDS = [
+    ("side", [(0.90, 0.899), (-1.15, 0.901)], "side", [(0.90, 0.984), (-1.15, 0.990)]),  # rail to window
+    # behind the doors its two halves fade at different speed: one fold each, else the rows drift across the highlight
+    ("side", [(-1.17, 0.901), (-1.93, 0.911)], "side", [(-1.17, 0.955), (-1.35, 0.963), (-1.55, 0.968), (-1.75, 0.974), (-1.93, 0.979)]),
+    ("side", [(-1.17, 0.957), (-1.35, 0.965), (-1.55, 0.970), (-1.75, 0.976), (-1.93, 0.981)], "side", [(-1.17, 0.990), (-1.55, 1.000), (-1.93, 1.016)]),
+    ("side", [(2.12, 0.826), (1.85, 0.836), (1.45, 0.856), (1.24, 0.862)], "side", [(2.12, 0.912), (1.85, 0.920), (1.45, 0.938), (1.24, 0.944)]),  # wing
+    ("side", [(-1.97, 0.910), (-2.40, 0.920)], "side", [(-1.97, 0.988), (-2.40, 0.992)]),
+    ("side", [(y, a) for y, a, _ in _roof], "side", [(y, b) for y, _, b in _roof]),  # one line from pillar over roof to pillar
+    ("nose", [(0.0, 0.826), (0.45, 0.826), (0.78, 0.814)], "top", [(0.0, 2.272), (0.45, 2.236), (0.78, 2.185)]),
+    ("tail", [(0.0, 0.980), (0.45, 0.968), (0.74, 0.942)], "top", [(0.0, -2.550), (0.45, -2.532), (0.74, -2.492)]),
+    ("top", [(0.0, -2.152), (0.60, -2.124), (0.70, -2.072)], "top", [(0.0, -2.082), (0.60, -2.052), (0.70, -1.985)]),
+    # upright corners, from the front or rear face round to the side
+    ("nose", [(0.805, 0.180), (0.805, 0.585)], "side", [(2.100, 0.180), (2.100, 0.585)], "up"),
+    ("tail", [(0.810, 0.300), (0.810, 0.605)], "side", [(-2.380, 0.300), (-2.380, 0.605)], "up"),
+]
+ARCH_ROWS = (0.080, 0.115)  # more rings around the wheel openings, where the swelling of the sheet begins
+LODS = {0: (0.062, 1.0, 0.0), 1: (0.125, 0.46, 0.032)}
+LAMP_STYLES = {"daytime_L": "tail_lamp", "headlight_low": "recessed"}
+COVERED = {"headlight": ("daytime_L",)}  # clear pane over the dark slot, left out where the L runs through it
+LAMP_DEPTH = 0.050
+SLOTS = {"intake": (3, 0.022), "diffuser": (1, 0.026)}
+PLATE_TEXT = ("REDLINE 330", "MG 44-21")
+CABIN = {
+    "belt": 0.965, "floor": 0.200, "half_width": 0.790, "rail": 0.880,
+    "dash": "beam", "seats": "rail", "cards": "rail",
+    "shelf": (0.900, 0.500, 0.945), "screens": (0.195, 0.660, 0.118),  # middle, width and height of the frame
+    "wheel": {"radius": 0.185, "grip": 0.0145, "tilt": 22, "spokes": 4, "hub": "square"},
+    "seat": {"width": 0.53, "cushion": 0.345, "back": 0.58, "recline": 21},
+    "rear_seats": (0.370, -0.860, 25, 0.020),
+    "bench": (-0.500, -1.000, 0.400, -1.290, 0.950),  # only its last two numbers count here: shelf behind the seats
+    "tunnel": (0.110, 0.395),
+}
+GAME_COLORS = {"paint": COLORS[0][1], "interior_accent": "#E09A2E", "seat_fabric": "#2B2F34", "rim": "#9BA1A6", "caliper": "#33373B"}  # first colour is the default

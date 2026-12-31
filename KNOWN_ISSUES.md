@@ -130,7 +130,20 @@ time of that are unknown. See `docs/world-design/streaming.md`.
 * Yoiyami: a gap between rear window and boot lid near (0.24, -1.63, 0.95) shows the seats, and at LOD1 one can look through the
   outlets of the rear bumper far into the car. The hole check skips these places (`KNOWN_GAPS`). **Next:** close them, then remove
   the box of the rear window and tighten the three boxes of the bumpers.
-* `skin_rays.py` treats everything made of `metal_dark` as a wheel, so a small hole above engine or chassis metal goes unseen.
-  **Next:** exempt by part name (`wheel_`, `caliper_`).
-* The tires of the Hiyori touch the hidden liner of the wheel arch at full lock and full bump.
-* Generator, not yet tried on a finished car: open bumper lines (Saltpan, Falcetta) and a car without wheel arches (Isoshigi).
+* Tomari, distant model (LOD2, not used by the loader yet): the brow is a plain slab whose side ends stand open.
+* Tires against hidden parts: Hiyori at full bump the top of all liners and, at the rear, the foot of the side trim; Markgraf at full lock the
+  suspension struts (LOD0 only). Tomari at full bump the rear liners, LOD1 only.
+* Yoiyami, distant model (LOD2, not used by the loader yet): the floor of the cabin runs up to 92 mm into the rear tires (`KNOWN_CONTACTS`).
+  **Next:** narrow it with the next rebuild.
+* Yoiyami, all levels: there are no covers under nose and tail. From close to the road one looks past the bumpers into the car and through it (`KNOWN_BELOW`).
+  From the driver's eye daylight shows beside the foot well, on the flanks behind the doors and as a line along the upper edge of the left door (`KNOWN_INSIDE`).
+  **Next:** use `details.trays` and `cabin.flank` of the generator with the next rebuild, then remove both lists.
+* Tomari, Markgraf, Hiyori: the covers under nose and tail were missing altogether (this list called it "a visible step" in the undertray, which was wrong). Fixed;
+  the validator looks from below now.
+* Tomari, Markgraf, Hiyori: from inside, the rubber around the windows is see-through, a pane looks 10 to 24 mm larger than from outside.
+* Tomari: the upper shut line of the tail door still meets in a slight peak on the centre line; the glass below it is level now.
+* Markgraf, distant model (LOD2, not used by the loader yet): an open slit of 3.1 cm2 in all is left.
+* Hiyori, LOD1: the brown panel of the door cards is sunk into the card, so brown triangles show in the cockpit view.
+* Markgraf, LOD1: a tiny slit at the rear window corner near (0.62, -1.93, 1.10), under one pixel wide from 3 m, not seen from the chase view.
+* Tomari, Markgraf, Hiyori, LOD1: at full lock and full droop a front wheel overlaps the hidden underbody trim by 18 to 37 mm; Hiyori rear at full bump the cabin sheet by up to 25 mm.
+* Generator, not yet tried on a finished car: a car without wheel arches (Isoshigi).

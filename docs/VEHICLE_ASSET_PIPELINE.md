@@ -1,11 +1,11 @@
 # Vehicle asset pipeline
 
-Status: Tsurugane Yoiyami RS (hero) and Kobune Hiyori 1600 (first car of the shared generator), both version 0.1.0. NOT RUN IN STUDIO.
+Status: Tsurugane Yoiyami RS (hero) and three cars of the shared generator, Kobune Hiyori 1600, Kobune Tomari 1.2 and Kaltenrode Markgraf V8, all version 0.1.0. NOT RUN IN STUDIO.
 
 ## Commands
 
 ```
-<python with bpy> tools/blender/build.py <id> [--previews] [--samples 40]     # everything of one car, about 5 to 7 min, 15 previews about 15 min more
+<python with bpy> tools/blender/build.py <id> [--previews] [--samples 40]     # everything of one car, about 3 to 5 min, 15 previews about 15 min more
 <python with bpy> tools/blender/build.py <id> --lod 1 --draft DIR --views front34 cockpit   # while working: one level, triangle list, small pictures, writes nothing else
 <python with bpy> tools/blender/build.py <id> --render LOD1_side LOD1_wheel    # only these previews, from the saved .blend
 python3 tools/blender/validate_asset.py <id>                                   # numpy only, about 1 min, exit code 1 on failure
@@ -41,7 +41,8 @@ LOD2 is not used by the loader yet. The loader draws the whole car at LOD1 at ev
 4. Folds get rows of mesh edges, one per 8 degrees (LOD0) or 18 degrees (LOD1) of turning. Triangles whose shading normal is still
    further off the skin, or that lie more than 4.5 mm (LOD0: 3 mm) from it, are split.
 5. Normals come from the gradient of F, so highlights stay continuous across panels and at lower levels of detail.
-6. `details.py` and `cabin.py` add wheels, lamps, plates, mirrors, underbody and the right-hand-drive cabin from numbers of the design.
+6. `details.py` and `cabin.py` add wheels, lamps, plates, mirrors, underbody and the right-hand-drive cabin from numbers of the design. `cabin_styles.py`
+   holds the dashboards, seats and door cards with a character of their own.
 7. `car.py` sets materials, pivots, levels of detail and the merge rules for the runtime parts. LOD1 and LOD2 are generated with coarser
    settings, not decimated.
 
@@ -62,22 +63,28 @@ Read this section, the design sheet of the car and `designs/kobune_hiyori_1600.p
 | `SEAL`, `FRIT` | width of the rubber around side windows and of the printed border of the screens |
 | `DOOR_TOPS` | points that close each door line, which stops at the belt, around its window. Order: go on from the last point of the line |
 | `DOOR_LINES` | only if a door line of `FEATURES` leaves less than 15 mm of metal beside a wheel opening: the line to use instead, ending inside the opening |
+| `LINES` | lines from several views in one piece: `{name: [(view, points), ...]}`. For `bumper_*` of kind `gap` the upper shut line, from **inside** the wheel opening to the centre line; everything below it is the bumper. It may run on below a lid or into a lamp, whose edge is the seam there. For a lid it replaces the outlines of `FEATURES` |
+| `OUTLINES` | `{(name, view): points}`: an outline to use instead of the one in `FEATURES`, for the same reasons as `DOOR_LINES` |
+| `HATCHES`, `ROOF_PANEL` | tail door with a screen in it, and the middle of the roof (y, half width, y) cut in the plan view. A car whose roof reaches behind `SKIN.rear` needs the second |
+| `BASE_SKIN`, `VISOR` | a roof edge that stands forward: the skin without it, and the numbers for `EXTRA = "visor"` |
 | `OVERLAYS` | features glued onto the skin; nothing is cut out below them. Strips are split at door edges |
 | `IN_LIDS` | features cut out of bonnet or boot lid, for example a scoop |
 | `NOTCHES` | `{lid: [(lamp, distance)]}`: the lid runs around a lamp it would cross |
 | `COWL` | black strip below the windscreen, half outline seen from above. It must **overlap** bonnet and screen; both win |
 | `ROWS` | lines that become mesh edges, with offsets. For narrow creases across a lid |
 | `FOLDS` | two lines, one below and one above each place where the skin turns quickly (shoulder, belt, roof edge, lid edges, bumper ledge) |
+| `ARCH_ROWS` | more rings of mesh edges around the wheel openings, metres from the edge. Where a wide flare begins, highlights get jagged without them |
 | `LODS` | mesh spacing per level. Flat cars take more, round ones less |
 | `GROOVES`, `LAMP_DEPTH`, `PLATE_TEXT` | dark lines in a lamp, depth of the headlamp, two lines of invented text |
-| `CABIN` | belt and floor height, dashboard shelf, instrument box, dials, steering wheel, seats, bench (leave out for two-seaters), tunnel, gear lever |
+| `LAMP_STYLES`, `LAMP_MARGIN`, `COVERED`, `SLOTS` | another make of a lamp (`lantern`, `recessed`, `tail_lamp`); how close a small lamp may come to the edge of the big one before the strip between them is dropped; clear pane over a dark opening; blades and depth of an opening |
+| `CABIN` | belt and floor height, dashboard shelf, instrument box, dials, steering wheel, seats, bench (leave out for two-seaters), tunnel, gear lever. `dash`, `seats`, `cards` choose from `cabin_styles.py`, `rear_seats` replaces the bench by two seats |
 | `GAME_COLORS` | colours of this car in the game; `paint` is the first entry of `COLORS` |
 
 2. **What the generator does with a feature** follows from its kind and name: `gap` = painted panel (`*_R` is mirrored to `*_L`, everything else crosses the
    centre line); `bumper_*` of kind `black_trim` = black bumper as its own part; other `black_trim` = opening with a dark back and a blade; `handle*` = pull flap
    on the nearest door; `light_front` = deep lamp with frame, bowl and two lenses; `light_rear` = block with the lamps drawn inside it cut out; `chrome` = raised mark;
    `glass` with a closed outline = side window, open from centre to centre = screen. A name drawn in two views is one part: closed outlines are united, open ones
-   joined end to end, both starting at the centre line.
+   joined end to end, both starting at the centre line. `paint` with `handle*` = flush handle, a panel of its own in the door; `chrome` drawn from the centre line = bar across an opening.
 3. **Special shapes** (wing, scoop, other lamps): a small module with `extra(cutter, lod)` that returns `{part name: (material, pivot, mesh)}`; name it in
    the design as `EXTRA = "module"`. A part of the same name replaces the generated one, `None` removes it. No branches by car id in the shared files.
    `cutter` offers `flat`, `cut`, `at`, `lift` and the design as `cutter.d`. `extra` runs **after** the shared steps, so it cannot replace a step that
@@ -85,8 +92,8 @@ Read this section, the design sheet of the car and `designs/kobune_hiyori_1600.p
    free front wheels), write a module with `build(lod)` like `yoiyami/car.py`, name it as `SPECIAL`, and call `Cutter`, `details.wheel`, `cabin.seat` and
    the others from there. `ARCH_FRONT = None` is understood by `Cutter`, `wheel_wells`, `underbody`, the hulls, `drawn_lift` and the validator.
 4. **Order of work.** `--lod 1 --draft` until the picture agrees with the sheet and the list of counts fits (32 000 at most, 24 000 is the aim), then the full build,
-   then the validator. After that add the id to `verify_modules.luau` and to the lists in `tests/world_runtime.spec.luau`, and a scenario to `tests/headless/smoke.luau`
-   (`realMeshes(place, id)`). The game finds the car by its folder name, there is no other list.
+   then the validator. After that add the id to `verify_modules.luau`, to the lists in `tests/world_runtime.spec.luau` and to the list of cars in `tests/headless/smoke.luau`
+   (above `realMeshes(place, entry[2])`). The game finds the car by its folder name, there is no other list.
 
 **Traps**
 
@@ -104,18 +111,41 @@ Read this section, the design sheet of the car and `designs/kobune_hiyori_1600.p
   `DOOR_LINES` and `tail_lamp` do) or a fold that ends inside a corner (shorten the line).
 * `shading is more than 8 degrees off`: a fold is missing in `FOLDS`. Smaller mesh spacing costs far more triangles than one more fold.
 * No part may exceed 20 000 triangles; at LOD0 that is the `body`.
-* Not tried yet: open bumper lines (`bumper_*` of kind `gap` whose outline is a single shut line, as on Tomari, Markgraf, Falcetta and Saltpan) need closing points
-  like `DOOR_TOPS`; the Isoshigi has no front wheel opening and no roof and needs `SPECIAL`. Wheels with arms and wheels that differ front and rear
-  are built and tested as parts (`car.merged`, `MeshCodec`), but no finished car uses them.
+* A line drawn in two views may leave open how it gets around the edge of the car. A straight joint there is lifted differently by the two sheets and the gap opens to
+  2 cm; the pieces of `LINES` are joined along the skin instead.
+* Black bands, doors and vents that end within about 10 mm of a wheel opening leave a splinter: let them run into the opening (`OUTLINES`, `DOOR_LINES`) or glue them on.
+* The upper outer corner of `COWL` ends **inside** the lower corner of the windscreen. If it ends beside it, a tab of paint stays between strip and glass.
+* One pair in `FOLDS` over two folds that fade at different speed (shoulder and foot of the window behind the doors) makes the rows drift across the highlight: a zigzag.
+  Give each its own pair.
+* `body: triangle folded over` in the middle of the roof: the cut of the unrolled plane at `SKIN.rear` lies in open sheet. Move it below a screen or use `ROOF_PANEL`.
+* A sharp projecting edge (brow, lip) in the skin tears the sheet behind it, the rays see only its outside: `BASE_SKIN` and a part of its own.
+* Crest and valley of a shoulder that lie 2 to 4 cm apart are two folds, not one: with one pair the rows of LOD1 cross from one to the other and the highlight ripples.
+* A dark X or a light spot in the middle of a flat lid: one normal on the centre line is off. A row in `ROWS` through that place cures it.
+* The upper edge of a screen needs a horizontal tangent at the centre line, else both halves meet in a peak. Points of an arc in `FEATURES` do it; the direction into the
+  corner should stay as it was, a sharper corner opened a gap beside the border of the glass at LOD1.
+* The back of an opening goes on 22 mm behind the edge (`SLOT_REACH`), else light shows below it from above.
+* Floor, bulkhead and side trim end at the liners of the wheels (`liner_wall`, `liner_top` in `details.py`). The liners have a second sheet towards the cabin, 2 mm apart:
+  with both on the same place `Mesh.clean` takes them for one sheet folded over and removes them.
+* The same trap for the covers below nose and tail (`trays`): both sheets stood on one place, so all of them were missing. They are 2 mm apart now. Every
+  sheet that needs a second side is moved by `.offset(0.002)`.
+* The cabin is closed by single sheets that only exist towards the eye: `flank` (side of the foot well, posts behind the door edges), `rear_wall`, `parcel_shelf`,
+  sills and wings of the bulkhead in `cabin.shell`. They end `EDGE` (8 mm) inside the skin. Numbers come from the skin and `CABIN`, nothing to set per car.
+  A shelf or trim over a place where the shoulder drops (Hiyori, y -1.18 to -1.36) needs a row every 3 to 4 cm, else it cuts through the sheet.
+* A liner is widest at the height of the wheel's middle and draws back below. Floors and sills reach under it by `liner_foot`.
+* The lining keeps every triangle that reaches above belt and shelf. The old rule (lowest corner within 5 cm of the belt) left teeth with daylight between
+  them, and any new row in `ROWS` or `FOLDS` moved the teeth.
+* Not tried yet: the Isoshigi has no front wheel opening and no roof and needs `SPECIAL`.
 
 ## Wheels and openings
 
 The physics lets a wheel travel to its bump stop. On the hero that is 90 mm and put the front tire 48 mm beyond the wheel opening. `designs/check.py: drawn_lift()`
 measures per steering angle how far the tire may rise before it comes within 3 mm of the folded edge of the opening, or within 8 mm of the sheet where it fits behind that edge;
-the build writes the table as `wheelRoom` into `init.luau` and `CarModel` draws no more than that. Physics, loads and sound are untouched. Hero, front: 40 to 42 mm. Hiyori, front: 82 mm straight ahead, 68 mm at full lock.
+the build writes the table as `wheelRoom` into `init.luau` and `CarModel` draws no more than that. Physics, loads and sound are untouched. Hero, front: 40 to 42 mm. Hiyori, front: 82 mm straight ahead, 68 mm at full lock. Tomari, front: 67 and 62 mm. Markgraf, front: 48 to 50 mm.
 
-Known and left as it is: at full bump and lock the tires can touch the hidden liner of the wheel opening. `drawn_lift()` only looks at what is visible
-from outside, the edge of the opening and the painted sheet.
+The inner wall of a front liner leaves room for 40 degrees of lock, the largest in the catalogue. Measured on LOD0 over all rows of `wheelRoom`, both ends of
+the lift: the tires of the Tomari touch nothing (at LOD1, with its coarser liner, the rear ones graze the liner at full bump). Those of the Markgraf touch only the hidden suspension struts (`chassis_metal`, LOD0 only) at full lock.
+Those of the Hiyori touch the top of the liners at full bump, front and rear, and there the foot of the rear side trim. `drawn_lift()` only looks at what is
+visible from outside, the edge of the opening and the painted sheet.
 
 ## Parts and pivots
 
@@ -135,7 +165,9 @@ from outside, the edge of the opening and the painted sheet.
 | Car | LOD0 | LOD1 drawn | LOD1 stored | LOD2 | Modules |
 |---|---|---|---|---|---|
 | Tsurugane Yoiyami RS | 88 607 | 31 514 | 26 894 | 6 856 | 619 KiB |
-| Kobune Hiyori 1600 | 74 556 | 24 838 | 21 550 | 7 004 | 476 KiB |
+| Kobune Hiyori 1600 | 78 828 | 26 798 | 23 510 | 7 160 | 515 KiB |
+| Kobune Tomari 1.2 | 74 906 | 23 286 | 20 238 | 6 442 | 474 KiB |
+| Kaltenrode Markgraf V8 | 78 475 | 25 843 | 23 367 | 7 820 | 563 KiB |
 
 The validator allows 25 MB in `assets/` for one car and 60 MB for all.
 
@@ -168,10 +200,20 @@ have to exist and to be painted. These checks compare the mesh with the styling 
   scalloped outline. A design can set its own `SAG`; the hero needs 10.5 mm at LOD1.
 * **Holes** (all levels, both sides, `skin_rays.py`): the car is looked at from ten directions with a ray every 3 mm. Fails where the first hit lies too
   deep below the skin: cabin 12 mm, paint and black trim 8 to 10 mm (35 mm inside lamps and black openings), over a patch of about 12 x 15 mm or more,
-  so shut lines do not count. Wheel openings and the underside are left out. `KNOWN_GAPS` in a design excludes boxes; the hero has seven, one of them for
+  so shut lines do not count. Wheel openings and the underside are left out, wheels and calipers may be seen through anything (by part name, not by material). `KNOWN_GAPS` in a design excludes boxes; the hero has seven, one of them for
   a real flaw, a gap between rear window and boot lid through which the seats show.
 * **Winding** (all levels): no triangle of a painted panel faces against its normals or its neighbour.
 * **Penetration** (all levels): cabin, arch liners, engine and lamp housings stay inside the skin, 0.5 mm tolerance.
+* **Contact** (all levels and the modules): no part of the cabin stands in a tire at rest, no tail pipe of `EXHAUST` goes through a bumper or painted sheet.
+  `KNOWN_CONTACTS` in a design names exceptions as (level, part, wheels, greatest depth); only the hero has one, the plain floor of its LOD2 in the two rear
+  tires, 92 mm deep, 95 allowed. The hero has no `EXHAUST`, so its pipes are not checked.
+* **From below** (all levels and the modules, `skin_rays.from_below`): rays every 3 mm, straight up and leaning 27 degrees to four sides, back faces culled. Each one that
+  crosses the lower edge of the body inside its outline has to meet a surface at most 16 cm above that edge. Left out are the outer 20 mm, the wheel openings and slits up to 6 mm.
+* **From inside** (LOD0 and the modules, `skin_rays.from_inside`): six pictures around the driver's eye and around an eye on the rear seat, one ray every 0.29 degrees or less.
+  A ray that ends in nothing or on a wheel must have gone through a window. Tolerance: slits seen less than 0.7 degrees wide, and 8 rays per eye in all.
+  The rubber of the windows, a sheet that only faces outwards, is not counted, so from inside a pane looks 10 to 24 mm larger than it is.
+* `KNOWN_BELOW` and `KNOWN_INSIDE` in a design name accepted places as box and greatest number of rays. Only the hero has them, and they are flaws: it has no covers under nose
+  and tail (about 215 000 rays at LOD1, all five views together) and gaps beside the foot well, behind the doors and at the upper edge of the left door (about 860 rays at LOD1).
 * **Small open loops** (all levels, modules): no hole under 120 mm across in a painted part, mirrors and handles
   included. The narrowest intended opening, an outlet in the rear bumper, measures 143 mm.
 

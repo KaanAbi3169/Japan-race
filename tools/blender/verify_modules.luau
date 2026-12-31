@@ -29,6 +29,6 @@ local function verify(id: string)
 end
 
 -- Cars with generated bodies. A new car is added here.
-for _, id in { "tsurugane_yoiyami_rs", "kobune_hiyori_1600" } do
+for _, id in { "tsurugane_yoiyami_rs", "kobune_hiyori_1600", "kobune_tomari", "kaltenrode_markgraf_v8" } do
 	verify(id)
 end

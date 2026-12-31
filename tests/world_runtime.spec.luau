@@ -201,7 +201,8 @@ T.test("a wheel is drawn no higher than the opening allows", function()
 end)
 
 -- Generated modules: contract, names of the design sheets, wheel room against the bump stops of the physics.
-for _, id in { "tsurugane_yoiyami_rs", "kobune_hiyori_1600" } do
+local FOUR_DOORS = { kobune_hiyori_1600 = true, kaltenrode_markgraf_v8 = true }
+for _, id in { "tsurugane_yoiyami_rs", "kobune_hiyori_1600", "kobune_tomari", "kaltenrode_markgraf_v8" } do
 	T.test(`{id}: mesh modules fit the car`, function()
 		local manifest = (require :: any)(`../src/roblox/meshes/{id}`)
 		local car: any = (require :: any)(`../src/vehicles/catalog/{id}`)
@@ -215,7 +216,7 @@ for _, id in { "tsurugane_yoiyami_rs", "kobune_hiyori_1600" } do
 		do
 			T.truthy(names[name], name)
 		end
-		T.equal(names.door_rear_R ~= nil, id == "kobune_hiyori_1600")
+		T.equal(names.door_rear_R ~= nil, FOUR_DOORS[id] == true)
 		for name, part in names do
 			local side = string.match(name, "^door_.*([RL])$")
 			if side then
@@ -244,13 +245,20 @@ for _, id in { "tsurugane_yoiyami_rs", "kobune_hiyori_1600" } do
 	end)
 end
 
-T.test("the saloon brings the first colour of its design", function()
-	local manifest = (require :: any)("../src/roblox/meshes/kobune_hiyori_1600")
-	T.equal(table.concat(manifest.colors.paint, " "), "230 227 214") -- Ferry White, #E6E3D6
-	for material, rgb in manifest.colors do
-		T.equal(#rgb, 3, material)
-		for _, value in rgb do
-			T.truthy(value >= 0 and value <= 255 and value % 1 == 0, material)
+T.test("every car but the hero brings the first colour of its design", function()
+	local paints: { [string]: string } = {
+		kobune_hiyori_1600 = "230 227 214", -- Ferry White, #E6E3D6
+		kobune_tomari = "156 201 184", -- Harbour Mint, #9CC9B8
+		kaltenrode_markgraf_v8 = "89 98 106", -- Gauge Grey, #59626A
+	}
+	for id, paint in paints do
+		local manifest = (require :: any)("../src/roblox/meshes/" .. id)
+		T.equal(table.concat(manifest.colors.paint, " "), paint)
+		for material, rgb in manifest.colors do
+			T.equal(#rgb, 3, material)
+			for _, value in rgb do
+				T.truthy(value >= 0 and value <= 255 and value % 1 == 0, material)
+			end
 		end
 	end
 end)

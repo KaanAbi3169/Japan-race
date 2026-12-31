@@ -13,7 +13,11 @@ SHEET = {0: 0.008, 1: 0.010, 2: 0.070}  # m, paint and black trim; deeper is the
 DEEP = 0.060  # m, lamps and everything else
 OPENING = 0.035  # m, black trim inside an opening of the design; without outlines a design says BLACK_DEPTH
 ENOUGH = 8  # rays whose eight neighbours are deep as well, so a shut line up to 6 mm wide does not count
-WHEELS = ("rubber", "rim", "brake_disc", "caliper", "metal_dark")
+SHALLOW = 0.16  # m above the lower edge of the body; floor and covers lie lower, a gap shows the roof lining or the sky
+SPECKS = 8  # rays of about a million from one eye
+NEAR = 0.02  # m, what is closer to the eye is cut away
+HALF = 0.6  # half the width of a picture from inside; with STEP that makes 400 pixels for 90 degrees
+WHEELS = ("wheel_", "caliper_")  # names of parts that may be seen through the wheel openings from any side; engine and chassis metal may not
 
 
 def directions():
@@ -66,7 +70,7 @@ def holes(parts, materials, design, side, level):
     limits = np.full(len(kinds), DEEP)
     limits[np.isin(kinds, INSIDE)] = LINING
     limits[np.isin(kinds, ("paint", "black_trim"))] = SHEET[level]
-    limits[np.isin(kinds, WHEELS)] = np.inf
+    limits[[n.startswith(WHEELS) for n in names] + [False]] = np.inf
     limits[-1] = 0
     found = {}
     for d in directions():
@@ -118,6 +122,158 @@ def holes(parts, materials, design, side, level):
         if len(on) >= ENOUGH or name == "nothing":
             out.append((name, len(on), on.mean(0).round(2).tolist(), float(below.max())))
     return out
+
+
+def under(design, y):
+    """Height of the lower edge of the body at y."""
+    if not hasattr(design, "UNDER"):
+        return np.full(len(y), float(design.SILL_Z))
+    q = np.array(sorted(design.UNDER))
+    return np.interp(y, q[:, 0], q[:, 1])
+
+
+def facing(tri, d):
+    return np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]) @ d > 1e-12
+
+
+def from_below(parts, materials, design, level):
+    """The car seen from the road, straight up and leaning 27 degrees to each of the four sides, back faces culled as in the game. Every ray that
+    crosses the lower edge of the body inside its outline has to end on a surface not more than SHALLOW above that edge.
+
+    Left out: 20 mm inside the outline (folded edge of the sheet, shut line of the bumper) and the wheel openings, 50 mm around the liners.
+    Tolerance: only rays whose eight neighbours fail as well count, so a slit up to 6 mm wide passes, and ENOUGH of them in one direction.
+    Returns [(what is seen instead, rays in all five views, low corner, high corner)]; KNOWN_BELOW of a design names accepted places, see summary.
+    """
+    names = [*parts, "nothing"]
+    tri = np.concatenate([v[f] for v, f in parts.values()])
+    who = np.concatenate([np.full(len(f), i) for i, (_, f) in enumerate(parts.values())])
+    found = {}
+    for lean in ((0, 0), (0.5, 0), (-0.5, 0), (0, 0.5), (0, -0.5)):
+        d = np.array([*lean, -1.0]) / np.hypot(1, np.hypot(*lean))
+        use = facing(tri, d)
+        at, depth, hit = picture(tri[use], who[use], d)
+        n = np.argwhere(np.ones(hit.shape, bool))
+        o = at(n)
+        p = o + d * ((o[:, 2] - design.SILL_Z) / -d[2])[:, None]
+        for _ in range(2):  # point where the ray crosses the lower edge
+            p = o + d * ((o[:, 2] - under(design, p[:, 1])) / -d[2])[:, None]
+        side = np.abs(p) * [1, 0, 0] + p * [0, 1, 1]
+        ok = design.SKIN.F(side[:, 0], side[:, 1], side[:, 2] + 0.03) < -0.020
+        for arch, wy, track, size in ((design.ARCH_FRONT, design.AXLE, design.TRACK_F, design.TIRE_FRONT), (design.ARCH_REAR, -design.AXLE, design.TRACK_R, design.TIRE_REAR)):
+            half = arch[1] if arch else size[0] + 0.12
+            ok &= (np.abs(p[:, 1] - wy) > half + 0.074) | (side[:, 0] < track / 2 - size[1] / 2 - (0.30 if wy > 0 else 0.10))
+        r = depth.ravel()
+        deep = np.where(r > -np.inf, o[:, 2] + d[2] * np.where(r > -np.inf, r, 0) - p[:, 2], np.inf)
+        bad = core_of((ok & (deep > SHALLOW)).reshape(hit.shape)).ravel()
+        for k in np.unique(hit.ravel()[bad]):
+            m = bad & (hit.ravel() == k)
+            if m.sum() >= ENOUGH:
+                found.setdefault(names[k], []).append(p[m])
+    return summary(found, getattr(design, "KNOWN_BELOW", ()), level)
+
+
+def summary(found, known, level):
+    """[(name, rays, low corner, high corner)] of {name: [points]}, most rays first. known: (level, low corner, high corner, most rays) of boxes
+    on the right half, mirrored to the left; what lies in one of them is accepted as long as it is not more than that."""
+    out = []
+    for _, low, high, most in (q for q in known if q[0] == level):
+        inside = {k: [np.all((np.abs(p) * [1, 0, 0] + p * [0, 1, 1] >= low) & (np.abs(p) * [1, 0, 0] + p * [0, 1, 1] <= high), axis=1) for p in q] for k, q in found.items()}
+        rays = int(sum(m.sum() for q in inside.values() for m in q))
+        if rays <= most:
+            found = {k: [p[~m] for p, m in zip(q, inside[k])] for k, q in found.items()}
+        else:
+            out.append((f"known place with {rays} rays instead of {most}", rays, list(low), list(high)))
+    for name, p in found.items():
+        p = np.concatenate(p)
+        if len(p):
+            out.append((name, len(p), p.min(0).round(2).tolist(), p.max(0).round(2).tolist()))
+    return sorted(out, key=lambda q: -q[1])
+
+
+def clipped(tri, who):
+    """Triangles cut to the pyramid x, y within +-z in front of z = NEAR."""
+    planes = np.array([(1, 0, 1), (-1, 0, 1), (0, 1, 1), (0, -1, 1), (0, 0, 1.0)])
+    off = np.array([0, 0, 0, 0, -NEAR])
+    dist = tri @ planes.T + off
+    outside = (dist < 0).all(1).any(1)
+    whole = (dist >= 0).all((1, 2))
+    out, own = [tri[whole]], [who[whole]]
+    for t, w in zip(tri[~outside & ~whole], who[~outside & ~whole]):
+        poly = list(t)
+        for n, c in zip(planes, off):
+            e = [n @ q + c for q in poly]
+            poly = [q for i in range(len(poly)) for q in (
+                ([poly[i]] if e[i] >= 0 else []) + ([poly[i] + (poly[(i + 1) % len(poly)] - poly[i]) * e[i] / (e[i] - e[(i + 1) % len(poly)])] if e[i] * e[(i + 1) % len(poly)] < 0 else [])
+            )]
+            if not poly:
+                break
+        if len(poly) > 2:
+            out.append(np.array([(poly[0], poly[i], poly[i + 1]) for i in range(1, len(poly) - 1)]))
+            own.append(np.full(len(poly) - 2, w))
+    return np.concatenate(out), np.concatenate(own)
+
+
+def eyes(design):
+    """{name: point}. The camera of the game sits in the driver's eye and can look back; the other eye belongs to somebody on the rear seat."""
+    out = {"driver": np.array([design.DRIVER["x"], *design.DRIVER["eye"]])}
+    bench = design.CABIN.get("bench")
+    if bench:
+        x, y = design.CABIN["rear_seats"][:2] if "rear_seats" in design.CABIN else (0.32, bench[1] + 0.12)
+        out["rear seat"] = np.array([x, y, min(bench[2] + 0.70, design.SKIN.top(x, y)[0, 2] - 0.10)])
+    return out
+
+
+def from_inside(parts, materials, design, eye, level):
+    """Six square pictures around an eye in the cabin, back faces culled as in the game. A ray must not leave the car without having met a surface.
+
+    A ray leaves if it ends in nothing or on a wheel, and has not gone through a window (glass above the belt). It is listed under the first
+    painted panel that it went through from behind, else under the part, else as "a gap". Not counted: rubber and border of the windows above the
+    belt, single sheets that only face outwards; there the pane looks 10 to 24 mm larger than it is.
+    Tolerance: one ray every 0.29 degrees or less; only rays whose eight neighbours leave as well count, so a slit seen up to 0.7 degrees wide
+    (12 mm at 1 m) passes, and up to SPECKS of them in all six pictures together: corners where three sheets meet.
+    Returns [(panel, rays, low corner, high corner of the places where they cross it)]; KNOWN_INSIDE of a design names accepted places.
+    """
+    names = list(parts)
+    tri = np.concatenate([v[f] for v, f in parts.values()]) - eye
+    who = np.concatenate([np.full(len(f), i) for i, (_, f) in enumerate(parts.values())])
+    kinds = np.array([materials[n] for n in names])
+    glass = kinds[who] == "glass"
+    window = glass & (tri[:, :, 2].min(1) + eye[2] > min(design.CABIN.get("belt", 0.85), eye[2] - 0.1) - 0.10)
+    front = np.einsum("ij,ij->i", np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), tri[:, 0]) < 0
+    wheels = np.array([n.startswith(WHEELS) for n in names])
+    found = {}
+    x, y, z = np.eye(3)
+    for right, up, look in ((x, z, y), (-x, z, -y), (-y, z, x), (y, z, -x), (x, -y, z), (x, y, -z)):
+        turn = np.stack([right, up, look], 1)
+
+        def view(use):
+            """1 / depth and part of every pixel, 0 and -1 where nothing is."""
+            t, w = clipped(tri[use] @ turn, who[use])
+            t = np.concatenate([t[:, :, :2] / t[:, :, 2:] * HALF, 1 / t[:, :, 2:]], 2)
+            corners = np.array([(-HALF, -HALF, 0), (HALF, -HALF, 0), (HALF, HALF, 0), (-HALF, HALF, 0.0)])  # so that all pictures cover the same pixels
+            at, depth, hit = picture(np.concatenate([t, corners[[[0, 1, 2], [0, 2, 3]]]]), np.concatenate([w, [-1, -1]]), z)
+            size = int(round(2 * HALF / STEP)) + 1
+            return at, depth[:size, :size], hit[:size, :size]
+
+        at, _, first = view(front & ~glass)
+        _, pane, _ = view(window)
+        leaves = core_of(((first < 0) | wheels[first]) & (pane <= 0))
+        if not leaves.any():
+            continue
+        _, skin, sheet = view(~front & ~glass)
+        _, paint, panel = view(~front & (kinds[who] == "paint"))
+        n = np.argwhere(leaves)
+        q = at(n) / HALF
+        q[:, 2] = 1
+        k = np.where(panel >= 0, panel, sheet)[tuple(n.T)]
+        far = np.where(panel >= 0, paint, np.where(sheet >= 0, skin, 0.5))[tuple(n.T)]
+        p = (q / far[:, None]) @ turn.T + eye
+        keep = (panel[tuple(n.T)] >= 0) | (p[:, 2] < design.CABIN.get("belt", 0.85))
+        k, p = k[keep], p[keep]
+        for i in np.unique(k):
+            found.setdefault(names[i] if i >= 0 else "a gap", []).append(p[k == i])
+    left = summary(found, getattr(design, "KNOWN_INSIDE", ()), level)
+    return left if sum(q[1] for q in left) > SPECKS else []
 
 
 def core_of(m):
