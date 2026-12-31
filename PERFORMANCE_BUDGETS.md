@@ -34,6 +34,7 @@ simulation cost is not a device measurement and must be labelled as such.
 | Mesh part | 20 000 triangles | Roblox limit |
 | Hero car, highest detail | 120 000 triangles | target |
 | Other cars, middle and low detail | 25 000 and 4 000 triangles | target |
+| Civilian or police vehicle, with tires; mesh data per kind | 1 500 triangles, 40 KiB, 17 parts | `tests/world_traffic_meshes.spec.luau` (up to 1 128 mesh triangles plus four engine cylinders) |
 | Place file | 100 MB | Roblox limit |
 | Data store value | 4 194 304 bytes per key | Roblox limit |
 

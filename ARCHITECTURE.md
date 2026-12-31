@@ -132,6 +132,10 @@ through `EditableMesh` without any uploaded asset.
 * Materials: `paint, glass, black_trim, chrome, rubber, rim, brake_disc, caliper, light_front, light_rear, light_indicator,
   interior_dark, interior_accent, seat_fabric, metal_dark, plate`.
 
+Civilian vehicles and the police car use the same format in `src/roblox/traffic_meshes/<kind>/` (from
+`tools/blender/traffic.py`), one part per role (`paint, glass, dark, cargo, wheel, ...`); `wheel` is one pair of rims for
+an axle. Their manifest may carry `scale = n`: positions and pivots are stored n times smaller (the bus).
+
 ## 7. Quality rules
 
 * A test must be able to fail: assert against hand calculations or physical invariants, not against current output.

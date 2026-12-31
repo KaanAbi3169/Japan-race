@@ -140,13 +140,18 @@ function MeshLoader.variant(template: Template, geometry: MeshCodec.Geometry, pa
 	return result, nil
 end
 
--- Yields.
-function MeshLoader.load(vehicleId: string): ({ Template }?, string?)
-	local cached = cache[vehicleId]
+--[[
+	Yields. folderName: another folder than `meshes` next to this module, for the civilian vehicles. Those never keep a
+	live EditableMesh (the budget belongs to the cars of the players), and their manifest may carry `scale`: positions
+	and pivots are stored that much smaller, so that a bus fits the range of the format.
+]]
+function MeshLoader.load(vehicleId: string, folderName: string?): ({ Template }?, string?)
+	local key = if folderName then `{folderName}/{vehicleId}` else vehicleId
+	local cached = cache[key]
 	if cached then
 		return cached, nil
 	end
-	local folder = script.Parent:FindFirstChild("meshes")
+	local folder = script.Parent:FindFirstChild(folderName or "meshes")
 	local module = folder and folder:FindFirstChild(vehicleId)
 	if not (module and module:IsA("ModuleScript")) then
 		return nil, `no mesh module for "{vehicleId}"`
@@ -160,15 +165,22 @@ function MeshLoader.load(vehicleId: string): ({ Template }?, string?)
 		for _, entry: MeshCodec.Part in manifest.parts do
 			local data = readData(module, entry)
 			local geometry = MeshCodec.decode(entry, data)
-			local part = buildPart(geometry, function() end, true)
+			local part = buildPart(geometry, function() end, folderName == nil)
+			local scale: number = manifest.scale or 1
 			local rgb = if manifest.colors then manifest.colors[entry.material] else nil
 			local color = if rgb then Color3.fromRGB(rgb[1], rgb[2], rgb[3]) else nil
 			prepare(part, entry.name, entry.material, color)
 			local pivot = MeshCodec.pivot(entry)
+			local center = geometry.center
+			if scale ~= 1 then
+				part.Size *= scale
+				center = (pivot + (center - pivot)) * scale
+				pivot *= scale
+			end
 			table.insert(templates, {
 				part = part,
 				material = entry.material,
-				center = geometry.center,
+				center = center,
 				pivot = pivot,
 				role = MeshCodec.wheelRole(entry.name, pivot),
 				entry = entry,
@@ -177,7 +189,7 @@ function MeshLoader.load(vehicleId: string): ({ Template }?, string?)
 			})
 			task.wait() -- one part per frame keeps the client responsive
 		end
-		rooms[vehicleId] = manifest.wheelRoom or {}
+		rooms[key] = manifest.wheelRoom or {}
 	end)
 	if not ok then
 		for _, template in templates do
@@ -185,7 +197,7 @@ function MeshLoader.load(vehicleId: string): ({ Template }?, string?)
 		end
 		return nil, tostring(problem)
 	end
-	cache[vehicleId] = templates
+	cache[key] = templates
 	return templates, nil
 end
 

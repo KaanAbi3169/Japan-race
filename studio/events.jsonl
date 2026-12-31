@@ -169,3 +169,8 @@
 {"time": "2026-12-31T15:27:18Z", "agent": "asset-topology-inspector", "roles": ["RJ-087"], "task": "T-04-11", "event": "rejected", "note": "front intake of the Yoiyami lost its floor, the validator misses it"}
 {"time": "2026-12-31T18:40:20Z", "agent": "blender-automation-engineer", "roles": ["RJ-029"], "task": "T-04-11", "event": "handed_over", "note": "intake floor of the Yoiyami back, new check from outside with back faces culled, faults it found on other cars fixed"}
 {"time": "2026-12-31T19:06:23Z", "agent": "asset-topology-inspector", "roles": ["RJ-087"], "task": "T-04-11", "event": "reviewed", "note": "Yoiyami repair and the view from outside accepted"}
+{"time": "2026-12-31T19:04:40Z", "agent": "blender-automation-engineer", "roles": ["RJ-029"], "task": "T-04-11", "event": "started", "note": "real bodies for traffic and police cars"}
+{"time": "2026-12-31T19:39:38Z", "agent": "blender-automation-engineer", "roles": ["RJ-029"], "task": "T-04-11", "event": "handed_over", "note": "mesh bodies for all seven kinds of traffic and police cars, boxes stay as fallback"}
+{"time": "2026-12-31T19:51:48Z", "agent": "asset-topology-inspector", "roles": ["RJ-087"], "task": "T-04-11", "event": "rejected", "note": "traffic bodies: floating mirrors and guards, wreck mesh one step behind, eight planted faults unnoticed by the tests"}
+{"time": "2026-12-31T20:03:11Z", "agent": "blender-automation-engineer", "roles": ["RJ-029"], "task": "T-04-11", "event": "handed_over", "note": "traffic bodies: findings of the review fixed, planted faults now caught"}
+{"time": "2026-12-31T20:14:08Z", "agent": "asset-topology-inspector", "roles": ["RJ-087"], "task": "T-04-11", "event": "reviewed", "note": "bodies of traffic and police cars accepted"}

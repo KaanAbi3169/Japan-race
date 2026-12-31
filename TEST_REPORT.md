@@ -27,10 +27,10 @@ through the touch controls, a crash with traffic seen by two players, the street
 | physics | 69 | 0 |
 | profile | 56 | 0 |
 | race (rules, opponents) | 101 | 0 |
-| traffic view against the stand-in | 5 | 0 |
+| traffic view against the stand-in | 11 | 0 |
 | vehicles | 141 | 0 |
-| world (district, traffic, weather, buildings, route guidance, streaming, police rules) | 329 | 0 |
-| **Total** | **942** | **0** |
+| world (district, traffic, weather, buildings, route guidance, streaming, police rules) | 357 | 0 |
+| **Total** | **976** | **0** |
 
 ## Simulated performance of the first car
 
@@ -67,6 +67,7 @@ Tsurugane Yoiyami RS on the virtual proving ground (`tests/vehicles_performance.
 | Saltpan 7.0, Falcetta, door cards of Hiyori and Markgraf (T-04-11, five of six cars) | accepted in the first look with one finding to fix (slit in the foot well of the Falcetta, see KNOWN_ISSUES); planted holes near the wheel openings are found at LOD1 | meshes and stand-in only; lamps at night not checked; the Isoshigi came later |
 | Isoshigi, foot well of the Falcetta (T-04-11, six of six cars) | rejected once (push rod ended in the air, front arms short of the wheel, seat edge inside out, hole ahead of the rear wheels), accepted in the second look; the validator now also looks into the foot wells, checks rod ends and finds shells that are inside out | meshes and stand-in only; dents on this car not looked at |
 | Yoiyami repair, window rubber seen from inside, Saltpan leftovers (T-04-11) | rejected once (front intake lost its floor), accepted in the second look; all exemption lists of the Yoiyami are gone, the validator now looks from outside with back faces culled | meshes and stand-in only; no dedicated test for flickering surfaces |
+| Bodies of traffic and police cars (T-04-11) | rejected once (floating mirrors, wreck shape one physics step late, eight planted faults unnoticed), accepted in the second look: 890 to 1 128 triangles, 17 parts at most, no gaps between solids | stand-in only; shading, livery text on the mesh, memory and frame cost need Studio; the test does not notice when the follower stops while other wrecks remain |
 | Police (T-06-05) | rules accepted; in the game rejected twice (victims of a shove paid, blows as a free pass), accepted in the third look | stand-in and simulated drivers only; real delay, contact and frame time open; fire and ambulance missing |
 | World streaming (T-05-05) | rejected once (server freeze, permanent block), accepted in the second review | stand-in only; region size and transfer rate are assumptions |
 | Traffic rules (T-06-03) | accepted in the third review, follow-ups accepted | offline only |

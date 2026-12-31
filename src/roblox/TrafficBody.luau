@@ -2,16 +2,23 @@
 --[[
 	Parts of a civilian vehicle, for clients (moving traffic) and the server (wrecks).
 
+	  TrafficBody.preload()                                    client only: fetches the meshes, a part per frame
 	  local model = TrafficBody.new(kind, colour)              anchored, without parent
 	  model:PivotTo(TrafficBody.frame(kind, item.position, item.heading, item.pitch, item.roll))
 	  TrafficBody.set(model, item, dt, night, calm)            after moving: lamps, wheels; calm = reduced motion
 	  TrafficBody.release(model, velocity)                     in workspace: from now on the engine simulates it
+
+	Until the meshes of a kind are there, and wherever EditableMesh fails, a vehicle is the boxes of VehicleShapes.
+	With meshes it has the same invisible body and the same four tires, so it behaves the same, and meshes from
+	roblox/traffic_meshes for everything else. The server never preloads: its wrecks are boxes, and each client lays
+	the meshes over them with TrafficBody.skin without touching their physics.
 
 	The box "Body" (PrimaryPart) carries the whole mass and is the only part that collides. A released vehicle also
 	stands on its tires. Its centre of mass is the middle of that box, which is higher than in a real car.
 ]]
 local Beacon = require("../world/emergency/Beacon")
 local Convert = require("./Convert")
+local MeshLoader = require("./MeshLoader")
 local SurfaceTags = require("./SurfaceTags")
 local TrafficView = require("../world/traffic/TrafficView")
 local VehicleKinds = require("../world/traffic/VehicleKinds")
@@ -21,6 +28,24 @@ local TrafficBody = {}
 
 TrafficBody.BODY = "Body"
 TrafficBody.ATTRIBUTE_KIND = "TrafficKind"
+TrafficBody.MESH_FOLDER = "traffic_meshes"
+
+-- Name of the part and its look for every mesh of a kind
+local MESHES: { [string]: { name: string, role: VehicleShapes.Role } } = {
+	paint = { name = "Hull", role = "paint" },
+	glass = { name = "Glass", role = "glass" },
+	dark = { name = "Dark", role = "dark" },
+	cargo = { name = "Cargo", role = "cargo" },
+	wheel = { name = "Axle", role = "axle" },
+	front = { name = "Front", role = "front" },
+	rear = { name = "Rear", role = "rear" },
+	left = { name = "Left", role = "left" },
+	right = { name = "Right", role = "right" },
+	sign = { name = "Sign", role = "sign" },
+	band = { name = "Band", role = "band" },
+	beacon_left = { name = "BeaconLeft", role = "beacon_left" },
+	beacon_right = { name = "BeaconRight", role = "beacon_right" },
+}
 
 local BLINK = 1.4 -- Hz
 local TURN = 2 * math.pi
@@ -61,10 +86,31 @@ type State = {
 	radius: number,
 	spin: number, -- rad
 	blink: number, -- periods
+	meshed: boolean,
 }
 local states: { [Model]: State } = {}
+local meshes: { [number]: { MeshLoader.Template } } = {}
+local preloading = false
 
-local function letter(part: Part)
+-- Returns at once; the kinds arrive one after another. After the first failure the boxes stay.
+function TrafficBody.preload()
+	if preloading then
+		return
+	end
+	preloading = true
+	task.spawn(function()
+		for kind, data in VehicleKinds.KINDS do
+			local templates, problem = MeshLoader.load(data.id, TrafficBody.MESH_FOLDER)
+			if not templates then
+				print(`Traffic stays boxes from "{data.id}" on: {problem}`)
+				return
+			end
+			meshes[kind] = templates
+		end
+	end)
+end
+
+local function letter(part: BasePart)
 	for _, face in { Enum.NormalId.Left, Enum.NormalId.Right } do
 		local gui = Instance.new("SurfaceGui")
 		gui.Face = face
@@ -93,6 +139,54 @@ local function paintOf(colour: number): Color3
 	return rgb(value // 65536, value // 256 % 256, value % 256)
 end
 
+-- What a vehicle is made of: a piece of VehicleShapes, or a mesh in its place.
+type Spec = { piece: VehicleShapes.Piece, template: MeshLoader.Template? }
+
+local function specs(kind: number): { Spec }
+	local shape, templates = VehicleShapes.SHAPES[kind], meshes[kind]
+	local out: { Spec } = {}
+	if not templates then
+		for _, piece in shape do
+			table.insert(out, { piece = piece })
+		end
+		return out
+	end
+	local body = table.clone(shape[1])
+	body.hidden = true
+	table.insert(out, { piece = body })
+	for _, piece in shape do
+		if piece.role == "tire" then
+			table.insert(out, { piece = piece })
+		end
+	end
+	for _, template in templates do
+		local mesh = MESHES[template.entry.name]
+		local places: { vector } = {}
+		if mesh.role == "axle" then
+			-- One mesh of a pair of rims, on both axles
+			for _, piece in shape do
+				if piece.role == "axle" then
+					table.insert(places, piece.center + template.center)
+				end
+			end
+		else
+			places[1] = template.center
+		end
+		for _, center in places do
+			local piece: VehicleShapes.Piece = {
+				name = mesh.name,
+				role = mesh.role,
+				cylinder = false,
+				center = center,
+				size = vector.zero, -- of the mesh
+				hidden = false,
+			}
+			table.insert(out, { piece = piece, template = template })
+		end
+	end
+	return out
+end
+
 function TrafficBody.new(kind: number, colour: number): Model
 	kind = indexOf(kind)
 	local shape, data = VehicleShapes.SHAPES[kind], VehicleKinds.KINDS[kind]
@@ -102,18 +196,25 @@ function TrafficBody.new(kind: number, colour: number): Model
 	model:SetAttribute(TrafficBody.ATTRIBUTE_KIND, kind)
 	local painted: { BasePart }, lamps: { [string]: BasePart }, axles: { Axle } = {}, {}, {}
 	local paint = paintOf(colour)
-	local first: Part? = nil
+	local first: BasePart? = nil
 	local radius = 0.3
-	for _, piece in shape do
-		local part = Instance.new("Part")
+	for _, spec in specs(kind) do
+		local piece, template = spec.piece, spec.template
+		local part: BasePart
+		if template then
+			part = template.part:Clone()
+		else
+			local block = Instance.new("Part")
+			if piece.cylinder then
+				block.Shape = Enum.PartType.Cylinder
+			end
+			block.Size = Convert.studs(piece.size)
+			block.TopSurface = Enum.SurfaceType.Smooth
+			block.BottomSurface = Enum.SurfaceType.Smooth
+			part = block
+		end
 		local isBody = piece.role == "body"
 		part.Name = piece.name
-		if piece.cylinder then
-			part.Shape = Enum.PartType.Cylinder
-		end
-		part.Size = Convert.studs(piece.size)
-		part.TopSurface = Enum.SurfaceType.Smooth
-		part.BottomSurface = Enum.SurfaceType.Smooth
 		part.Anchored = true
 		part.CanCollide = isBody
 		part.CanQuery = isBody
@@ -164,7 +265,7 @@ function TrafficBody.new(kind: number, colour: number): Model
 	end
 	model.PrimaryPart = first
 	states[model] = {
-		body = first :: Part,
+		body = first :: BasePart,
 		painted = painted,
 		lamps = lamps,
 		shown = {},
@@ -172,10 +273,54 @@ function TrafficBody.new(kind: number, colour: number): Model
 		radius = radius,
 		spin = 0,
 		blink = 0,
+		meshed = meshes[kind] ~= nil,
 	}
 	model.Destroying:Connect(function()
 		states[model] = nil
 	end)
+	return model
+end
+
+-- A vehicle built of boxes whose meshes have arrived since: build it anew.
+function TrafficBody.stale(model: Model): boolean
+	local state = states[model]
+	local kind = model:GetAttribute(TrafficBody.ATTRIBUTE_KIND)
+	return state ~= nil and not state.meshed and meshes[kind :: number] ~= nil
+end
+
+--[[
+	Client only: the mesh shape of a wreck that the server made of boxes. The wreck keeps its parts and physics and is
+	merely not drawn here; the caller parents the result outside of it, moves it along with the body and destroys it.
+	nil while the meshes are not there.
+]]
+function TrafficBody.skin(wreck: Model): Model?
+	local kind = wreck:GetAttribute(TrafficBody.ATTRIBUTE_KIND)
+	if type(kind) ~= "number" or not meshes[kind] or not wreck.PrimaryPart then
+		return nil
+	end
+	local model = TrafficBody.new(kind, 1)
+	local paint = wreck:FindFirstChild("Hull") or wreck:FindFirstChild("Cab")
+	for _, part in model:GetChildren() do
+		if part:IsA("BasePart") then
+			part.CanCollide = false
+			part.CanQuery = false
+		end
+	end
+	local state = states[model]
+	if paint and paint:IsA("BasePart") then
+		for _, part in state.painted do
+			part.Color = paint.Color
+		end
+	end
+	states[model] = nil -- lamps and wheels of a wreck are not driven
+	for _, child in wreck:GetDescendants() do
+		if child:IsA("BasePart") then
+			child.LocalTransparencyModifier = 1
+		elseif child:IsA("SurfaceGui") then
+			child.Enabled = false
+		end
+	end
+	model:PivotTo(wreck.PrimaryPart.CFrame)
 	return model
 end
 

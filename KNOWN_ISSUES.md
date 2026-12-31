@@ -108,6 +108,11 @@ time of that are unknown. See `docs/world-design/streaming.md`.
 * Who drives off more than 3 s after green can meet a vehicle that already turns right. Braking avoids it.
 * Several player cars that wait in a queue at a green light for more than 8 s can be taken for parked cars and passed.
 * How much slower traffic drives in rain is a chosen value, not a measured one.
+* The mesh bodies of traffic and police have only been judged in an own renderer, never in the engine: shading, the
+  livery text on the mesh of the band, the mesh memory and the cost per frame are open. **NOT RUN IN STUDIO.**
+* Without EditableMesh (switched off, no memory, or no opaque mesh content) all traffic stays boxes.
+* A wreck keeps the boxes of the server for physics; each client draws the mesh shape over it. Until the meshes are
+  loaded the boxes are seen. The meshes are not dented.
 
 ## Kerbs
 

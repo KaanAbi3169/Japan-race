@@ -4,6 +4,8 @@
 	own car touches one, the copy becomes a loose body with real mass, so the crash happens here without waiting for the
 	server. The server then sends the wreck that everybody sees, and it takes the place of the copy.
 ]]
+local RunService = game:GetService("RunService")
+
 local Convert = require("@game/ReplicatedStorage/Redline/roblox/Convert")
 local Footprint = require("@game/ReplicatedStorage/Redline/shared/Footprint")
 local Protocol = require("@game/ReplicatedStorage/Redline/network/Protocol")
@@ -26,6 +28,9 @@ type Fields = {
 	_arriving: { [number]: Model }, -- wrecks whose parts are still on their way
 	_clearUntil: number,
 	_clearance: number, -- m around the own car without copies until then
+	_dressing: Folder,
+	_skins: { [Instance]: Model },
+	_follow: RBXScriptConnection?, -- only while there are skins
 	_pool: { [number]: { Model } }, -- by kind and colour
 }
 
@@ -59,6 +64,29 @@ local function hide(self: TrafficLoop, id: number)
 		table.insert(pool, shown.model)
 	else
 		shown.model:Destroy()
+	end
+end
+
+-- After physics and before drawing: the skins are where their wrecks are in this very frame.
+local function follow(self: TrafficLoop)
+	for wreck, skin in self._skins do
+		local root = (wreck :: Model).PrimaryPart
+		if root and skin:GetPivot() ~= root.CFrame then
+			skin:PivotTo(root.CFrame)
+		end
+	end
+end
+
+local function undress(self: TrafficLoop, wreck: Instance)
+	local skin = self._skins[wreck]
+	if not skin then
+		return
+	end
+	self._skins[wreck] = nil
+	skin:Destroy()
+	if self._follow and next(self._skins) == nil then
+		self._follow:Disconnect()
+		self._follow = nil
 	end
 end
 
@@ -109,9 +137,15 @@ function TrafficLoop.new(snapshots: UnreliableRemoteEvent, report: RemoteEvent):
 			_clearUntil = 0,
 			_clearance = 0,
 			_pool = {},
+			_skins = {},
 		} :: Fields,
 		TrafficLoop
 	)
+	TrafficBody.preload()
+	local dressing = Instance.new("Folder")
+	dressing.Name = "TrafficSkins" -- apart from the copies of moving traffic
+	dressing.Parent = workspace
+	self._dressing = dressing
 	snapshots.OnClientEvent:Connect(function(payload: unknown)
 		TrafficView.push(self._view, TrafficCodec.decode(payload))
 	end)
@@ -121,6 +155,7 @@ function TrafficLoop.new(snapshots: UnreliableRemoteEvent, report: RemoteEvent):
 			wreckArrived(self, wreck)
 		end)
 		wrecks.ChildRemoved:Connect(function(wreck)
+			undress(self, wreck)
 			local id = wreck:GetAttribute(Protocol.ATTRIBUTE_TRAFFIC)
 			if type(id) == "number" then
 				self._wrecks[id] = nil
@@ -167,6 +202,26 @@ function TrafficLoop.loose(self: TrafficLoop): { BasePart }
 	return out
 end
 
+-- The mesh shapes over the wrecks of the server, see TrafficBody.skin
+local function dress(self: TrafficLoop)
+	local wrecks = workspace:FindFirstChild(Protocol.TRAFFIC_FOLDER)
+	for _, wreck in if wrecks then wrecks:GetChildren() else {} do
+		if not (wreck:IsA("Model") and wreck.PrimaryPart) or self._skins[wreck] then
+			continue
+		end
+		local made = TrafficBody.skin(wreck)
+		if made then
+			made.Parent = self._dressing
+			self._skins[wreck] = made
+			if not self._follow then
+				self._follow = RunService.PreRender:Connect(function()
+					follow(self)
+				end)
+			end
+		end
+	end
+end
+
 --[[
 	Every frame before the physics step. root, size: the own car (width, height, length in m), nil while it is held.
 ]]
@@ -187,6 +242,7 @@ function TrafficLoop.update(
 	for id, wreck in self._arriving do
 		takeOver(self, id, wreck)
 	end
+	dress(self)
 	for id, struck in self._struck do
 		if now - struck.since > ANSWER then
 			struck.model:Destroy()
@@ -207,6 +263,7 @@ function TrafficLoop.update(
 			halfLength = size.z / 2,
 		}
 	end
+	local rebuilt = false -- at most one vehicle a frame changes from boxes to its meshes
 	for id, item in view.items do
 		if self._struck[id] or self._wrecks[id] then
 			continue
@@ -224,12 +281,20 @@ function TrafficLoop.update(
 		if shown and (shown.kind ~= item.kind or shown.colour ~= item.colour) then
 			hide(self, id)
 			shown = nil :: any
+		elseif shown and not rebuilt and TrafficBody.stale(shown.model) then
+			rebuilt = true
+			self._shown[id] = nil
+			shown.model:Destroy()
+			shown = nil :: any
 		end
 		if not shown then
 			local pool = self._pool[look(item.kind, item.colour)]
-			local model = if pool and #pool > 0
-				then table.remove(pool) :: Model
-				else TrafficBody.new(item.kind, item.colour)
+			local model = if pool and #pool > 0 then table.remove(pool) :: Model else nil
+			if model and TrafficBody.stale(model) then
+				model:Destroy()
+				model = nil
+			end
+			model = model or TrafficBody.new(item.kind, item.colour)
 			model.Parent = self._folder
 			local new: Shown = { model = model, kind = item.kind, colour = item.colour }
 			shown = new

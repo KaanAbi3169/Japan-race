@@ -342,7 +342,7 @@
 			"title": "Tsurugane Yoiyami RS",
 			"text": "Das erste ausgearbeitete Auto, eigenes Design ohne echte Marke. Fünf weitere Autos haben noch einfache Kastenformen.",
 			"state": "3D-Modell fertig",
-			"time": "2026-12-30T00:11:51Z"
+			"time": "2026-12-31T20:14:08Z"
 		},
 		{
 			"file": "car_rear.webp",
@@ -350,7 +350,7 @@
 			"title": "Yoiyami RS von hinten",
 			"text": "Rückleuchten, Flügel und vier Endrohre.",
 			"state": "3D-Modell fertig",
-			"time": "2026-12-30T00:11:51Z"
+			"time": "2026-12-31T20:14:08Z"
 		},
 		{
 			"file": "car_cockpit.webp",
@@ -358,7 +358,15 @@
 			"title": "Cockpit",
 			"text": "Einfacher Innenraum. Die ausgearbeitete Fassung kommt noch.",
 			"state": "Erste Fassung",
-			"time": "2026-12-30T00:11:51Z"
+			"time": "2026-12-31T20:14:08Z"
+		},
+		{
+			"file": "traffic_bodies.webp",
+			"area": "Autos",
+			"title": "Verkehrs- und Polizeiautos",
+			"text": "Sieben Arten: links die alten Kisten, daneben die neuen Karosserien von vorn und von hinten.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-31T20:14:08Z"
 		},
 		{
 			"file": "dent_front.webp",

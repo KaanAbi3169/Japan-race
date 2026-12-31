@@ -1,6 +1,7 @@
 --!nonstrict
 -- Parts of the traffic against the headless stand-in for the Roblox API; start with world_traffic_view.sh.
 -- NOT RUN IN STUDIO: it proves that the code runs and moves the right parts, not how they look.
+local MeshCodec = require("../src/roblox/MeshCodec")
 local Rig = require("./headless/Rig")
 local T = require("./support/T")
 
@@ -139,6 +140,234 @@ return function(place: any)
 				T.truthy(part.AssemblyRootPart == body, "one assembly")
 				T.truthy(part.CanCollide == (part.Name == "Tire" or part == body))
 			end
+			model:Destroy()
+		end
+	end)
+
+	T.test("meshes: boxes until they arrive, then the same body and tires and everything the boxes did", function()
+		local Body = load(client, "roblox/TrafficBody")
+		local early = {}
+		for kind in Kinds.KINDS do
+			early[kind] = Body.new(kind, 1)
+			T.truthy(not Body.stale(early[kind]))
+		end
+		Body.preload()
+		rig:run(8)
+		for kind, data in Kinds.KINDS do
+			T.truthy(Body.stale(early[kind]), `{data.id}: meshes have arrived`)
+			local model, boxes = Body.new(kind, 2), load(server, "roblox/TrafficBody").new(kind, 2)
+			local body, plain = model.PrimaryPart, boxes.PrimaryPart
+			T.truthy(not Body.stale(model))
+			T.equal(body.Transparency, 1)
+			T.truthy(body.Size == plain.Size and body.CFrame == plain.CFrame, "collision box")
+			T.equal(body.CustomPhysicalProperties.Density, plain.CustomPhysicalProperties.Density)
+			local count, solid, tires, rims, drawn = 0, 0, 0, 0, 0
+			for _, part in model:GetChildren() do
+				count += 1
+				solid += if part.CanCollide then 1 else 0
+				tires += if part.Name == "Tire" then 1 else 0
+				rims += if part.Name == "Axle" then 1 else 0
+				drawn += if part.ClassName == "MeshPart" then 1 else 0
+				T.truthy(part == body or part.Massless)
+				T.equal(part.CanQuery, part == body, `{data.id}: only the body is found by rays`)
+			end
+			-- Every mesh stands where its data says (the bus is stored at half size), the rims on both axles
+			local folder = "../src/roblox/traffic_meshes/" .. data.id
+			local manifest = require(folder)
+			local scale = manifest.scale or 1
+			local centre = require("../src/world/traffic/VehicleShapes").SHAPES[kind][1].center
+			local axles = {}
+			for _, piece in require("../src/world/traffic/VehicleShapes").SHAPES[kind] do
+				if piece.role == "axle" then
+					table.insert(axles, piece.center)
+				end
+			end
+			for _, entry in manifest.parts do
+				local chunks = {}
+				for i, name in entry.chunks do
+					chunks[i] = require(folder .. "/" .. name)
+				end
+				local geometry = MeshCodec.decode(entry, MeshCodec.base64(table.concat(chunks)))
+				local pivot = MeshCodec.pivot(entry)
+				local at = (pivot + (geometry.center - pivot)) * scale
+				local rim = entry.name == "wheel"
+				local name = if rim
+					then "Axle"
+					else ({ paint = "Hull" })[entry.name] or entry.name
+						:gsub("^%l", string.upper)
+						:gsub("_(%l)", string.upper)
+				local expected = {}
+				for _, offset in if rim then axles else { vector.zero } do
+					table.insert(expected, at + offset - centre)
+				end
+				local found = 0
+				for _, part in model:GetChildren() do
+					if part.Name == name then
+						found += 1
+						local close = false
+						for _, position in expected do
+							close = close or vector.magnitude(part.Position * STUD - position) < 0.01
+						end
+						T.truthy(close, `{data.id}: {name} stands at {part.Position * STUD}`)
+					end
+				end
+				T.equal(found, #expected, `{data.id}: {name}`)
+			end
+			T.truthy(count <= 17, `{data.id}: {count} parts`)
+			T.equal(solid, 1)
+			T.equal(tires, 4)
+			T.equal(rims, 2)
+			T.equal(drawn, count - 5)
+			for _, name in { "Hull", "Glass", "Dark", "Front", "Rear", "Left", "Right" } do
+				T.equal(named(model, name).ClassName, "MeshPart", `{data.id}: {name}`)
+			end
+			T.equal(boxes:FindFirstChild("Dark"), nil, "the server builds boxes")
+			-- A mesh stands where the data says: the bus is stored at half size
+			local hull = named(model, "Hull")
+			T.near(
+				hull.Size.z * STUD,
+				if data.id == "light_truck" then 1.52 else data.length,
+				0.35,
+				`{data.id}: length of the paint`
+			)
+			T.truthy(data.id == "light_truck" or math.abs(hull.Position.z * STUD) < 0.3)
+			model:Destroy()
+			boxes:Destroy()
+		end
+		local police = Body.new(Kinds.POLICE, 1)
+		T.truthy(named(police, "Band"):FindFirstChildOfClass("SurfaceGui"), "livery")
+		T.equal(named(police, "BeaconLeft").ClassName, "MeshPart")
+		police:Destroy()
+
+		local model = Body.new(2, 1)
+		Body.set(model, item(2, 1, { brake = true }), 0.1, true)
+		T.truthy(named(model, "Rear").Material == material.Neon and named(model, "Front").Material == material.Neon)
+		local hull = named(model, "Hull")
+		local before = hull.Color
+		Body.repaint(model, 4)
+		T.truthy(hull.Color ~= before)
+		local axle, start = named(model, "Axle"), named(model, "Axle").CFrame
+		Body.set(model, item(2, 1, { speed = 1 }), 0.3, false)
+		T.truthy(axle.CFrame ~= start, "the rims turn")
+		model:Destroy()
+	end)
+
+	T.test("meshes: a wreck of the server gets the shape on the client and keeps its physics", function()
+		local Body = load(client, "roblox/TrafficBody")
+		local wreck = load(server, "roblox/TrafficBody").new(Kinds.POLICE, 3)
+		wreck.Parent = server.workspace
+		load(server, "roblox/TrafficBody").release(wreck, vector.create(0, 0, -5))
+		local mass = wreck.PrimaryPart.AssemblyMass
+		local skin = Body.skin(wreck)
+		T.truthy(skin)
+		for _, part in skin:GetChildren() do
+			T.truthy(part.Anchored and not part.CanCollide and not part.CanQuery, part.Name)
+		end
+		T.truthy(named(skin, "Hull").Color == named(wreck, "Hull").Color)
+		for _, part in wreck:GetChildren() do
+			T.equal(part.LocalTransparencyModifier, 1, part.Name)
+			T.truthy(part.CanCollide == (part.Name == "Tire" or part == wreck.PrimaryPart))
+		end
+		T.equal(wreck.PrimaryPart.AssemblyMass, mass)
+		skin:Destroy()
+		wreck:Destroy()
+	end)
+
+	-- A client of its own with the loop of the traffic, whose meshes are still on the way
+	local function loopOn(name: string, userId: number, config: any, spoil: ((any) -> ())?): any
+		local peer = rig:join(name, userId, config).peer
+		if spoil then
+			spoil(peer)
+		end
+		local Loop = peer:require(peer.game, "@game/StarterPlayer/StarterPlayerScripts/RedlineClient/TrafficLoop")
+		local Protocol = load(peer, "network/Protocol")
+		local wrecks = peer.workspace:FindFirstChild(Protocol.TRAFFIC_FOLDER)
+		if not wrecks then
+			wrecks = peer.globals.Instance.new("Folder")
+			wrecks.Name = Protocol.TRAFFIC_FOLDER
+			wrecks.Parent = peer.workspace
+		end
+		local loop =
+			Loop.new(peer.globals.Instance.new("UnreliableRemoteEvent"), peer.globals.Instance.new("RemoteEvent"))
+		local View = load(peer, "world/traffic/TrafficView")
+		local time = 0
+		local function show(vehicles: { any })
+			time += 1
+			View.push(loop._view, { time = time, vehicles = vehicles })
+			loop:update(time + 0.5, 1 / 60, false, nil, vector.create(2, 1.4, 4.5), false)
+		end
+		return { peer = peer, loop = loop, wrecks = wrecks, Body = load(peer, "roblox/TrafficBody"), show = show }
+	end
+
+	T.test("loop: boxes while loading are rebuilt, pooled ones too", function()
+		local world = loopOn("loading", 300, { locale = "en-us" })
+		local loop = world.loop
+		local two = { item(2, 1), item(3, 1, { id = 2 }) }
+		world.show(two)
+		T.equal(loop._shown[1].model:FindFirstChild("Dark"), nil, "boxes")
+		local pooled = loop._shown[2].model
+		world.show({ two[1] })
+		T.equal(pooled.Parent, nil, "put aside")
+		rig:run(8)
+		world.show(two)
+		T.truthy(loop._shown[2].model:FindFirstChild("Dark"), "no boxes come out of the pool")
+		world.show(two)
+		for id = 1, 2 do
+			T.truthy(loop._shown[id].model:FindFirstChild("Dark"), `vehicle {id} is meshed`)
+		end
+		T.truthy(loop._shown[2].model ~= pooled)
+	end)
+
+	T.test("loop: after a mesh failure loading stops and the boxes are kept as they are", function()
+		local Kind = Kinds.KINDS[2].id
+		local world = loopOn("failure", 301, { locale = "en-us" }, function(peer)
+			peer.game:GetService("ReplicatedStorage").Redline.roblox.traffic_meshes[Kind]:Destroy()
+		end)
+		rig:run(8)
+		world.show({ item(3, 1) })
+		local model = world.loop._shown[1].model
+		T.equal(model:FindFirstChild("Dark"), nil, "nothing is loaded after the failure")
+		world.show({ item(3, 1) })
+		T.truthy(world.loop._shown[1].model == model, "and not built again")
+	end)
+
+	T.test("loop: the shape of a wreck is made, follows it between physics and drawing, and goes with it", function()
+		local world = loopOn("wrecks", 302, { locale = "en-us" })
+		local loop, peer = world.loop, world.peer
+		local wreck = world.Body.new(2, 1)
+		wreck:SetAttribute(load(peer, "network/Protocol").ATTRIBUTE_TRAFFIC, 9)
+		wreck.Parent = world.wrecks
+		rig:run(8)
+		T.equal(next(loop._skins), nil)
+		T.equal(loop._follow, nil, "no work without wrecks")
+		world.show({})
+		local skin = loop._skins[wreck]
+		T.truthy(skin and skin.Parent, "dressed")
+		for _ = 1, 3 do
+			world.show({}) -- before physics
+			wreck:PivotTo(wreck:GetPivot() + peer.globals.Vector3.new(0, 0, -20 / 60 / STUD)) -- physics
+			peer:phase("RunService", "PreRender", 1 / 60) -- drawing
+			T.truthy(vector.magnitude(skin:GetPivot().Position - wreck:GetPivot().Position) < 1e-4, "together")
+		end
+		local following = loop._follow
+		wreck.Parent = nil
+		rig:run(0.2)
+		T.equal(skin.Parent, nil, "destroyed")
+		T.equal(next(loop._skins), nil)
+		T.equal(loop._follow, nil)
+		T.truthy(following and not following.Connected, "disconnected")
+	end)
+
+	T.test("meshes: without EditableMesh the boxes stay", function()
+		for i, mode in { "refused", "budget", "live" } do
+			local other = rig:join(`boxes{i}`, 200 + i, { locale = "en-us", mesh = mode }).peer
+			local Body = load(other, "roblox/TrafficBody")
+			Body.preload()
+			rig:run(3)
+			local model = Body.new(1, 1)
+			T.equal(model:FindFirstChild("Dark"), nil, mode)
+			T.truthy(not Body.stale(model))
+			T.equal(other.meshes or 0, 0, `{mode}: no EditableMesh is kept`)
 			model:Destroy()
 		end
 	end)
