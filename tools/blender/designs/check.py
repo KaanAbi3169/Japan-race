@@ -95,16 +95,16 @@ def drawn_lift(d, cat):
     """How far the drawn wheels may rise above their place in the design: {"front": [(steering angle in rad, m)...], "rear": ...}.
 
     The physics lets a wheel travel up to its bump stop. The picture stops where the tire would come within 3 mm of the
-    folded edge of the opening, or within 8 mm of the painted sheet where it fits behind the edge. Camber is not drawn, so it is left out here.
+    folded edge of the opening (`EDGE_ROOM`: more where the sheet leans and the fold hangs down), or within 8 mm of the painted sheet where it fits behind the edge. Camber is not drawn, so it is left out here.
     """
     flat = {**cat, "frontCamber": 0, "frontCamberGain": 0, "rearCamber": 0, "rearCamberGain": 0}
-    out = {}
+    out, room = {}, getattr(d, "EDGE_ROOM", 0.003)
     for end in ("front", "rear"):
         if (d.ARCH_FRONT if end == "front" else d.ARCH_REAR) is None:
             continue  # open wheels
         rows = []
         for steer in np.linspace(0, cat["maxSteerAngle"], 5) if end == "front" else (0,):
-            free = lambda h: all(e >= 0.003 and q >= 0.008 for e, q in (tire_clearance(d, flat, end, a, h, FOLDED) for a in {-steer, steer}))
+            free = lambda h: all(e >= room and q >= 0.008 for e, q in (tire_clearance(d, flat, end, a, h, FOLDED) for a in {-steer, steer}))
             lo, hi = 0.0, cat[end + "Bump"]
             if free(hi):
                 lo = hi

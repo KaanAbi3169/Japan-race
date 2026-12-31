@@ -1,6 +1,6 @@
 # Ridgemark Saltpan 7.0
 
-2016, muscle class, front engine, rear drive. Numbers: `tools/blender/designs/ridgemark_saltpan_70.py`. State: design, not modelled.
+2016, muscle class, front engine, rear drive. Numbers: `tools/blender/designs/ridgemark_saltpan_70.py`. State: modelled, version 0.1.0, NOT RUN IN STUDIO.
 
 ![sheet](ridgemark_saltpan_70.webp)
 
@@ -61,13 +61,25 @@ Half width of the skin at height z, and its top on the centre line. The rounded 
 * Front: shadow gap 1.24 x 0.18 m, 6 cm deep, with one thin bar and **no lamp in it**. Outside it, 110 mm away, each lamp has its own upright metal box of 100 x 220 mm, 20 mm proud of the front, held by four visible bolts. White lens 72 x 122 mm above, amber 72 x 35 mm below.
 * Below: plain bumper face with a slot and two square tow openings.
 * Rear: upright blocks 100 x 275 mm, z 0.690 to 0.965, beside the framed panel: red, amber, white from top to bottom.
-* Mirrors: large, upright, black arm. Handles: long black bars under the rail. Two stake pockets per side in the rail. Exhaust: one 92 mm pipe per side.
+* Mirrors: large, upright, black arm. Handles: long black bars under the rail. Two stake pockets per side in the rail. Exhaust: one 92 mm pipe per side, below the black skirt.
 
 **Wheel.** Five short thick arms, 6 visible nuts, bright rim edge. Rim 459 mm, tall tire wall.
 
 **Colours.** Dry Lake Ochre `#B9772E`, Barn Blue `#2E4A66`, Primer Black `#25272A`. The first is the default.
 
 **Plate.** `REDLINE 330 / SP 70-16`, 330 x 165 mm, invented series.
+
+## Changed while modelling
+
+The numbers in the `.py` file are the current ones. Changed against the first sheet:
+
+* Exhaust 22 mm higher (z 0.342) and the black skirt raised to z 0.398: the pipes went through the painted bumper. The rear plate moved up 23 mm with it.
+* Fuel filler: a flap behind the rear wheel (y -1.69 to -1.805, z 0.784 to 0.860). On the rail above the wheel it lay across the edge of the wheel opening.
+* The framed field of the tailgate is pressed in by 10 mm and belongs to the skin. It is part of `trunk`.
+* The swelling around the wheel openings runs out over 75 mm instead of 55, else its highlight was jagged.
+* Upper corners of the windscreen rounder; screens and lid level on the centre line, no peak.
+* The thin bar in the front gap is chrome, the tow openings are dark openings with a hook.
+* Rear bench for two, which the sheet did not mention.
 
 ## Interior
 

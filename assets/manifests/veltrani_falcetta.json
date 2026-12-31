@@ -1,0 +1,616 @@
+{
+ "id": "veltrani_falcetta",
+ "name": "Veltrani Falcetta",
+ "version": "0.1.0",
+ "status": "work in progress, not accepted; NOT RUN IN STUDIO",
+ "author": "REDLINE: JAPAN automotive design agent (procedural model, tools/blender)",
+ "rights": "Original work generated for this project. Fictional brand and design; no third-party meshes, textures or logos.",
+ "generator": {
+  "script": "tools/blender/build.py",
+  "blender": "5.3.1",
+  "numpy": "2.5.5"
+ },
+ "frame": "x right, y up, -z forward, metres, origin on the ground midway between the axles",
+ "spec": {
+  "wheelbase": 2.65,
+  "track_front": 1.67,
+  "track_rear": 1.63,
+  "tire_front": [
+   0.336,
+   0.245
+  ],
+  "tire_rear": [
+   0.352,
+   0.315
+  ],
+  "length": 4.52,
+  "width": 1.95,
+  "height": 1.16
+ },
+ "lods": [
+  {
+   "level": 0,
+   "file": "assets/exported/veltrani_falcetta_LOD0.glb",
+   "parts": 83,
+   "triangles": 78148,
+   "vertices": 61830,
+   "largest_part_triangles": 13552,
+   "body_dimensions_m": {
+    "length": 4.5187,
+    "width": 1.9431,
+    "height": 1.1607
+   },
+   "overall_dimensions_m": {
+    "length": 4.5289,
+    "width": 2.1696,
+    "height": 1.1607
+   }
+  },
+  {
+   "level": 1,
+   "file": "assets/exported/veltrani_falcetta_LOD1.glb",
+   "parts": 35,
+   "triangles": 27127,
+   "vertices": 24788,
+   "largest_part_triangles": 5713,
+   "body_dimensions_m": {
+    "length": 4.5177,
+    "width": 1.9433,
+    "height": 1.1608
+   },
+   "overall_dimensions_m": {
+    "length": 4.5275,
+    "width": 2.168,
+    "height": 1.1608
+   }
+  },
+  {
+   "level": 2,
+   "file": "assets/exported/veltrani_falcetta_LOD2.glb",
+   "parts": 23,
+   "triangles": 7145,
+   "vertices": 6207,
+   "largest_part_triangles": 2270,
+   "body_dimensions_m": {
+    "length": 4.5185,
+    "width": 1.9431,
+    "height": 1.1605
+   },
+   "overall_dimensions_m": {
+    "length": 4.5275,
+    "width": 2.1677,
+    "height": 1.1605
+   }
+  }
+ ],
+ "runtime": {
+  "lod": 1,
+  "modules": "src/roblox/meshes/veltrani_falcetta",
+  "parts": 29,
+  "stored_triangles": 25131,
+  "stored_vertices": 22791,
+  "drawn_triangles_four_wheels": 27127,
+  "base64_characters": 596120,
+  "note": "wheel_front_* and wheel_rear_* are one shared right-hand wheel per axle around its hub"
+ },
+ "wheel_positions": {
+  "FL": [
+   -0.835,
+   0.336,
+   -1.325
+  ],
+  "FR": [
+   0.835,
+   0.336,
+   -1.325
+  ],
+  "RL": [
+   -0.815,
+   0.352,
+   1.325
+  ],
+  "RR": [
+   0.815,
+   0.352,
+   1.325
+  ]
+ },
+ "pivots": {
+  "door_R": [
+   0.86,
+   0.5,
+   -0.74
+  ],
+  "door_L": [
+   -0.86,
+   0.5,
+   -0.74
+  ],
+  "hood": [
+   0.0,
+   0.7,
+   -1.165
+  ],
+  "trunk": [
+   0.0,
+   1.11,
+   0.71
+  ],
+  "bumper_front": [
+   0.0,
+   0.3,
+   -2.0
+  ],
+  "bumper_rear": [
+   0.0,
+   0.4,
+   1.9
+  ],
+  "steering_wheel": [
+   0.35,
+   0.66,
+   -0.35
+  ]
+ },
+ "steering_axis": [
+  0,
+  0.342,
+  0.9397
+ ],
+ "driver": {
+  "side": "right",
+  "eye": [
+   0.35,
+   0.905,
+   0.25
+  ]
+ },
+ "collision": {
+  "type": "compound",
+  "shapes": [
+   {
+    "name": "nose",
+    "type": "convex_hull",
+    "vertices": [
+     [
+      -0.41,
+      0.13,
+      -2.225
+     ],
+     [
+      0.41,
+      0.13,
+      -2.225
+     ],
+     [
+      -0.41,
+      0.406,
+      -2.225
+     ],
+     [
+      0.41,
+      0.406,
+      -2.225
+     ],
+     [
+      -0.944,
+      0.13,
+      -1.717
+     ],
+     [
+      0.944,
+      0.13,
+      -1.717
+     ],
+     [
+      -0.944,
+      0.614,
+      -1.717
+     ],
+     [
+      0.944,
+      0.614,
+      -1.717
+     ]
+    ]
+   },
+   {
+    "name": "front",
+    "type": "convex_hull",
+    "vertices": [
+     [
+      -0.582,
+      0.13,
+      -1.717
+     ],
+     [
+      0.582,
+      0.13,
+      -1.717
+     ],
+     [
+      -0.582,
+      0.614,
+      -1.717
+     ],
+     [
+      0.582,
+      0.614,
+      -1.717
+     ],
+     [
+      -0.582,
+      0.13,
+      -0.933
+     ],
+     [
+      0.582,
+      0.13,
+      -0.933
+     ],
+     [
+      -0.582,
+      0.705,
+      -0.933
+     ],
+     [
+      0.582,
+      0.705,
+      -0.933
+     ]
+    ]
+   },
+   {
+    "name": "front_wings",
+    "type": "convex_hull",
+    "vertices": [
+     [
+      -0.93,
+      0.757,
+      -1.717
+     ],
+     [
+      0.93,
+      0.757,
+      -1.717
+     ],
+     [
+      -0.93,
+      0.663,
+      -1.717
+     ],
+     [
+      0.93,
+      0.663,
+      -1.717
+     ],
+     [
+      -0.945,
+      0.757,
+      -0.933
+     ],
+     [
+      0.945,
+      0.757,
+      -0.933
+     ],
+     [
+      -0.945,
+      0.705,
+      -0.933
+     ],
+     [
+      0.945,
+      0.705,
+      -0.933
+     ]
+    ]
+   },
+   {
+    "name": "centre",
+    "type": "convex_hull",
+    "vertices": [
+     [
+      -0.945,
+      0.13,
+      -0.933
+     ],
+     [
+      0.945,
+      0.13,
+      -0.933
+     ],
+     [
+      -0.945,
+      0.705,
+      -0.933
+     ],
+     [
+      0.945,
+      0.705,
+      -0.933
+     ],
+     [
+      -0.947,
+      0.13,
+      0.927
+     ],
+     [
+      0.947,
+      0.13,
+      0.927
+     ],
+     [
+      -0.947,
+      0.705,
+      0.927
+     ],
+     [
+      0.947,
+      0.705,
+      0.927
+     ]
+    ]
+   },
+   {
+    "name": "rear",
+    "type": "convex_hull",
+    "vertices": [
+     [
+      -0.582,
+      0.13,
+      0.927
+     ],
+     [
+      0.582,
+      0.13,
+      0.927
+     ],
+     [
+      -0.582,
+      0.705,
+      0.927
+     ],
+     [
+      0.582,
+      0.705,
+      0.927
+     ],
+     [
+      -0.582,
+      0.13,
+      1.723
+     ],
+     [
+      0.582,
+      0.13,
+      1.723
+     ],
+     [
+      -0.582,
+      0.705,
+      1.723
+     ],
+     [
+      0.582,
+      0.705,
+      1.723
+     ]
+    ]
+   },
+   {
+    "name": "rear_wings",
+    "type": "convex_hull",
+    "vertices": [
+     [
+      -0.947,
+      0.777,
+      0.927
+     ],
+     [
+      0.947,
+      0.777,
+      0.927
+     ],
+     [
+      -0.947,
+      0.705,
+      0.927
+     ],
+     [
+      0.947,
+      0.705,
+      0.927
+     ],
+     [
+      -0.948,
+      0.777,
+      1.723
+     ],
+     [
+      0.948,
+      0.777,
+      1.723
+     ],
+     [
+      -0.948,
+      0.705,
+      1.723
+     ],
+     [
+      0.948,
+      0.705,
+      1.723
+     ]
+    ]
+   },
+   {
+    "name": "tail",
+    "type": "convex_hull",
+    "vertices": [
+     [
+      -0.953,
+      0.18,
+      1.723
+     ],
+     [
+      0.953,
+      0.18,
+      1.723
+     ],
+     [
+      -0.953,
+      0.705,
+      1.723
+     ],
+     [
+      0.953,
+      0.705,
+      1.723
+     ],
+     [
+      -0.186,
+      0.23,
+      2.055
+     ],
+     [
+      0.186,
+      0.23,
+      2.055
+     ],
+     [
+      -0.186,
+      0.705,
+      2.055
+     ],
+     [
+      0.186,
+      0.705,
+      2.055
+     ]
+    ]
+   },
+   {
+    "name": "cabin",
+    "type": "convex_hull",
+    "vertices": [
+     [
+      -0.78,
+      0.695,
+      -1.071
+     ],
+     [
+      0.78,
+      0.695,
+      -1.071
+     ],
+     [
+      -0.6,
+      0.735,
+      -1.071
+     ],
+     [
+      0.6,
+      0.735,
+      -1.071
+     ],
+     [
+      -0.78,
+      0.695,
+      -0.136
+     ],
+     [
+      0.78,
+      0.695,
+      -0.136
+     ],
+     [
+      -0.52,
+      1.11,
+      -0.136
+     ],
+     [
+      0.52,
+      1.11,
+      -0.136
+     ],
+     [
+      -0.78,
+      0.695,
+      0.854
+     ],
+     [
+      0.78,
+      0.695,
+      0.854
+     ],
+     [
+      -0.52,
+      1.11,
+      0.854
+     ],
+     [
+      0.52,
+      1.11,
+      0.854
+     ],
+     [
+      -0.78,
+      0.695,
+      2.174
+     ],
+     [
+      0.78,
+      0.695,
+      2.174
+     ],
+     [
+      -0.52,
+      0.735,
+      2.174
+     ],
+     [
+      0.52,
+      0.735,
+      2.174
+     ]
+    ]
+   }
+  ]
+ },
+ "sha256": {
+  "assets/exported/veltrani_falcetta_LOD0.glb": "137927fd06ce16c8963fde65b32019e6901895220e401a7033639781fba41c6f",
+  "assets/exported/veltrani_falcetta_LOD1.glb": "7b667e38e91796d01520fd72250aa0a7782b1731901fd8f7c7c42e52fd24bd64",
+  "assets/exported/veltrani_falcetta_LOD2.glb": "9372621d2c8ad16af00c4372c430c9ecc26cbdd482ea463fb9986cff83a98278",
+  "src/roblox/meshes/veltrani_falcetta/body_1.luau": "8bcca0003983c7fb69eae8adceb1a02132e6c9af646eba78ef50f576b5cd41c9",
+  "src/roblox/meshes/veltrani_falcetta/bumper_front_1.luau": "2243713e1ad7ae7c05dbab29758cf8f344509688fd0448baea0a23f4881dff6e",
+  "src/roblox/meshes/veltrani_falcetta/bumper_rear_1.luau": "4428b608a1194dc139bf9facab43b459bb4882f3e0ef8b72a51cb29a9a27ac86",
+  "src/roblox/meshes/veltrani_falcetta/caliper_FL_1.luau": "4b3c56e4241b1dbca2cd65a8d3c32fb1a619ac25536769cee6625a0caf5a5c62",
+  "src/roblox/meshes/veltrani_falcetta/caliper_FR_1.luau": "30192d49b9c9fed1f16c143fe33f8a5930838bf6087609002bc2d2b5f15bce1c",
+  "src/roblox/meshes/veltrani_falcetta/caliper_RL_1.luau": "bff612474635c09d8719d213eadcf835576cde6db2a3b37cf8d23c1ef1a73682",
+  "src/roblox/meshes/veltrani_falcetta/caliper_RR_1.luau": "2884cfe7d76739816282e42db2b07a71d053d3c8ae05c21cec98ccd58e76dd3f",
+  "src/roblox/meshes/veltrani_falcetta/chrome_1.luau": "c2e6201c2de03b3a8ea055fedc114bd3483dea2a1f17b4d1b0e493d0274f0cc2",
+  "src/roblox/meshes/veltrani_falcetta/door_L_1.luau": "82a063fa3b0c061871c02d898189609158312ee1245188a812d0d13dbd220a10",
+  "src/roblox/meshes/veltrani_falcetta/door_R_1.luau": "b7602e128ebaca79899b27a9943beab84c436be24b4fdf3e2c6ab00ac82af7fd",
+  "src/roblox/meshes/veltrani_falcetta/glass_1.luau": "d555855e806a4a4351800baf5e21c756f56ad37b239ad53cf4768f3c5ca32983",
+  "src/roblox/meshes/veltrani_falcetta/hood_1.luau": "f3ffe89999e3a2c7ace9f58e555fa248977cd98672f8c216315ab69aeee528a6",
+  "src/roblox/meshes/veltrani_falcetta/init.luau": "d70008b4a953fd17c8c6ed09afea21dc5ff4d7b0d408b369a264cc166240c738",
+  "src/roblox/meshes/veltrani_falcetta/interior_1.luau": "d9cc243e733d99b0f8c72e65c614dfbf5f8b1168bd1b62f137b4bfd32771d473",
+  "src/roblox/meshes/veltrani_falcetta/interior_accent_1.luau": "0ddc1b01f0a85000ca23ee08a527084d628fc76f7131d6621699ddc24897ab7c",
+  "src/roblox/meshes/veltrani_falcetta/light_front_1.luau": "52a64d9ec5ea8381da2672a5c630505498e1e7a37a2f0393ecc16d18252149a1",
+  "src/roblox/meshes/veltrani_falcetta/light_indicator_1.luau": "67d550c11dbdad88340eb52dbf38da669f6da4272d672bcc6d19a0698979ce1f",
+  "src/roblox/meshes/veltrani_falcetta/light_rear_1.luau": "e4f63b6683450d03d304fa26848f02318ce353ebc7a0768d1d00481d90eaa8b4",
+  "src/roblox/meshes/veltrani_falcetta/metal_1.luau": "a9ac9d810be762184741283d4cbee00a8bdee2ba8eabe548e8d5169f51633567",
+  "src/roblox/meshes/veltrani_falcetta/plates_1.luau": "3d69cd299f6eb6bca820255c6ecdfc033c3303dc5cbdf9fdfdb18064d51cfffa",
+  "src/roblox/meshes/veltrani_falcetta/seats_1.luau": "ea66f49043ad5b408b8f74af0a6ffa60108b6eb3fef53b8d901ad6c35f92da2d",
+  "src/roblox/meshes/veltrani_falcetta/steering_wheel_1.luau": "511c634b177a6f912427bfbf7ddc886f15787a5bad8f2ca1e19fd3c18f5d0be7",
+  "src/roblox/meshes/veltrani_falcetta/trim_1.luau": "8780b9b3a7fa2b32d70e6b5aba7b102333de96072d18dc3e64ef8dcc7bb1ec42",
+  "src/roblox/meshes/veltrani_falcetta/trunk_1.luau": "3baecdfc452f1c2deef1276f68dc712a2d630969c50914e724ce802a4f58adcf",
+  "src/roblox/meshes/veltrani_falcetta/wheel_front_disc_1.luau": "0faeeba4cc67266e4437bc6ddfbbdd1e619bb51afd8a5fb76ab5c8d74c4fbd1e",
+  "src/roblox/meshes/veltrani_falcetta/wheel_front_rim_1.luau": "64e7a743cb38fed8e6c0b64a2a4e424f9ce0c916b54efe53c8ca7ef8b0035607",
+  "src/roblox/meshes/veltrani_falcetta/wheel_front_tire_1.luau": "1c9b2dd2411132624fdf5a43f2dae84eeec340bfd52347fa63a09bd3e86d912f",
+  "src/roblox/meshes/veltrani_falcetta/wheel_rear_disc_1.luau": "037cd561dd683a596396c25d6c559f6bca3d6170d9277aa9441feacac8d5ce63",
+  "src/roblox/meshes/veltrani_falcetta/wheel_rear_rim_1.luau": "b40a2249dc9c488578a51182c6b5f08d961cf38149b70612bfcfd08c881a51c8",
+  "src/roblox/meshes/veltrani_falcetta/wheel_rear_tire_1.luau": "14e5d66d3be21f06873315fdce35b285a032d6cc2ea9445fb9ad73f6073f8e1b"
+ }
+}

@@ -143,7 +143,19 @@ time of that are unknown. See `docs/world-design/streaming.md`.
 * Tomari, Markgraf, Hiyori: from inside, the rubber around the windows is see-through, a pane looks 10 to 24 mm larger than from outside.
 * Tomari: the upper shut line of the tail door still meets in a slight peak on the centre line; the glass below it is level now.
 * Markgraf, distant model (LOD2, not used by the loader yet): an open slit of 3.1 cm2 in all is left.
-* Hiyori, LOD1: the brown panel of the door cards is sunk into the card, so brown triangles show in the cockpit view.
+* Hiyori, LOD1: the brown panel of the door cards was sunk into the card. The generator follows the card now; about two thirds of the panel lie free (1 039 of 1 567 cm2 seen
+  square on from the cabin, 135 before), the rest is still behind the card or its armrest. Markgraf, same place: 120 of 227 cm2, 4 before.
+* Saltpan, Falcetta, LOD1: the rubber around the windows is see-through from inside too. Highlights along the Falcetta's rear shoulder and lower door ripple slightly, and the seam
+  between boot lid and rear pillar of the Saltpan looks a little wider than at LOD0.
+* Falcetta: the drawn front wheel stops 17 mm, the rear 34 mm before the bump stop of the physics (`EDGE_ROOM`). The three lamp barbs are lit surfaces in the preview only; whether
+  they can be told apart at night in the game is not checked.
+* Falcetta: from straight ahead a barb (lamp and indicator together) measures 28 to 39 mm in an upright cut through its middle, but only 10 to 25 mm over the third nearest the
+  middle of the car, where it runs out. LOD1: 25 to 30 mm in the middle of the upper two.
+* Saltpan, LOD0 only: the exhaust pipe under the floor runs into the rear cover and does not meet the tail pipes.
+* Falcetta, LOD0 and LOD1, to be fixed with the next body: a slit of 3 to 6 mm, about 25 cm tall, lets daylight into the foot well at x 0.52 on both sides, y 0.915 to 0.95, z 0.29 to
+  0.55, and a hole of about 15 x 40 mm below it (z 0.26 to 0.30). The validator misses it because it is narrower than its 0.7 degree tolerance.
+* Saltpan, LOD1: slit of up to 9 mm between the roof edge and the window rubber near (0.6, 0.27, 1.29).
+* Validator: a hole within 30 mm of the edge of a wheel opening is not reported. `BLACK_DEPTH` of the Saltpan (66 mm) applies to all its black trim, not only to the gap in the nose.
 * Markgraf, LOD1: a tiny slit at the rear window corner near (0.62, -1.93, 1.10), under one pixel wide from 3 m, not seen from the chase view.
 * Tomari, Markgraf, Hiyori, LOD1: at full lock and full droop a front wheel overlaps the hidden underbody trim by 18 to 37 mm; Hiyori rear at full bump the cabin sheet by up to 25 mm.
 * Generator, not yet tried on a finished car: a car without wheel arches (Isoshigi).

@@ -1,6 +1,6 @@
 # Vehicle asset pipeline
 
-Status: Tsurugane Yoiyami RS (hero) and three cars of the shared generator, Kobune Hiyori 1600, Kobune Tomari 1.2 and Kaltenrode Markgraf V8, all version 0.1.0. NOT RUN IN STUDIO.
+Status: Tsurugane Yoiyami RS (hero) and five cars of the shared generator, Kobune Hiyori 1600, Kobune Tomari 1.2, Kaltenrode Markgraf V8, Ridgemark Saltpan 7.0 and Veltrani Falcetta, all version 0.1.0. NOT RUN IN STUDIO.
 
 ## Commands
 
@@ -77,14 +77,18 @@ Read this section, the design sheet of the car and `designs/kobune_hiyori_1600.p
 | `LODS` | mesh spacing per level. Flat cars take more, round ones less |
 | `GROOVES`, `LAMP_DEPTH`, `PLATE_TEXT` | dark lines in a lamp, depth of the headlamp, two lines of invented text |
 | `LAMP_STYLES`, `LAMP_MARGIN`, `COVERED`, `SLOTS` | another make of a lamp (`lantern`, `recessed`, `tail_lamp`); how close a small lamp may come to the edge of the big one before the strip between them is dropped; clear pane over a dark opening; blades and depth of an opening |
-| `CABIN` | belt and floor height, dashboard shelf, instrument box, dials, steering wheel, seats, bench (leave out for two-seaters), tunnel, gear lever. `dash`, `seats`, `cards` choose from `cabin_styles.py`, `rear_seats` replaces the bench by two seats |
+| `CABIN` | belt and floor height, dashboard shelf, instrument box, dials, steering wheel, seats, bench (leave out for two-seaters), tunnel, gear lever. `dash`, `seats`, `cards` choose from `cabin_styles.py`, `rear_seats` replaces the bench by two seats. Without a bench `back` is the y where floor and tunnel end, `visors` the place and width of the sun visors; `wheel.flat` cuts the steering wheel below the hub |
+| `LINED` | y where the lining of the roof ends at the tail; without it the lining stops behind the seats |
+| `BLACK_DEPTH` | how deep the hole check lets a black opening be, 0.035 m without it. Only for a depth the sheet asks for (Saltpan: front gap 6 cm) |
+| `EDGE_ROOM` | room between the drawn tire and the edge of its opening at full bump, 0.003 m without it. More where the sheet leans and its fold hangs into the opening (Falcetta, wing crests) |
+| `TRAY`, `STRUTS` | half width of the covers beside the front wheels; how far foot and head of the suspension struts stand inside the hub. For cars whose wheels touch them at full lock |
 | `GAME_COLORS` | colours of this car in the game; `paint` is the first entry of `COLORS` |
 
 2. **What the generator does with a feature** follows from its kind and name: `gap` = painted panel (`*_R` is mirrored to `*_L`, everything else crosses the
    centre line); `bumper_*` of kind `black_trim` = black bumper as its own part; other `black_trim` = opening with a dark back and a blade; `handle*` = pull flap
    on the nearest door; `light_front` = deep lamp with frame, bowl and two lenses; `light_rear` = block with the lamps drawn inside it cut out; `chrome` = raised mark;
    `glass` with a closed outline = side window, open from centre to centre = screen. A name drawn in two views is one part: closed outlines are united, open ones
-   joined end to end, both starting at the centre line. `paint` with `handle*` = flush handle, a panel of its own in the door; `chrome` drawn from the centre line = bar across an opening.
+   joined end to end, both starting at the centre line. `paint` with `handle*` = flush handle, a panel of its own in the door; `chrome` drawn from the centre line = bar across an opening. `flap` = cut out of the body, the lid comes from `EXTRA`.
 3. **Special shapes** (wing, scoop, other lamps): a small module with `extra(cutter, lod)` that returns `{part name: (material, pivot, mesh)}`; name it in
    the design as `EXTRA = "module"`. A part of the same name replaces the generated one, `None` removes it. No branches by car id in the shared files.
    `cutter` offers `flat`, `cut`, `at`, `lift` and the design as `cutter.d`. `extra` runs **after** the shared steps, so it cannot replace a step that
@@ -134,16 +138,25 @@ Read this section, the design sheet of the car and `designs/kobune_hiyori_1600.p
 * A liner is widest at the height of the wheel's middle and draws back below. Floors and sills reach under it by `liner_foot`.
 * The lining keeps every triangle that reaches above belt and shelf. The old rule (lowest corner within 5 cm of the belt) left teeth with daylight between
   them, and any new row in `ROWS` or `FOLDS` moved the teeth.
+* **Steep hollows** (inner side of the Falcetta's wing crests): the rays that find the skin pass over the hollow and the shading tears. `SKIN.TILT` sets how steep they are.
+* **Steps in the skin** (lamp boxes of the Saltpan): keep them out of `BASE_SKIN` and build them in `EXTRA`, or the sheet tears at each step.
+* Meshes that `EXTRA` returns after `.both()` must not be mirrored again: every triangle is there twice then, and `Mesh.clean` deletes both.
+* A car lower than 12 cm at the sill: the wheel opening goes through the lower edge by itself. It once left a strip of paint across each wheel.
+* **Mid engine** (`falcetta.py`): bulkhead with a window, tub and engine are parts of `EXTRA`; the engine stands where `data/vehicles` puts it, there is no bench. The bay
+  has walls of its own, else one looks through the pane into the wheel liners.
+* A flat accent on a door card sinks into the coarse card of LOD1. `cabin_styles.card_plate` follows the card and stands clear of it.
 * Not tried yet: the Isoshigi has no front wheel opening and no roof and needs `SPECIAL`.
 
 ## Wheels and openings
 
 The physics lets a wheel travel to its bump stop. On the hero that is 90 mm and put the front tire 48 mm beyond the wheel opening. `designs/check.py: drawn_lift()`
 measures per steering angle how far the tire may rise before it comes within 3 mm of the folded edge of the opening, or within 8 mm of the sheet where it fits behind that edge;
-the build writes the table as `wheelRoom` into `init.luau` and `CarModel` draws no more than that. Physics, loads and sound are untouched. Hero, front: 40 to 42 mm. Hiyori, front: 82 mm straight ahead, 68 mm at full lock. Tomari, front: 67 and 62 mm. Markgraf, front: 48 to 50 mm.
+the build writes the table as `wheelRoom` into `init.luau` and `CarModel` draws no more than that. Physics, loads and sound are untouched. Hero, front: 40 to 42 mm. Hiyori, front: 82 mm straight ahead, 68 mm at full lock. Tomari, front: 67 and 62 mm. Markgraf, front: 48 to 50 mm. Saltpan, front: 73 mm. Falcetta, front: 51 to 52 mm, rear 38 mm.
 
 The inner wall of a front liner leaves room for 40 degrees of lock, the largest in the catalogue. Measured on LOD0 over all rows of `wheelRoom`, both ends of
 the lift: the tires of the Tomari touch nothing (at LOD1, with its coarser liner, the rear ones graze the liner at full bump). Those of the Markgraf touch only the hidden suspension struts (`chassis_metal`, LOD0 only) at full lock.
+Saltpan and Falcetta touch nothing, at both levels, at rest, over the whole lock, at full bump and at full droop. Smallest gaps: Saltpan 4 mm (wheel opening at full bump) and 10 mm (struts,
+lock and droop); Falcetta 3 mm (front opening at full bump) and 7 mm (lower corner of the rear bumper at full droop).
 Those of the Hiyori touch the top of the liners at full bump, front and rear, and there the foot of the rear side trim. `drawn_lift()` only looks at what is
 visible from outside, the edge of the opening and the painted sheet.
 
@@ -165,9 +178,11 @@ visible from outside, the edge of the opening and the painted sheet.
 | Car | LOD0 | LOD1 drawn | LOD1 stored | LOD2 | Modules |
 |---|---|---|---|---|---|
 | Tsurugane Yoiyami RS | 88 607 | 31 514 | 26 894 | 6 856 | 619 KiB |
-| Kobune Hiyori 1600 | 78 828 | 26 798 | 23 510 | 7 160 | 515 KiB |
+| Kobune Hiyori 1600 | 78 908 | 26 878 | 23 590 | 7 160 | 518 KiB |
 | Kobune Tomari 1.2 | 74 906 | 23 286 | 20 238 | 6 442 | 474 KiB |
 | Kaltenrode Markgraf V8 | 78 475 | 25 843 | 23 367 | 7 820 | 563 KiB |
+| Ridgemark Saltpan 7.0 | 85 408 | 30 322 | 28 122 | 7 064 | 632 KiB |
+| Veltrani Falcetta | 78 148 | 27 127 | 25 131 | 7 145 | 588 KiB |
 
 The validator allows 25 MB in `assets/` for one car and 60 MB for all.
 

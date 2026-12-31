@@ -1240,7 +1240,9 @@
     "tools/blender/build.py",
     "assets/manifests/kobune_hiyori_1600.json",
     "assets/manifests/kobune_tomari.json",
-    "assets/manifests/kaltenrode_markgraf_v8.json"
+    "assets/manifests/kaltenrode_markgraf_v8.json",
+    "assets/manifests/ridgemark_saltpan_70.json",
+    "assets/manifests/veltrani_falcetta.json"
    ],
    "blocker": null,
    "acceptedBy": null

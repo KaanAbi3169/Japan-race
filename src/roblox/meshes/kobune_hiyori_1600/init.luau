@@ -187,8 +187,8 @@ return {
 			name = "interior_accent",
 			material = "interior_accent",
 			pivot = { x = 0, y = 0, z = 0 },
-			vertices = 120,
-			triangles = 96,
+			vertices = 232,
+			triangles = 176,
 			chunks = { "interior_accent_1" },
 		},
 		{

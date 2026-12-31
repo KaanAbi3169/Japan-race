@@ -315,5 +315,6 @@ def free(design, p):
     out = z < low + 0.03
     for arch, wy, size in ((design.ARCH_FRONT, design.AXLE, design.TIRE_FRONT), (design.ARCH_REAR, -design.AXLE, design.TIRE_REAR)):
         za, a, b = arch[:3] if arch else (size[0], size[0] + 0.12, size[0] + 0.12)
-        out |= ((y - wy) / (a + 0.03)) ** 2 + (np.maximum(z - za, 0) / (b + 0.03)) ** 2 < 1
+        n = arch[3] if arch else 2.0  # the corners of a squarer opening belong to it as well
+        out |= (np.abs(y - wy) / (a + 0.03)) ** n + (np.maximum(z - za, 0) / (b + 0.03)) ** n < 1
     return out

@@ -1,0 +1,616 @@
+{
+ "id": "ridgemark_saltpan_70",
+ "name": "Ridgemark Saltpan 7.0",
+ "version": "0.1.0",
+ "status": "work in progress, not accepted; NOT RUN IN STUDIO",
+ "author": "REDLINE: JAPAN automotive design agent (procedural model, tools/blender)",
+ "rights": "Original work generated for this project. Fictional brand and design; no third-party meshes, textures or logos.",
+ "generator": {
+  "script": "tools/blender/build.py",
+  "blender": "5.3.1",
+  "numpy": "2.5.5"
+ },
+ "frame": "x right, y up, -z forward, metres, origin on the ground midway between the axles",
+ "spec": {
+  "wheelbase": 2.76,
+  "track_front": 1.6,
+  "track_rear": 1.62,
+  "tire_front": [
+   0.345,
+   0.255
+  ],
+  "tire_rear": [
+   0.345,
+   0.292
+  ],
+  "length": 4.82,
+  "width": 1.92,
+  "height": 1.4
+ },
+ "lods": [
+  {
+   "level": 0,
+   "file": "assets/exported/ridgemark_saltpan_70_LOD0.glb",
+   "parts": 78,
+   "triangles": 85408,
+   "vertices": 64066,
+   "largest_part_triangles": 17146,
+   "body_dimensions_m": {
+    "length": 4.8236,
+    "width": 1.9225,
+    "height": 1.4002
+   },
+   "overall_dimensions_m": {
+    "length": 4.8236,
+    "width": 2.1895,
+    "height": 1.4002
+   }
+  },
+  {
+   "level": 1,
+   "file": "assets/exported/ridgemark_saltpan_70_LOD1.glb",
+   "parts": 35,
+   "triangles": 30322,
+   "vertices": 26271,
+   "largest_part_triangles": 6730,
+   "body_dimensions_m": {
+    "length": 4.8235,
+    "width": 1.9225,
+    "height": 1.4002
+   },
+   "overall_dimensions_m": {
+    "length": 4.8235,
+    "width": 2.1879,
+    "height": 1.4002
+   }
+  },
+  {
+   "level": 2,
+   "file": "assets/exported/ridgemark_saltpan_70_LOD2.glb",
+   "parts": 24,
+   "triangles": 7064,
+   "vertices": 5675,
+   "largest_part_triangles": 2364,
+   "body_dimensions_m": {
+    "length": 4.8235,
+    "width": 1.9224,
+    "height": 1.4002
+   },
+   "overall_dimensions_m": {
+    "length": 4.8235,
+    "width": 2.1875,
+    "height": 1.4002
+   }
+  }
+ ],
+ "runtime": {
+  "lod": 1,
+  "modules": "src/roblox/meshes/ridgemark_saltpan_70",
+  "parts": 29,
+  "stored_triangles": 28122,
+  "stored_vertices": 23997,
+  "drawn_triangles_four_wheels": 30322,
+  "base64_characters": 640964,
+  "note": "wheel_front_* and wheel_rear_* are one shared right-hand wheel per axle around its hub"
+ },
+ "wheel_positions": {
+  "FL": [
+   -0.8,
+   0.345,
+   -1.38
+  ],
+  "FR": [
+   0.8,
+   0.345,
+   -1.38
+  ],
+  "RL": [
+   -0.81,
+   0.345,
+   1.38
+  ],
+  "RR": [
+   0.81,
+   0.345,
+   1.38
+  ]
+ },
+ "pivots": {
+  "door_R": [
+   0.885,
+   0.6,
+   -0.67
+  ],
+  "door_L": [
+   -0.885,
+   0.6,
+   -0.67
+  ],
+  "hood": [
+   0.0,
+   0.995,
+   -0.735
+  ],
+  "trunk": [
+   0.0,
+   1.243,
+   1.87
+  ],
+  "bumper_front": [
+   0.0,
+   0.42,
+   -2.05
+  ],
+  "bumper_rear": [
+   0.0,
+   0.4,
+   2.2
+  ],
+  "steering_wheel": [
+   0.39,
+   0.8,
+   -0.07
+  ]
+ },
+ "steering_axis": [
+  0,
+  0.342,
+  0.9397
+ ],
+ "driver": {
+  "side": "right",
+  "eye": [
+   0.39,
+   1.095,
+   0.46
+  ]
+ },
+ "collision": {
+  "type": "compound",
+  "shapes": [
+   {
+    "name": "nose",
+    "type": "convex_hull",
+    "vertices": [
+     [
+      -0.669,
+      0.17,
+      -2.19
+     ],
+     [
+      0.669,
+      0.17,
+      -2.19
+     ],
+     [
+      -0.669,
+      0.9,
+      -2.19
+     ],
+     [
+      0.669,
+      0.9,
+      -2.19
+     ],
+     [
+      -0.942,
+      0.17,
+      -1.8
+     ],
+     [
+      0.942,
+      0.17,
+      -1.8
+     ],
+     [
+      -0.942,
+      0.9,
+      -1.8
+     ],
+     [
+      0.942,
+      0.9,
+      -1.8
+     ]
+    ]
+   },
+   {
+    "name": "front",
+    "type": "convex_hull",
+    "vertices": [
+     [
+      -0.543,
+      0.17,
+      -1.8
+     ],
+     [
+      0.543,
+      0.17,
+      -1.8
+     ],
+     [
+      -0.543,
+      0.9,
+      -1.8
+     ],
+     [
+      0.543,
+      0.9,
+      -1.8
+     ],
+     [
+      -0.543,
+      0.17,
+      -0.96
+     ],
+     [
+      0.543,
+      0.17,
+      -0.96
+     ],
+     [
+      -0.543,
+      0.9,
+      -0.96
+     ],
+     [
+      0.543,
+      0.9,
+      -0.96
+     ]
+    ]
+   },
+   {
+    "name": "front_wings",
+    "type": "convex_hull",
+    "vertices": [
+     [
+      -0.942,
+      0.78,
+      -1.8
+     ],
+     [
+      0.942,
+      0.78,
+      -1.8
+     ],
+     [
+      -0.942,
+      0.9,
+      -1.8
+     ],
+     [
+      0.942,
+      0.9,
+      -1.8
+     ],
+     [
+      -0.949,
+      0.78,
+      -0.96
+     ],
+     [
+      0.949,
+      0.78,
+      -0.96
+     ],
+     [
+      -0.949,
+      0.9,
+      -0.96
+     ],
+     [
+      0.949,
+      0.9,
+      -0.96
+     ]
+    ]
+   },
+   {
+    "name": "centre",
+    "type": "convex_hull",
+    "vertices": [
+     [
+      -0.949,
+      0.17,
+      -0.96
+     ],
+     [
+      0.949,
+      0.17,
+      -0.96
+     ],
+     [
+      -0.949,
+      0.9,
+      -0.96
+     ],
+     [
+      0.949,
+      0.9,
+      -0.96
+     ],
+     [
+      -0.949,
+      0.17,
+      0.96
+     ],
+     [
+      0.949,
+      0.17,
+      0.96
+     ],
+     [
+      -0.949,
+      0.9,
+      0.96
+     ],
+     [
+      0.949,
+      0.9,
+      0.96
+     ]
+    ]
+   },
+   {
+    "name": "rear",
+    "type": "convex_hull",
+    "vertices": [
+     [
+      -0.543,
+      0.17,
+      0.96
+     ],
+     [
+      0.543,
+      0.17,
+      0.96
+     ],
+     [
+      -0.543,
+      0.9,
+      0.96
+     ],
+     [
+      0.543,
+      0.9,
+      0.96
+     ],
+     [
+      -0.543,
+      0.17,
+      1.8
+     ],
+     [
+      0.543,
+      0.17,
+      1.8
+     ],
+     [
+      -0.543,
+      0.9,
+      1.8
+     ],
+     [
+      0.543,
+      0.9,
+      1.8
+     ]
+    ]
+   },
+   {
+    "name": "rear_wings",
+    "type": "convex_hull",
+    "vertices": [
+     [
+      -0.949,
+      0.78,
+      0.96
+     ],
+     [
+      0.949,
+      0.78,
+      0.96
+     ],
+     [
+      -0.949,
+      0.9,
+      0.96
+     ],
+     [
+      0.949,
+      0.9,
+      0.96
+     ],
+     [
+      -0.943,
+      0.78,
+      1.8
+     ],
+     [
+      0.943,
+      0.78,
+      1.8
+     ],
+     [
+      -0.943,
+      0.9,
+      1.8
+     ],
+     [
+      0.943,
+      0.9,
+      1.8
+     ]
+    ]
+   },
+   {
+    "name": "tail",
+    "type": "convex_hull",
+    "vertices": [
+     [
+      -0.943,
+      0.22,
+      1.8
+     ],
+     [
+      0.943,
+      0.22,
+      1.8
+     ],
+     [
+      -0.943,
+      0.9,
+      1.8
+     ],
+     [
+      0.943,
+      0.9,
+      1.8
+     ],
+     [
+      -0.829,
+      0.27,
+      2.39
+     ],
+     [
+      0.829,
+      0.27,
+      2.39
+     ],
+     [
+      -0.829,
+      0.9,
+      2.39
+     ],
+     [
+      0.829,
+      0.9,
+      2.39
+     ]
+    ]
+   },
+   {
+    "name": "cabin",
+    "type": "convex_hull",
+    "vertices": [
+     [
+      -0.79,
+      0.89,
+      -2.265
+     ],
+     [
+      0.79,
+      0.89,
+      -2.265
+     ],
+     [
+      -0.6,
+      0.93,
+      -2.265
+     ],
+     [
+      0.6,
+      0.93,
+      -2.265
+     ],
+     [
+      -0.79,
+      0.89,
+      -0.245
+     ],
+     [
+      0.79,
+      0.89,
+      -0.245
+     ],
+     [
+      -0.52,
+      1.35,
+      -0.245
+     ],
+     [
+      0.52,
+      1.35,
+      -0.245
+     ],
+     [
+      -0.79,
+      0.89,
+      1.29
+     ],
+     [
+      0.79,
+      0.89,
+      1.29
+     ],
+     [
+      -0.52,
+      1.35,
+      1.29
+     ],
+     [
+      0.52,
+      1.35,
+      1.29
+     ],
+     [
+      -0.79,
+      0.89,
+      2.502
+     ],
+     [
+      0.79,
+      0.89,
+      2.502
+     ],
+     [
+      -0.52,
+      0.93,
+      2.502
+     ],
+     [
+      0.52,
+      0.93,
+      2.502
+     ]
+    ]
+   }
+  ]
+ },
+ "sha256": {
+  "assets/exported/ridgemark_saltpan_70_LOD0.glb": "f86186bc3ffadb03218c3e1f439482cbd5331a2112115af1679800128303e913",
+  "assets/exported/ridgemark_saltpan_70_LOD1.glb": "1a87e1a56b3e7079dcbea7b5d524a694451a075e8f9ba828795f8810bafe60da",
+  "assets/exported/ridgemark_saltpan_70_LOD2.glb": "b993febd2bee363b770d761035b4c8e8774007cdf7277477f0c09273c0cdf99d",
+  "src/roblox/meshes/ridgemark_saltpan_70/body_1.luau": "68eb4336005fce62201197ddecae1005542bac5c96f8c9df6d0215fc2ff37c25",
+  "src/roblox/meshes/ridgemark_saltpan_70/bumper_front_1.luau": "897ab908f8b7de31f710cf2e8a75baf4906a5211e5cf73e32581d83c63ee0c44",
+  "src/roblox/meshes/ridgemark_saltpan_70/bumper_rear_1.luau": "e4609366770ebe13cfa7b60558502a6e9ea67ae25f1ca3f9431c94dbc9482680",
+  "src/roblox/meshes/ridgemark_saltpan_70/caliper_FL_1.luau": "1b551ff0ac1dd13ac124b4f1bf163f086aff8600f7449f3b0e01b4a23a507082",
+  "src/roblox/meshes/ridgemark_saltpan_70/caliper_FR_1.luau": "72acab3d345a3df216d56fa4a37c56627a95adea5bdefb6e962be537b028f41e",
+  "src/roblox/meshes/ridgemark_saltpan_70/caliper_RL_1.luau": "1b551ff0ac1dd13ac124b4f1bf163f086aff8600f7449f3b0e01b4a23a507082",
+  "src/roblox/meshes/ridgemark_saltpan_70/caliper_RR_1.luau": "72acab3d345a3df216d56fa4a37c56627a95adea5bdefb6e962be537b028f41e",
+  "src/roblox/meshes/ridgemark_saltpan_70/chrome_1.luau": "0a889b7ea3f2267d071af3ac5ba4debc323684f497652bc349ce42e4b8bcb7aa",
+  "src/roblox/meshes/ridgemark_saltpan_70/door_L_1.luau": "f1f7db25f96e54b9ba1a0afd3f5eaea453bea671c09a5310ee3318639de0d47c",
+  "src/roblox/meshes/ridgemark_saltpan_70/door_R_1.luau": "aa63aadf80add5c209eebb61373b88f127aaf59ac6d552644268d7041e44f869",
+  "src/roblox/meshes/ridgemark_saltpan_70/glass_1.luau": "3f7b714d3acdaea50a6428c10ee22f8e2ac00cf1e5d62bb6ce8d1f06742c8029",
+  "src/roblox/meshes/ridgemark_saltpan_70/hood_1.luau": "c539c4fc7c3392b6317cc8802b5064ce1235a422aa641d01a3b150a44bcbb42d",
+  "src/roblox/meshes/ridgemark_saltpan_70/init.luau": "eaa9ddf1d241527c4bf7a89272ce7d177c4a1f8eaabb0a9ce7f039d53ea145a4",
+  "src/roblox/meshes/ridgemark_saltpan_70/interior_1.luau": "7c22b1bb4d9ef8b663b663fbcdad1873830e055473ccb9244e9a579ca7c4222a",
+  "src/roblox/meshes/ridgemark_saltpan_70/interior_accent_1.luau": "c3edad98a936865033db73df2bc9c5a6ae97ecfeae36482951360a3893450e1e",
+  "src/roblox/meshes/ridgemark_saltpan_70/light_front_1.luau": "a97bc1605c6fae3c4f991248916369d510c7efe0f6039ec2e4e27b4bb69237c5",
+  "src/roblox/meshes/ridgemark_saltpan_70/light_indicator_1.luau": "36ac51c2431c8b4f16f277ac688f770ff0244f3e8285047cb6583841dc60a8a0",
+  "src/roblox/meshes/ridgemark_saltpan_70/light_rear_1.luau": "db431eac188f8231cd21aca833e5f78cdf4f5afc4ba0ed0667e3659eb8f5aa65",
+  "src/roblox/meshes/ridgemark_saltpan_70/metal_1.luau": "070f758843240fff377362c44db18657fe78f56c8560d0b4c0ae85e8fd2ca0dc",
+  "src/roblox/meshes/ridgemark_saltpan_70/plates_1.luau": "c6200b963beb4890a187f1f0eae7e36e5074744ffe3412338fa49bebb109d3aa",
+  "src/roblox/meshes/ridgemark_saltpan_70/seats_1.luau": "1e13f4e693f6193013814d8e7cdbdd1c2016063bbe7ac27041c4dd20611de592",
+  "src/roblox/meshes/ridgemark_saltpan_70/steering_wheel_1.luau": "dcd1fde3525ede4eccfe9917fad3e9d0bb377d2df20154b6bcc7481d0c61dabe",
+  "src/roblox/meshes/ridgemark_saltpan_70/trim_1.luau": "4c9d281788bc6e99ab0810284d6672658cf6d3867bf54df574d37ed6e070a658",
+  "src/roblox/meshes/ridgemark_saltpan_70/trunk_1.luau": "1fd84f42a6eb9cbbe79624be8b7109f8a0562ba990d0c29c817bab70ead55e09",
+  "src/roblox/meshes/ridgemark_saltpan_70/wheel_front_disc_1.luau": "fbf1eaf16cb3788bc306ad2f6e836f52812f27c85ff5b60efd62f80aa7568531",
+  "src/roblox/meshes/ridgemark_saltpan_70/wheel_front_rim_1.luau": "b9bff921cba7dd5a2fef4a51f5169290d021805bf9fc206a2c073deadd2e0275",
+  "src/roblox/meshes/ridgemark_saltpan_70/wheel_front_tire_1.luau": "14682c6770b479bf3e2201b9cde6bd89ba7f84e75c5196626dda8a682cc38283",
+  "src/roblox/meshes/ridgemark_saltpan_70/wheel_rear_disc_1.luau": "fbf1eaf16cb3788bc306ad2f6e836f52812f27c85ff5b60efd62f80aa7568531",
+  "src/roblox/meshes/ridgemark_saltpan_70/wheel_rear_rim_1.luau": "55ff240c1e1905ef7723f87646c7eac4e679d5ab5ad3560bcb0770d3d0d76cdf",
+  "src/roblox/meshes/ridgemark_saltpan_70/wheel_rear_tire_1.luau": "c228ff2af3dc7d58b6b2df0fdcc24eaaee34983aee970e5ec6c2913747bf43cc"
+ }
+}

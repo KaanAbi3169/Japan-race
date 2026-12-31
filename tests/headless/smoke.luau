@@ -1173,6 +1173,8 @@ for _, entry in
 		{ "starter saloon", "kobune_hiyori_1600" },
 		{ "harbour hatchback", "kobune_tomari" },
 		{ "express saloon", "kaltenrode_markgraf_v8" },
+		{ "salt lake coupe", "ridgemark_saltpan_70" },
+		{ "mid-engined coupe", "veltrani_falcetta" },
 	}
 do
 	scenario(entry[1], function(place)

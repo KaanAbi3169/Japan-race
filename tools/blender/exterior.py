@@ -289,6 +289,9 @@ class Cutter:
         d = self.d
         arch, y = (d.ARCH_FRONT, d.AXLE) if front else (d.ARCH_REAR, -d.AXLE)
         q = kit.arch_line(y, arch, 0.12, 120)
+        low = min(p[1] for p in d.UNDER) - 0.03
+        if low < 0.12:  # a car this low: the opening has to go through the lower edge, else a strip of sheet crosses the wheel
+            q = np.concatenate([q, [(q[-1, 0], low), (q[0, 0], low)]])
         return dense(self.skin.to_domain(self.skin.side(q[:, 0], q[:, 1])))
 
     def wheels(self):
@@ -496,13 +499,13 @@ class Cutter:
         parts = [panel(self.skin, [self.segments(self.skin.lift(q), "gap") for q in i], h, rows, body_uv=self.uv, flange=0.020, max_error=self.error, unfold=True) for i in region(every, keep)]
         return join(parts)
 
-    def painted(self, name):
-        """Door, lid or bumper with everything that is let into it cut out."""
+    def painted(self, name, more=()):
+        """Door, lid or bumper with everything that is let into it cut out, and the polygons `more`."""
         domain = {"hood": self.lids["nose"], "trunk": self.lids["tail"]}.get(name)
         if name in self.hatches():
             domain = None
         take = self.flat(name, domain)
-        drop = self.notched(name, domain)
+        drop = [*self.notched(name, domain), *more]
         if not domain:
             drop += self.wheels()
         for other, kind in self.kind.items():
@@ -566,7 +569,9 @@ class Cutter:
         front = max(s.front - 0.35, self.chains["glass_windshield"][0, 1] + 0.06)
         # every triangle that reaches above belt and parcel shelf, else its lower edge is a row of teeth with daylight between them
         low = min([self.d.CABIN["belt"], *self.d.CABIN.get("bench", ())[4:]]) - 0.02
-        keep = (c[:, :, 2].max(1) > low) & (c[:, :, 1].max(1) < front) & (c[:, :, 1].min(1) > self.d.REAR[0] + 0.02 if getattr(self.d, "REAR", None) and not self.hatches() else True)
+        # where the rear screen meets the body, or what the design says if REAR is the upper end of a long slope
+        end = getattr(self.d, "LINED", self.d.REAR[0] + 0.02 if getattr(self.d, "REAR", None) and not self.hatches() else None)
+        keep = (c[:, :, 2].max(1) > low) & (c[:, :, 1].max(1) < front) & (c[:, :, 1].min(1) > end if end else True)
         # the lowest ones may not cut the corner of a hollow shoulder; the side trim stands behind them
         mid = np.concatenate([c[:, None].mean(2), (c + np.roll(c, 1, 1)) / 2], 1)
         proud = self.skin.F(*mid.reshape(-1, 3).T).reshape(-1, 4).max(1) > -0.004

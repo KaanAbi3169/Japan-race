@@ -154,3 +154,6 @@
 {"time": "2026-12-31T03:14:02Z", "agent": "blender-automation-engineer", "roles": ["RJ-029"], "task": "T-04-11", "event": "started", "note": "fixes of the second review"}
 {"time": "2026-12-31T05:14:00Z", "agent": "blender-automation-engineer", "roles": ["RJ-029"], "task": "T-04-11", "event": "handed_over", "note": "underside and cabin gaps closed, two new validator checks: from below and from inside"}
 {"time": "2026-12-31T05:33:22Z", "agent": "asset-topology-inspector", "roles": ["RJ-087"], "task": "T-04-11", "event": "reviewed", "note": "Tomari, Markgraf V8, Hiyori 1600 and the generator: all findings fixed; three cars to go"}
+{"time": "2026-12-31T05:34:43Z", "agent": "blender-automation-engineer", "roles": ["RJ-029"], "task": "T-04-11", "event": "started", "note": "bodies of the Saltpan 7.0 and the Falcetta"}
+{"time": "2026-12-31T09:06:38Z", "agent": "blender-automation-engineer", "roles": ["RJ-029"], "task": "T-04-11", "event": "handed_over", "note": "Saltpan 7.0 and Falcetta built, door cards of Hiyori and Markgraf repaired"}
+{"time": "2026-12-31T09:06:38Z", "agent": "asset-topology-inspector", "roles": ["RJ-087"], "task": "T-04-11", "event": "reviewed", "note": "Saltpan 7.0 and Falcetta accepted; slit in the foot well of the Falcetta to be fixed with the next body; one car to go"}

@@ -306,18 +306,19 @@ def plates(c, text_lines):
         p = c.closed[name][0]
         s = 1 if turn == 0 else -1
         z = (p[:, 2].min() + p[:, 2].max()) / 2
-        x = np.linspace(0, 0.16, 5)
+        mid = round(float(p[:, 0].min() + p[:, 0].max()) / 2, 4) + 0.0  # a plate may sit beside the middle
+        x = np.linspace(-0.16, 0.16, 9) + mid if mid else np.linspace(0, 0.16, 5)
         view = c.skin.nose if s > 0 else c.skin.tail
         y = max((view(x, 0 * x + z + dz)[:, 1] * s).max() for dz in (-0.07, 0, 0.07)) + 0.006
-        white.append(rbox((0.330, 0.006, 0.165), (0, y * s, z), 0.0025))
+        white.append(rbox((0.330, 0.006, 0.165), (mid, y * s, z), 0.0025))
         f = (y + 0.0035) * s
         if Quality.rolled_edges:
-            black.append(text(text_lines[0], 0.034, 0.0008, (0, f, z + 0.052), turn, 0, 1))
+            black.append(text(text_lines[0], 0.034, 0.0008, (mid, f, z + 0.052), turn, 0, 1))
         number = text(text_lines[1], 0.088, 0.0008, (0, 0, 0), turn, 0, 1)
         number.v *= [min(1, 0.290 / np.ptp(number.v[:, 0])), 1, 1]  # long numbers are set narrower, as on real plates
-        black.append(number.move(0, f, z - 0.020))
+        black.append(number.move(mid, f, z - 0.020))
         if not Quality.far:
-            black.append(rbox((0.346, 0.010, 0.181), (0, (y - 0.006) * s, z), 0.004))
+            black.append(rbox((0.346, 0.010, 0.181), (mid, (y - 0.006) * s, z), 0.004))
     return join(white), join(black)
 
 
@@ -477,8 +478,21 @@ def wheel_wells(c, seg=22):
         r = kit.arch_radius(a, *arch[1:]) + LINER
         y, z = wy + r * np.cos(a), np.maximum(d.SILL_Z, arch[0] + r * np.sin(a))
         outer = c.skin.side(y, z)[:, 0] - 0.012
-        v = [(inner, *q) for q in zip(y, z)] + list(zip(outer, y, z))
         n = len(a)
+        # a low bonnet: the skin beside a wing crest lies lower than the top of the opening, there the liner follows it
+        across = np.linspace(0, 1, 9)
+        x = inner + (outer - inner)[:, None] * across
+        roof = c.skin.top(x.ravel(), np.repeat(y, 9))[:, 2].reshape(n, 9) - 0.014
+        low = np.minimum(z[:, None], roof)
+        if (low < z[:, None] - 1e-6)[a.clip(0, np.pi) == a].any():
+            low = np.where(((a > 0.2) & (a < np.pi - 0.2))[:, None], low, z[:, None])
+            m = join([
+                loft([[(u, q, h) for u, h in zip(p, k)] for p, q, k in zip(x, y, low)], False, False, 40, (0, 0, -1)),
+                loft([[(inner, q, h), (inner, q, min(h, 0.25))] for q, h in zip(y, low[:, 0])], False, False, 40, (1, 0, 0)),
+            ])
+            out += [m, m.copy().flip().offset(0.002)]
+            continue
+        v = [(inner, *q) for q in zip(y, z)] + list(zip(outer, y, z))
         f = [(i, i + 1, n + i + 1) for i in range(n - 1)] + [(i, n + i + 1, n + i) for i in range(n - 1)]
         v.append((inner, wy, 0.25))
         f += [(i, 2 * n, i + 1) for i in range(n - 1)]
@@ -491,6 +505,7 @@ def trays(d):
     """Covers below nose and tail, up to the folded lower edge of the body, and a floor between the wheels."""
     out, u = [], np.array(sorted(d.UNDER))
     inner = min(d.TRACK_F / 2 - d.TIRE_FRONT[1] / 2 - 0.14, d.TRACK_R / 2 - d.TIRE_REAR[1] / 2 - 0.05)
+    inner = getattr(d, "TRAY", inner)  # narrower where the front wheels turn far under the car
     low = min(u[:, 1])
     out.append(rbox((2 * inner, 2 * d.AXLE + 0.20, 0.016), (0, 0, low), 0.004))
     for s, arch, view in ((1, d.ARCH_FRONT, d.SKIN.nose), (-1, d.ARCH_REAR, d.SKIN.tail)):
@@ -501,6 +516,9 @@ def trays(d):
         beside = inner if s > 0 else liner_wall(d, False) + 0.004
         rows = [np.stack([across * beside, 0 * across + y, 0 * across + h], 1) for y, h in ((s * (d.AXLE - (0 if s > 0 else arch[1] + 0.03)), low + 0.010), (s * (d.AXLE + 0.09), low + 0.010), (start - s * 0.004, z(start)))]
         end, x = view(0, z(s * 9))[0, 1] - s * INSET, np.linspace(0, 1.2, 1201)
+        if s < 0 and d.SKIN.F(0.0, end, z(end)) > 0.005:  # the tail draws in below, and the lower edge is still falling there
+            for _ in range(8):
+                end = view(0, z(end))[0, 1] - s * INSET
         for t in np.linspace(0, 1, 9 if Quality.far else 12):  # close together at the end, where the bumper turns across the car
             y = start + (end - start) * (1 - (1 - t) ** 3)
             free = d.SKIN.F(x, 0 * x + y, 0 * x + z(y)) < -INSET  # as wide as the body is there
@@ -528,7 +546,8 @@ def underbody(d):
         x = track / 2 - 0.10
         metal.append(tube([(-x, sign * a, size[0]), (x, sign * a, size[0])], 0.034, 8))
         for s in (-1, 1):
-            metal.append(tube([(s * (x - 0.05), sign * a, size[0]), (s * (x - 0.09), sign * a, 0.66)], 0.028, 8))
+            foot, head = getattr(d, "STRUTS", (0.05, 0.09))
+            metal.append(tube([(s * (x - foot), sign * a, size[0]), (s * (x - head), sign * a, 0.66)], 0.028, 8))
     if d.EXHAUST:
         x, h, r = d.EXHAUST[0]
         metal.append(tube([(0.12, 0.8, z), (0.12, -a, z + 0.02), (x, d.TAIL + 0.45, h), (x, d.TAIL + 0.20, h + 0.01)], r, 8))

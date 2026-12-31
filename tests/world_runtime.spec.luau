@@ -202,7 +202,16 @@ end)
 
 -- Generated modules: contract, names of the design sheets, wheel room against the bump stops of the physics.
 local FOUR_DOORS = { kobune_hiyori_1600 = true, kaltenrode_markgraf_v8 = true }
-for _, id in { "tsurugane_yoiyami_rs", "kobune_hiyori_1600", "kobune_tomari", "kaltenrode_markgraf_v8" } do
+for _, id in
+	{
+		"tsurugane_yoiyami_rs",
+		"kobune_hiyori_1600",
+		"kobune_tomari",
+		"kaltenrode_markgraf_v8",
+		"ridgemark_saltpan_70",
+		"veltrani_falcetta",
+	}
+do
 	T.test(`{id}: mesh modules fit the car`, function()
 		local manifest = (require :: any)(`../src/roblox/meshes/{id}`)
 		local car: any = (require :: any)(`../src/vehicles/catalog/{id}`)
@@ -250,6 +259,8 @@ T.test("every car but the hero brings the first colour of its design", function(
 		kobune_hiyori_1600 = "230 227 214", -- Ferry White, #E6E3D6
 		kobune_tomari = "156 201 184", -- Harbour Mint, #9CC9B8
 		kaltenrode_markgraf_v8 = "89 98 106", -- Gauge Grey, #59626A
+		ridgemark_saltpan_70 = "185 119 46", -- Dry Lake Ochre, #B9772E
+		veltrani_falcetta = "169 129 47", -- Brass Reed, #A9812F
 	}
 	for id, paint in paints do
 		local manifest = (require :: any)("../src/roblox/meshes/" .. id)

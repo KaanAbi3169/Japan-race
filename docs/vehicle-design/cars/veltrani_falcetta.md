@@ -1,6 +1,6 @@
 # Veltrani Falcetta
 
-2020, exotic class, mid engine, rear drive. Numbers: `tools/blender/designs/veltrani_falcetta.py`. State: design, not modelled.
+2020, exotic class, mid engine, rear drive. Numbers: `tools/blender/designs/veltrani_falcetta.py`. State: modelled, version 0.1.0, NOT RUN IN STUDIO.
 
 ![sheet](veltrani_falcetta.webp)
 
@@ -19,8 +19,8 @@ Metres, x right, y forward, z up. All agree with the catalogue within 1 cm.
 | Nose, tail (y) | +2.345, -2.175; overhangs 1.020 and 0.850 |
 | Tire radius, width front; rear | 0.336, 0.245; 0.352, 0.315 |
 | Hubs, right side | (0.835, +1.325, 0.336), (0.815, -1.325, 0.352) |
-| Wheel opening front | centre z 0.34, half width 0.392, height 0.39, squareness 2.35 |
-| Wheel opening rear | centre z 0.356, half width 0.398, height 0.396, squareness 2.0 |
+| Wheel opening front | centre z 0.34, half width 0.392, height 0.397, squareness 2.35 |
+| Wheel opening rear | centre z 0.356, half width 0.398, height 0.401, squareness 2.0 |
 | Sill, ground clearance | 0.115, 0.1 |
 | Windscreen foot, angle | (0, +1.150, 0.731), 21 deg from the horizontal, measured to the upper edge; the glass is curved |
 | Highest point | y -0.31, z 1.161 |
@@ -55,7 +55,7 @@ Half width of the skin at height z, and its top on the centre line. The rounded 
 
 **Binding for the modeller** are the outlines in the `.py` file: `FEATURES` holds every lamp, window, shut line and trim as points on the skin, `WHEEL` the arm widths as shares of the rim radius. Lamp centres, right side (x, y): (0.716, 1.900), (0.728, 1.811), (0.740, 1.722).
 
-* Front: three separate barbs on each wing crest, each 130 x 40 mm with 30 mm of paint between them. They lie across the car, turned back by 35 deg, blunt inside and pointed outside, like the three feathers behind the door. The outer 36 mm of each barb is the indicator.
+* Front: three separate barbs on each wing crest, each 130 x 40 mm with 30 mm of paint between them. They lie across the car, turned back by 35 deg, blunt inside and pointed outside, like the three feathers behind the door. The outer 36 mm of each barb is the indicator. The rear edge stands 18 mm up and carries a dark cap, so three lamps can be told apart from straight ahead.
 * No grille: two low intakes with 220 mm of closed beak between them.
 * Rear: two red feathers rise outwards from the middle, amber line below, dark mesh between.
 * Exhaust: five pipes side by side like a pan flute, one per pair of cylinders: 80, 72, 64, 56 and 48 mm from left to right, 14 mm apart, all standing at z 0.355. Dark cut-out 420 mm wide whose upper edge falls to the right. Together they have 87 % of the area of three 90 mm pipes.
@@ -68,6 +68,17 @@ Half width of the skin at height z, and its top on the centre line. The rounded 
 **Colours.** Brass Reed `#A9812F`, Notte Violet `#33264A`, Raw Flute Silver `#B7BBBD`. The first is the default.
 
 **Plate.** `REDLINE 330 / FA 54-20`, 330 x 165 mm, invented series.
+
+## Changed while modelling
+
+The numbers in the `.py` file are the current ones. Changed against the first sheet:
+
+* The upper ends of the three feathers start 15 to 35 mm further back: the first one lay across the door seam.
+* Wheel openings 7 mm (front) and 5 mm (rear) higher, so that the drawn tire does not graze the sheet at its stop.
+* The engine cover ends in a seam of its own at y -2.04 to -2.07, in front of the tail edge, instead of running into the lamps.
+* Rear plate 14 mm lower, badge 18 mm higher: both touched a neighbour.
+* Screens, nose lid and engine cover are level on the centre line, no peak.
+* The wheel has its central nut without wheel nuts around it.
 
 ## Interior
 
@@ -90,4 +101,4 @@ Beyond 80 m by the lowest unbroken arc; at 40 m by the three feathers; from behi
 3. Three short barbs across each wing crest instead of one long swept lamp.
 4. Exhaust and plate are not symmetrical: a falling row of five pipes, the plate to the right of it. One plain pane over the engine.
 
-**Remaining risk.** Medium. Proportions of a mid-engine coupe leave little freedom, and the shadow alone could belong to several makers. The Yoiyami is also the nearest in our own list. The feathers, the barbs and the row of pipes carry the identity; do not simplify them in the distant model. From straight ahead the barbs look flat, about 10 mm high: the modeller must check that they can be seen at night, and may raise the rear edge of each lens, but must not join them.
+**Remaining risk.** Medium. Proportions of a mid-engine coupe leave little freedom, and the shadow alone could belong to several makers. The Yoiyami is also the nearest in our own list. The feathers, the barbs and the row of pipes carry the identity; do not simplify them in the distant model. From straight ahead the barbs were only about 10 mm high; their rear edge is raised now. How they look at night in the game is not checked.

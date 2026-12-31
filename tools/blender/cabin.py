@@ -108,6 +108,9 @@ def steering_wheel(design):
     w = design.CABIN["wheel"]
     radius, grip = w["radius"], w["grip"]
     parts = [torus(radius, grip, 48, 9, "y")]
+    if w.get("flat"):  # level lower edge, this far below the hub
+        v = parts[0].v
+        v[:, 2] = np.where(v[:, 2] < -w["flat"], -w["flat"] + (v[:, 2] + w["flat"]) * 0.30, v[:, 2])
     n = w["spokes"]
     angles = {2: (-8, 188), 3: (0, 180, 270), 4: (10, 170, 235, 305)}[n]
     for t in np.radians(angles):
@@ -208,10 +211,10 @@ def floor_parts(design):
     low = k["floor"]
     dark, black, chrome = [], [], []
     dash = k.get("dash")
-    s = [] if not w else [[(-w - 0.03, y, low), (-w, y, z - 0.03), (-w * 0.7, y, z), (w * 0.7, y, z), (w, y, z - 0.03), (w + 0.03, y, low)] for y, z in ((k["shelf"][0], top + 0.05), (0.45, top + 0.01), (0.0, top - 0.02), (k["bench"][0] - 0.02 if k.get("bench") else -0.6, top - 0.04))]
+    s = [] if not w else [[(-w - 0.03, y, low), (-w, y, z - 0.03), (-w * 0.7, y, z), (w * 0.7, y, z), (w, y, z - 0.03), (w + 0.03, y, low)] for y, z in ((k["shelf"][0], top + 0.05), (0.45, top + 0.01), (0.0, top - 0.02), (k["bench"][0] - 0.02 if k.get("bench") else k.get("back", -0.6), top - 0.04))]
     if s:
         dark.append(loft(s, False, False, 40, (0, 0, 1)))
-    if dash is None:
+    if dash in (None, "yard"):
         gear_lever(k, g, top, black, chrome)
     elif dash == "beam":  # a switch on the tunnel instead of a lever, an arm rest behind it
         y = g["hip"][0] + 0.34
@@ -219,6 +222,11 @@ def floor_parts(design):
         chrome.append(rbox((0.030, 0.050, 0.030), (0, y + 0.03, top + 0.022), 0.006))
         chrome.append(rbox((w * 0.9, 0.012, 0.005), (0, y - 0.05, top + 0.011), 0.0015))
         dark.append(rbox((w * 1.75, 0.34, 0.110), (0, y - 0.32, top + 0.050), 0.020))
+    elif dash == "wing":  # a thin bridge with three buttons
+        y = g["hip"][0] + 0.40
+        black.append(rbox((w * 0.9, 0.24, 0.010), (0, y, top + 0.012), 0.003))
+        for i in (-1, 0, 1):
+            chrome.append(outward(lathe([(0.0, 0.016), (0.008, 0.015), (0.010, 0.0)], 16, "z", 35)).move(0, y + i * 0.060, top + 0.016))
     else:  # flat floor, only the handbrake stands on it
         y = g["hip"][0]
         dark.append(rbox((0.085, 0.24, 0.075), (0, y - 0.05, low + 0.040), 0.016))
@@ -249,12 +257,10 @@ def door_card(c, name):
 
         for out, part in zip((dark, accent, chrome), cabin_styles.CARDS[k["cards"]](c, name, y0, y1)):
             out += part
-    s = []
-    for u in () if k.get("cards") else np.linspace(y0 + 0.14 if name != "door_R" else y0 + 0.05, y1 - 0.06, 5):
-        q = c.skin.side(u, 0.76)[0][0] - 0.0565
-        s.append([(q, u, 0.800), (q - 0.003, u, 0.797), (q - 0.003, u, 0.703), (q, u, 0.700)])
-    if s:
-        accent.append(loft(s, False, False, 30, (-1, 0, 0)))
+    else:
+        from cabin_styles import card_plate
+
+        accent += card_plate(c, np.linspace(y0 + 0.14 if name != "door_R" else y0 + 0.05, y1 - 0.06, 5), 0.700, 0.800, 0.008 if Quality.rolled_edges else 0.022)[0]  # the coarse card cuts corners
     if k.get("cranks"):
         u = y0 + (y1 - y0) * 0.74
         q = c.skin.side(u, 0.60)[0][0] - 0.062
@@ -353,7 +359,7 @@ def shell(c):
     half, low = k["half_width"], k["floor"]
     dark = [c.lining(0.075 if Quality.rolled_edges else 0.150)]
     y1 = k["shelf"][0]
-    back = k["bench"][3] if k.get("bench") else -0.9
+    back = k["bench"][3] if k.get("bench") else k.get("back", -0.9)
     # as wide as the car between the wheels, beside them only up to the liners
     ends = max(back, -d.AXLE + d.ARCH_REAR[1] + LINER) if d.ARCH_REAR else back
     toe = min(y1, d.AXLE - d.ARCH_FRONT[1] - LINER) if d.ARCH_FRONT else y1
@@ -363,6 +369,11 @@ def shell(c):
     # the floor goes on to the skin at the sills and a little below the liners, which draw back towards their feet
     under = lambda arch: liner_foot(arch, low) - 0.010 if arch else 0
     y = np.linspace(max(back, -d.AXLE + under(d.ARCH_REAR)), min(y1 + 0.02, d.AXLE - under(d.ARCH_FRONT)), 9 if Quality.rolled_edges else 6)
+    for _ in range(3):  # closer where the swelling around a wheel would let the edge cut through the sheet
+        m = (y[1:] + y[:-1]) / 2
+        edge = c.skin.side(y, 0 * y + low + 0.008)[:, 0] - EDGE
+        proud = c.skin.F((edge[1:] + edge[:-1]) / 2, m, 0 * m + low + 0.008) > 0.0015
+        y = np.sort(np.concatenate([y, m[proud]]))
     sill = c.skin.side(y, 0 * y + low)[:, 0] - EDGE
     inner = min(half - 0.02, liner_wall(d, True), liner_wall(d, False))
     dark.append(loft([[(inner, u, low + 0.008), (max(q, half), u, low + 0.008)] for u, q in zip(y, sill)], False, False, 30, (0, 0, 1)).both())
@@ -418,8 +429,9 @@ def shell(c):
     glass = rbox((0.176, 0.004, 0.044), (0, top[1] - 0.0885, top[2] - 0.090), 0.002)
     dark.append(tube([(0, top[1] - 0.066, top[2] - 0.075), (0, top[1] - 0.045, top[2] - 0.040)], 0.007, 6))
     roof = c.skin.top(0.3, top[1] - 0.10)[0][2]
+    x, wide = k.get("visors", (0.30, 0.38))
     for s in (-1, 1):
-        dark.append(rbox((0.38, 0.13, 0.012), (0, 0, 0), 0.005).rotate((1, 0, 0), -8).move(s * 0.30, top[1] - 0.115, roof - 0.045))
+        dark.append(rbox((wide, 0.13, 0.012), (0, 0, 0), 0.005).rotate((1, 0, 0), -8).move(s * x, top[1] - 0.115, roof - 0.045))
     return dark, [glass]
 
 
@@ -470,5 +482,5 @@ def cabin_far(design):
         dark.append(rbox((1.10, 0.08, 0.46), (0, k["bench"][3] + 0.05, k["bench"][4] - 0.23), 0.004))
     for x in (-x0, x0):
         dark.append(rbox((k["seat"]["width"], 0.11, 0.56), (0, 0, 0), 0.004).rotate((1, 0, 0), k["seat"]["recline"]).move(x, hy - 0.26, 0.62))
-        dark.append(rbox((0.25, 0.07, 0.15), (0, 0, 0), 0.004).rotate((1, 0, 0), k["seat"]["recline"]).move(x, hy - 0.38, 1.00))
+        dark.append(rbox((0.25, 0.07, 0.15), (0, 0, 0), 0.004).rotate((1, 0, 0), k["seat"]["recline"]).move(x, hy - 0.38, min(1.00, design.DRIVER["eye"][1] - 0.02)))
     return join(dark)

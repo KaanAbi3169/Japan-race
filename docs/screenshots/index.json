@@ -132,7 +132,7 @@
 			"file": "cars_sheets.webp",
 			"area": "Autos",
 			"title": "Entwürfe der sechs neuen Autos",
-			"text": "Tomari, Hiyori 1600, Saltpan 7.0, Markgraf V8, Falcetta und Isoshigi. Tomari, Hiyori und Markgraf sind schon als 3D-Modell gebaut.",
+			"text": "Tomari, Hiyori 1600, Saltpan 7.0, Markgraf V8, Falcetta und Isoshigi. Alle außer dem Isoshigi sind schon als 3D-Modell gebaut.",
 			"state": "Entwurf unabhängig geprüft",
 			"time": "2026-12-30T18:11:38Z"
 		},
@@ -239,6 +239,70 @@
 			"text": "Breites Anzeigefeld mit bernsteinfarbener Linie.",
 			"state": "3D-Modell fertig und unabhängig geprüft",
 			"time": "2026-12-31T05:33:22Z"
+		},
+		{
+			"file": "saltpan_front34.webp",
+			"area": "Autos",
+			"title": "Ridgemark Saltpan 7.0",
+			"text": "Langes, kantiges Muscle-Car mit hochkant stehenden Leuchten.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-31T09:06:38Z"
+		},
+		{
+			"file": "saltpan_rear34.webp",
+			"area": "Autos",
+			"title": "Saltpan 7.0 von hinten",
+			"text": "Schräges Fließheck und zwei Auspuffrohre im unteren Gitter.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-31T09:06:38Z"
+		},
+		{
+			"file": "saltpan_side.webp",
+			"area": "Autos",
+			"title": "Saltpan 7.0 von der Seite",
+			"text": "Sehr lange Haube und breite Dachsäule hinten.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-31T09:06:38Z"
+		},
+		{
+			"file": "saltpan_cockpit.webp",
+			"area": "Autos",
+			"title": "Cockpit des Saltpan 7.0",
+			"text": "Drei rechteckige Instrumente und Blechflächen in Wagenfarbe.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-31T09:06:38Z"
+		},
+		{
+			"file": "falcetta_front34.webp",
+			"area": "Autos",
+			"title": "Veltrani Falcetta",
+			"text": "Flacher Mittelmotor-Sportwagen mit dreiteiligen Leuchten.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-31T09:06:38Z"
+		},
+		{
+			"file": "falcetta_rear34.webp",
+			"area": "Autos",
+			"title": "Falcetta von hinten",
+			"text": "Schmale Leuchtstreifen und fünf Auspuffrohre nebeneinander.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-31T09:06:38Z"
+		},
+		{
+			"file": "falcetta_side.webp",
+			"area": "Autos",
+			"title": "Falcetta von der Seite",
+			"text": "Federförmige Lufteinlässe hinter der Tür.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-31T09:06:38Z"
+		},
+		{
+			"file": "falcetta_cockpit.webp",
+			"area": "Autos",
+			"title": "Cockpit der Falcetta",
+			"text": "Runde Instrumente und große Schaltwippen.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-31T09:06:38Z"
 		},
 		{
 			"file": "car_front.webp",
