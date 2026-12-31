@@ -31,7 +31,7 @@
   {
    "level": 0,
    "file": "assets/exported/shiranami_isoshigi_LOD0.glb",
-   "parts": 64,
+   "parts": 67,
    "triangles": 70204,
    "vertices": 57700,
    "largest_part_triangles": 15832,
@@ -49,7 +49,7 @@
   {
    "level": 1,
    "file": "assets/exported/shiranami_isoshigi_LOD1.glb",
-   "parts": 39,
+   "parts": 43,
    "triangles": 25391,
    "vertices": 24066,
    "largest_part_triangles": 5976,
@@ -86,7 +86,7 @@
  "runtime": {
   "lod": 1,
   "modules": "src/roblox/meshes/shiranami_isoshigi",
-  "parts": 33,
+  "parts": 37,
   "stored_triangles": 23011,
   "stored_vertices": 21728,
   "drawn_triangles_four_wheels": 25391,
@@ -156,6 +156,73 @@
   0,
   0.309,
   0.9511
+ ],
+ "cockpit": [
+  {
+   "part": "steering_wheel",
+   "source": "steer",
+   "axis": [
+    0.0,
+    0.309,
+    0.9511
+   ],
+   "rest": 0.0,
+   "stop": -1.0,
+   "zero": 0.0,
+   "full": 1.0
+  },
+  {
+   "part": "steering_wheel_metal",
+   "source": "steer",
+   "axis": [
+    0.0,
+    0.309,
+    0.9511
+   ],
+   "rest": 0.0,
+   "stop": -1.0,
+   "zero": 0.0,
+   "full": 1.0
+  },
+  {
+   "part": "cockpit_throttle",
+   "source": "throttle",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0.0,
+   "stop": 0.26,
+   "zero": 0.0,
+   "full": 1.0
+  },
+  {
+   "part": "cockpit_brake",
+   "source": "brake",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0.0,
+   "stop": 0.17,
+   "zero": 0.0,
+   "full": 1.0
+  },
+  {
+   "part": "cockpit_clutch",
+   "source": "clutch",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0.0,
+   "stop": 0.3,
+   "zero": 0.0,
+   "full": 1.0
+  }
  ],
  "driver": {
   "side": "right",
@@ -539,8 +606,8 @@
   ]
  },
  "sha256": {
-  "assets/exported/shiranami_isoshigi_LOD0.glb": "917f6e1949f10c6788a4c79ba84127e7842a730e8167bd5de2b3443e00b34a01",
-  "assets/exported/shiranami_isoshigi_LOD1.glb": "80b3155e65dcb61de6377f94b6cd777aa968e5795d246f0d9c6bf5805f3c5b70",
+  "assets/exported/shiranami_isoshigi_LOD0.glb": "4433fafb6bcb0c793fef12f82ef93e9ddbeeb846f0798d69628774bec4297ca8",
+  "assets/exported/shiranami_isoshigi_LOD1.glb": "a7ba24e540acbf8c21d842075f23c80e5b6f5fdb309c7a4bf3a836ba8f0733c9",
   "assets/exported/shiranami_isoshigi_LOD2.glb": "92c8bcbbe34b8415e3793ac6d80b693e55a1f286ab3835db44ac7bc945ce632b",
   "src/roblox/meshes/shiranami_isoshigi/body_1.luau": "795f2e4cbf675511e0bbb3cc698d169a74f78724e6e33963f38695270ed7f72e",
   "src/roblox/meshes/shiranami_isoshigi/bumper_front_1.luau": "907dfe4f7f81b9d42c0c288cab18a026770d9d1492db38e81a7f33c79695f9bf",
@@ -553,11 +620,14 @@
   "src/roblox/meshes/shiranami_isoshigi/caliper_FR_wing_1.luau": "10f3bccf8525d115ecd63df47557b7670d7a3455622e385dffe7be3bfda71497",
   "src/roblox/meshes/shiranami_isoshigi/caliper_RL_1.luau": "a351e24a1f711637f15d28ae1e3f3b25a1b806062494212e992357da33d238d1",
   "src/roblox/meshes/shiranami_isoshigi/caliper_RR_1.luau": "4def08087dedc6e9c7cc77444b312e75e256e84636edd1fd00a3768c7c3d9aae",
-  "src/roblox/meshes/shiranami_isoshigi/chrome_1.luau": "f2aa26ebe0457864d0c350b67bc092ca504efead6ea0aab6ccd049e558c6a086",
+  "src/roblox/meshes/shiranami_isoshigi/chrome_1.luau": "4ac429094f10b742beaad5e48eacdb962aebedd6150cb6ad06f348a982296046",
+  "src/roblox/meshes/shiranami_isoshigi/cockpit_brake_1.luau": "b88892bc5dd78d9aaeebf5632ebbb1a646418e08842e741f07ec7765f9096b10",
+  "src/roblox/meshes/shiranami_isoshigi/cockpit_clutch_1.luau": "b88892bc5dd78d9aaeebf5632ebbb1a646418e08842e741f07ec7765f9096b10",
+  "src/roblox/meshes/shiranami_isoshigi/cockpit_throttle_1.luau": "a4d172d2710c42da77a3bb59e77442d061f868384c082c0a0e2cd6526be38b87",
   "src/roblox/meshes/shiranami_isoshigi/glass_1.luau": "4325e1e839fd19fca86f46a370f53e8708fcb18b409afd1f0926c3638cd94ffa",
   "src/roblox/meshes/shiranami_isoshigi/hood_1.luau": "1cad8cad5259b6ec80eb1684980a8f8a0b9d67e2821c37605d183b5eb2d4a1aa",
-  "src/roblox/meshes/shiranami_isoshigi/init.luau": "040748a6f5da995c9561f60a67081cb61bc49d5abc9fc3ddf75357ea924c91d4",
-  "src/roblox/meshes/shiranami_isoshigi/interior_1.luau": "261d1fd9a9ac8e97b3490287e32b425e529bd215507e0f6c97f1cb84350e5a3e",
+  "src/roblox/meshes/shiranami_isoshigi/init.luau": "77a0db65f55d155012534dafee120e823e1a14b8620e02c334a4727e9fee6464",
+  "src/roblox/meshes/shiranami_isoshigi/interior_1.luau": "30264259ea353371473fef4efd797c9a06cbab4f4b0229560654600d7c26ef52",
   "src/roblox/meshes/shiranami_isoshigi/interior_accent_1.luau": "d7862f816278901af1d3bf3fe37fc4410f81b40e22352074d7e83a89aa799aba",
   "src/roblox/meshes/shiranami_isoshigi/light_front_1.luau": "6b1143350bd6dc8684cbb275637e3b54a9cd6b8d7c02e7132d1b2b2361df33bb",
   "src/roblox/meshes/shiranami_isoshigi/light_indicator_1.luau": "33255470e1e966792fd11e6d42b25011cbc6b71464e12b66d6960b7085f81698",
@@ -568,7 +638,8 @@
   "src/roblox/meshes/shiranami_isoshigi/side_L_1.luau": "3798f7ad14f111bacdb44c893ba1a7596b97b20e9a1bf7c37206fcdb76a21067",
   "src/roblox/meshes/shiranami_isoshigi/side_R_1.luau": "3b21b1a4b4b30405371ce16e652d04554b4da0e7bdeb0940612a5ffbdebbb82e",
   "src/roblox/meshes/shiranami_isoshigi/steering_wheel_1.luau": "a1804d346e715e104e276239f65957d6052b8c06cef47e2c9710ed7d280707d2",
-  "src/roblox/meshes/shiranami_isoshigi/trim_1.luau": "82172d5d9ea6221b1623ceafd86ab556a35ccb3f0a7b8976165c1e870d60bb19",
+  "src/roblox/meshes/shiranami_isoshigi/steering_wheel_metal_1.luau": "ea86374c09c1ca5801b6358805a027bf3f63d2dec1eca1839c18139cbc4cf2bc",
+  "src/roblox/meshes/shiranami_isoshigi/trim_1.luau": "8bf5d1666bae21fa0c98a37c7c9af34d997b4911addc96d147163ebc38e22b4a",
   "src/roblox/meshes/shiranami_isoshigi/trunk_1.luau": "fcd226af1f6a11c9caf80f73008e7fb4abc8cc56de831abc8e63622f870d93d2",
   "src/roblox/meshes/shiranami_isoshigi/wheel_front_disc_1.luau": "66fedd8d0172ca89972e3d0702e8822fe4cca01674022db19b322c64138cb4ce",
   "src/roblox/meshes/shiranami_isoshigi/wheel_front_rim_1.luau": "9eafff7fad08951f1b98e783be38096f15f1e424b4174506c4be1c041ce8c68b",

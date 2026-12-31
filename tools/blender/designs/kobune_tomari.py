@@ -113,7 +113,7 @@ MIRROR_KIND = "black_trim"
 MIRROR = (0.875, 0.660, 0.985, (0.085, 0.055, 0.065))  # centre, half sizes
 EXHAUST = [(-0.44, 0.196, 0.022)]  # x, z, radius; hangs below the lip of the bumper
 WHEEL = {"rim": 0.68, "spokes": 4, "width": (0.34, 0.26), "pair": 0.0, "reach": (0.24, 0.90), "nuts": 4, "rings": (0.92,)}
-DRIVER = {"x": 0.345, "hip": (-0.150, 0.500), "eye": (-0.240, 1.185), "pedal": (0.700, 0.300), "steering_wheel": (0.225, 0.860)}
+DRIVER = {"x": 0.345, "hip": (-0.150, 0.500), "eye": (-0.240, 1.185), "pedal": (0.700, 0.300), "steering_wheel": (0.225, 0.910)}
 COLORS = [("Harbour Mint", "#9CC9B8"), ("Lantern Yellow", "#E3B23C"), ("Net Grey", "#7C8488")]
 # x, y, z of the moving panels, right side
 PIVOTS = {"door_R": (0.760, 0.900, 0.55), "hood": (0, 1.130, 0.950), "trunk": (0, -1.620, 1.390), "bumper_front": (0, 1.700, 0.42), "bumper_rear": (0, -1.550, 0.42)}

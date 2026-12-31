@@ -5,6 +5,7 @@
 	Shows the exported meshes when available, otherwise a clearly labelled DEV PLACEHOLDER.
 ]]
 local ChassisBuilder = require("./ChassisBuilder")
+local Cockpit = require("./Cockpit")
 local Convert = require("./Convert")
 local Localization = require("./Localization")
 local Materials = require("./Materials")
@@ -54,10 +55,15 @@ type Fields = {
 	_headlights: { SpotLight },
 	_lights: boolean?,
 	_braking: boolean?,
+	eye: vector?, -- of the driver, m; nil until the meshes are there
+	_cockpit: Cockpit.Cockpit, -- empty until the meshes are there
+	_turns: { [number]: CFrame }, -- per piece index: a moving cockpit part, about its pivot in the body frame
+	_resting: boolean,
 	_destroyed: boolean,
 }
 export type CarModel = typeof(setmetatable({} :: Fields, CarModel))
 
+local MIN_SIZE = 0.05 -- studs
 local BARE = Color3.fromRGB(58, 52, 48) -- darker than paint, lighter than black plastic
 
 local function placeholderPart(name: string, size: vector, material: string, shape: Enum.PartType?): Part
@@ -109,6 +115,8 @@ local function clear(self: CarModel)
 	table.clear(self._pieces)
 	table.clear(self._parts)
 	table.clear(self._frames)
+	table.clear(self._turns)
+	self._resting = true
 	self._lights, self._braking = nil, nil
 	self.built += 1
 end
@@ -146,7 +154,10 @@ end
 function CarModel.dress(_self: CarModel, piece: Piece, center: vector?, size: vector?, hurt: number?)
 	local home = piece.home
 	piece.offset = if center then CFrame.new(Convert.studs(center)) else home.offset
-	piece.part.Size = if size then Convert.studs(size) else home.size
+	-- A needle is flat, thinner than the engine lets a script size a part: it is only moved.
+	if math.min(home.size.X, home.size.Y, home.size.Z) >= MIN_SIZE then
+		piece.part.Size = if size then Convert.studs(size) else home.size
+	end
 	if not Materials.LIT[piece.material] then
 		piece.part.Color = home.color:Lerp(BARE, 0.6 * (hurt or 0))
 	end
@@ -275,6 +286,9 @@ function CarModel.new(
 			_headlights = {},
 			_lights = nil,
 			_braking = nil,
+			_cockpit = Cockpit.new({}),
+			_turns = {},
+			_resting = true,
 			_destroyed = false,
 		} :: Fields,
 		CarModel
@@ -308,6 +322,8 @@ function CarModel.new(
 			clear(self)
 			buildMeshes(self, templates)
 			self._room = MeshLoader.wheelRoom(vehicleId)
+			self._cockpit = Cockpit.new(MeshLoader.cockpit(vehicleId))
+			self.eye = MeshLoader.eye(vehicleId)
 			self.placeholder = false
 		end
 		self.placeholderReason = reason
@@ -336,6 +352,45 @@ function CarModel.setLights(self: CarModel, headlights: boolean, braking: boolea
 	end
 end
 
+--[[
+	Steering wheel, needles and pedals of the own car in cockpit view. values: what the car does now (Cockpit.values);
+	nil = everything at rest, which costs nothing from the second call on. Takes effect with the next update.
+]]
+function CarModel.setCockpit(self: CarModel, values: Cockpit.Values?, dt: number)
+	if not values and self._resting then
+		return
+	end
+	local cockpit = self._cockpit
+	if not cockpit.entries[1] then
+		return
+	end
+	cockpit:step(values, dt)
+	self._resting = values == nil
+	table.clear(self._turns)
+	if not values then
+		return
+	end
+	local byName: { [string]: number } = {}
+	for i, entry in cockpit.entries do
+		byName[entry.part] = i
+	end
+	for index, piece in self._pieces do
+		local template = piece.template
+		local at = template and byName[template.entry.name]
+		if template and at then
+			local axis = cockpit.entries[at].axis
+			local pivot = CFrame.new(Convert.studs(template.pivot + self._meshOrigin))
+			local turn = CFrame.fromAxisAngle(Vector3.new(axis[1], axis[2], axis[3]), cockpit.angles[at])
+			self._turns[index] = pivot * turn * pivot:Inverse()
+		end
+	end
+end
+
+-- After a respawn or teleport: needles and pedals show the new values at once.
+function CarModel.resetCockpit(self: CarModel)
+	self._cockpit:reset()
+end
+
 -- Call once per rendered frame after writing `self.wheels`.
 function CarModel.update(self: CarModel)
 	local base = self._root.CFrame
@@ -350,7 +405,8 @@ function CarModel.update(self: CarModel)
 	for i, piece in self._pieces do
 		local corner = piece.corner
 		if corner == 0 then
-			self._frames[i] = base * piece.offset
+			local turn = self._turns[i]
+			self._frames[i] = if turn then base * turn * piece.offset else base * piece.offset
 		else
 			self._frames[i] = (if piece.spins then rolling[corner] else steered[corner]) * piece.offset
 			piece.part.Transparency = if self.wheels[corner].attached then piece.transparency else 1

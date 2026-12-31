@@ -4,6 +4,7 @@ import importlib
 
 import numpy as np
 
+import cockpit
 from carkit.mesh import Quality, join
 
 # spacing of the skin mesh, roundness, chamfer limit
@@ -38,10 +39,11 @@ def build(design, lod=0):
     """
     h, Quality.round, Quality.bevel_from = {**LODS, **getattr(design, "LODS", {})}[lod]
     Quality.rolled_edges, Quality.far = lod == 0, lod == 2
+    cockpit.start(design.ID)
     if getattr(design, "SPECIAL", None):
-        return importlib.import_module(design.SPECIAL).build(lod)
+        return importlib.import_module(design.SPECIAL).build(lod) | cockpit.built()
     out = assemble(design, lod, h)
-    return {n: (mat, p, mesh.clean(n)) for n, (mat, p, mesh) in out.items() if mesh is not None and len(mesh.f)}
+    return {n: (mat, p, mesh.clean(n)) for n, (mat, p, mesh) in out.items() if mesh is not None and len(mesh.f)} | cockpit.built()
 
 
 def assemble(design, lod, h):
@@ -183,11 +185,7 @@ BY_MATERIAL = {
 
 def target_of(name, material, parts):
     """Runtime part that a detailed part goes into."""
-    if name.startswith("steering_wheel_accent"):
-        return "interior_accent"
-    if name.startswith("steering_wheel_metal"):
-        return "chrome"
-    if name.startswith(("wheel_", "caliper_", "steering_wheel")) or name in KEEP:
+    if name.startswith(("wheel_", "caliper_", "steering_wheel", "cockpit_")) or name in KEEP:
         return name
     if material != "paint":
         return BY_MATERIAL[material]

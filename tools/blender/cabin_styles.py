@@ -18,6 +18,7 @@ Every function takes the numbers from CABIN and DRIVER of the design and returns
 
 import numpy as np
 
+import cockpit
 from cabin import cushion, gauge, outward, tick
 from carkit.mesh import Quality, join, lathe, loft, rbox, torus, tube
 
@@ -70,9 +71,10 @@ def dash_chart(design):
     zc, yf = z + 0.040 + r * 0.62, y0 + 0.030
     drum = [(0.004, r * 0.97), (-0.012, r + 0.004), (-0.014, r + 0.011), (-0.004, r + 0.016), (0.10, r + 0.010), (0.13, r * 0.55), (0.132, 0.0)]
     dark.append(outward(lathe(drum, 30, "y", 38)).move(x, yf, zc))
-    q = gauge(np.array([0.0, 0.0, 0.0]), r, 0.09, 13)
+    q = gauge(np.array([0.0, 0.0, 0.0]), r, "speed")
     for out, part in zip((black, chrome, white, red), q):
         out += [m.rotate((1, 0, 0), 14).move(x, yf + 0.004, zc) for m in part]
+    cockpit.dial(q[4].rotate((1, 0, 0), 14).move(x, yf + 0.004, zc), "plate")
     # small screen beside it, on a foot
     sx, sz = x - r - 0.115, z + 0.074
     black.append(rbox((0.150, 0.014, 0.094), (sx, yf + 0.010, sz), 0.006))
@@ -189,7 +191,8 @@ def dash_beam(design):
     chrome.append(rbox((half - pw - 0.13, 0.006, 0.006), (lx, y0 + 0.098, rail - 0.086), 0.002))
     dark.append(column(design, (0.095, 0.17, 0.070), 0.150))
     for s in (-1, 1):
-        chrome.append(rbox((0.010, 0.022, 0.060), (x + s * 0.095, g["steering_wheel"][0] + 0.052, g["steering_wheel"][1] + 0.010), 0.003))
+        t = np.radians(k["wheel"]["tilt"])  # behind the plane of the spokes, which turn past them
+        chrome.append(rbox((0.010, 0.016, 0.060), (0, 0, 0), 0.003).rotate((1, 0, 0), -k["wheel"]["tilt"]).move(x + s * 0.095, g["steering_wheel"][0] + 0.047 * np.cos(t), g["steering_wheel"][1] - 0.047 * np.sin(t)))
     return dark, accent, black, chrome, white, red
 
 
@@ -199,22 +202,21 @@ def bolt(c, size=0.007, way="y"):
     return outward(m).move(*c)
 
 
-def square_dial(edge, needle, ticks, red_from):
-    """Square instrument around the origin, facing -y: (black, chrome, white, red)."""
+def square_dial(edge, source):
+    """Square instrument around the origin, facing -y: (black, chrome, white, red, needle)."""
     e, w = edge / 2, 0.007
     black = [rbox((edge - w, 0.004, edge - w), (0, 0, 0), 0.001)]
     chrome = [rbox((edge, 0.012, w) if i < 2 else (w, 0.012, edge - 2 * w), (0, 0, s * (e - w / 2)) if i < 2 else (s * (e - w / 2), 0, 0), 0.002) for i, s in enumerate((-1, 1, -1, 1))]
     white, red = [], []
-    for i in range(ticks):
-        t = np.radians(225 - 270 * i / (ticks - 1))
-        long = i % 2 == 0
+    for share, kind, hot in cockpit.marks(source):
+        t = np.radians(cockpit.angle(share))
+        width, long = {"short": (0.0026, 0.007), "long": (0.0042, 0.015), "limit": (0.0048, 0.018)}[kind]
         reach = (e - 0.014) / max(abs(np.cos(t)), abs(np.sin(t)), 0.80)  # the scale follows the square, its corners are cut
-        m = tick((0.0040 if long else 0.0026, 0.002, 0.013 if long else 0.007), (0, -0.0035, reach - (0.0065 if long else 0.0035)))
-        (red if i >= red_from else white).append(m.rotate((0, 1, 0), 90 - np.degrees(t)))
-    t = 225 - 270 * needle
-    red.append(tick((0.0040, 0.0025, e * 0.86), (0, -0.0065, e * 0.30)).rotate((0, 1, 0), 90 - t))
+        m = tick((width, 0.002, long), (0, -0.0035, reach - long / 2))
+        (red if hot else white).append(m.rotate((0, 1, 0), 90 - np.degrees(t)))
+    needle = tick((0.0040, 0.0025, e * 0.86), (0, -0.0065, e * 0.30)).rotate((0, 1, 0), 90 - cockpit.angle(0))
     chrome.append(outward(lathe([(-0.010, 0.0), (-0.009, 0.0065), (0.0, 0.0075)], 12, "y", 40)))
-    return black, chrome, white, red
+    return black, chrome, white, red, cockpit.Needle(source, needle, (0, -0.0065, 0))
 
 
 def dash_yard(design):
@@ -234,12 +236,14 @@ def dash_yard(design):
 
     # three square dials in one housing that stands on the board, engine speed in the middle
     wide = 3 * edge + 0.044
-    lean = lambda m: m.rotate((1, 0, 0), -10).move(x, y0 - 0.012, z - 0.044)
+    lean = lambda m: m.rotate((1, 0, 0), -10).move(x, y0 - 0.012, z - 0.044 + k.get("dial_lift", 0.0))
     dark.append(lean(rbox((wide + 0.030, 0.085, edge + 0.040), (0, 0.026, 0), 0.010)))
     black.append(lean(rbox((wide + 0.006, 0.006, edge + 0.016), (0, -0.0175, 0), 0.002)))
-    for i, (needle, ticks, limit) in enumerate(((0.0, 13, 99), (0.10, 15, 13), (0.62, 7, 6))):
-        for out, part in zip((black, chrome, white, red), square_dial(edge, needle, ticks, limit)):
+    for i, source in enumerate(("speed", "rpm", "coolant")):
+        q = square_dial(edge, source)
+        for out, part in zip((black, chrome, white, red), q):
             out += [lean(m.move((i - 1) * (edge + 0.014), -0.022, 0)) for m in part]
+        cockpit.dial(lean(q[4].move((i - 1) * (edge + 0.014), -0.022, 0)), "plate")
     # passenger side: painted plate with a lid, in front of it the grab bar, long enough for two hands
     panel(accent, -half + 0.150, -0.150, z - 0.232, z - 0.030)
     lid = -(half) / 2
@@ -284,22 +288,23 @@ def dash_wing(design):
     accent.append(outward(loft([[(u * (half - 0.004), edge(u) + a, z + b + lift(u)) for a, b in ((0.0095, -0.030), (-0.0035, -0.022), (-0.0035, -0.016), (0.0095, -0.007))] for u in us], False, False, 60, (0, -1, 0))))
     # one large dial in the middle of the driver's view, two small ones a little lower beside it, each in a tube like the valves of a horn
     at = lambda u: edge(u / half) + 0.004
-    for dx, r, up, needle, ticks in ((0.0, big, 0.062, 0.12, 17), (-big - small - 0.022, small, 0.036, 0.55, 7), (big + small + 0.022, small, 0.036, 0.40, 7)):
-        c = np.array([x + dx, at(x + dx) - 0.004, z + up])
+    for dx, r, up, source in ((0.0, big, 0.062, "rpm"), (-big - small - 0.022, small, 0.036, "speed"), (big + small + 0.022, small, 0.036, "coolant")):
+        c = np.array([x + dx, at(x + dx) - 0.004, z + up + k.get("dial_lift", 0.0)])
         tube_ = [(0.004, r * 0.97), (-0.010, r + 0.002), (-0.012, r + 0.007), (0.0, r + 0.010), (0.085, r + 0.004), (0.095, r * 0.7), (0.096, 0.0)]
         dark.append(outward(lathe(tube_, 32 if r == big else 24, "y", 38)).move(*c))
-        q = gauge(np.zeros(3), r, needle, ticks)
+        q = gauge(np.zeros(3), r, source)
         for out, part in zip((black, chrome, white, red), q):
             out += [m.rotate((1, 0, 0), 14).move(c[0], c[1] + 0.003, c[2]) for m in part]
+        cockpit.dial(q[4].rotate((1, 0, 0), 14).move(c[0], c[1] + 0.003, c[2]), "plate")
         accent.append(torus(r + 0.0085, 0.0032, 28, 5, "y").move(c[0], c[1] - 0.011, c[2]))
     # fixed shift paddles behind the wheel, long and curved like the feathers
     tilt = k["wheel"]["tilt"]
     hub = np.array([x, *g["steering_wheel"]])
     for s in (-1, 1):
         h = np.linspace(-0.055, 0.115, 6)
-        rows = [[(s * (0.092 + 0.10 * (q + 0.055) ** 1.0 + a * w), 0.046 + 0.004 * (a == 0), q) for a in (-1, 0, 1)] for q, w in zip(h, (0.009, 0.016, 0.018, 0.017, 0.013, 0.004))]
+        rows = [[(s * (0.116 + 0.10 * (q + 0.055) ** 1.0 + a * w), 0.046 + 0.004 * (a == 0), q) for a in (-1, 0, 1)] for q, w in zip(h, (0.009, 0.016, 0.018, 0.017, 0.013, 0.004))]
         accent.append(plates_both(loft(rows, False, False, 40, (0, -1, 0))).rotate((1, 0, 0), -tilt).move(*hub))
-        chrome.append(tube([(s * 0.030, 0.060, 0.0), (s * 0.095, 0.052, 0.0)], 0.006, 6).rotate((1, 0, 0), -tilt).move(*hub))
+        chrome.append(tube([(s * 0.030, 0.060, 0.0), (s * 0.119, 0.052, 0.0)], 0.006, 6).rotate((1, 0, 0), -tilt).move(*hub))
     # a slim sheet hangs from the wing to the bridge between the seats; round vents in the wing
     tw, top = k["tunnel"]
     q = [(y0 + 0.030, z - 0.036), (y0 + 0.005, z - 0.075), (y0 - 0.060, top + 0.120), (y0 - 0.110, top + 0.016), (y0 - 0.085, top + 0.010), (y0 - 0.035, top + 0.115), (y0 + 0.028, z - 0.085), (y0 + 0.055, z - 0.040)]

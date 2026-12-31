@@ -189,6 +189,12 @@ upright to caliper 8.9 mm, to the rim 21.5 and 18.9 mm.
 * LOD0 names are `door_R`, `door_R_card`, `wheel_FL_tire` and so on. A name prefix marks the assembly it moves with.
 * Doors turn around a vertical axis at their front edge, the bonnet around its rear edge, the boot lid around its front
   edge, the steering wheel around `steering_axis` in the manifest. Wheels and calipers pivot at the hub.
+* Cockpit (`tools/blender/cockpit.py`): needles (`cockpit_rpm`, `_speed`, `_boost`, `_coolant`, pivot on the dial axis), pedals (`cockpit_throttle`,
+  `_brake`, `_clutch`, pivot at the hinge; the Yoiyami has a `_arm` part each in a second material) and `steering_wheel*` (hub) are runtime parts of
+  their own, listed in the `cockpit` table (ARCHITECTURE.md section 6). The eye point is `driver.eye`, the column `steering_axis`, the pivots are the
+  `pivot` of each part in the mesh module. Scales are in `DIALS`: the first red mark is the red line, the overheating temperature or the largest
+  boost of the catalogue; long marks every 1000 rpm, every 100 km/h (Falcetta 120, its speedometer is small). Kaltenrode (two screens) and Isoshigi
+  (one display) have no needles. The gear lever does not move yet.
 * Runtime parts: painted panels and bumpers stay separate so damage can bend them (the dents work on every part of the body, whatever its
   name). Painted mirrors and handles belong to the doors.
   Glass, black trim, chrome and cabin are merged by material. Opening a door in the game therefore needs a different
@@ -254,6 +260,7 @@ have to exist and to be painted. These checks compare the mesh with the styling 
   A ray that ends in nothing or on a wheel must have gone through a window, and not through the back of rubber or printed border, window or not.
   Tolerance: slits seen less than 0.7 degrees wide, and 8 rays per eye in all.
 * `KNOWN_GAPS`, `KNOWN_BELOW`, `KNOWN_INSIDE`, `KNOWN_WELLS` and `KNOWN_CONTACTS` in a design name accepted places as box and greatest number of rays. No car has any.
+* **Cockpit** (`cockpit_check.py`, decoded modules): dial pivots and marks, needles visible past the wheel, pedals clear of floor and bulkhead, wheel free of contact at every angle.
 * **Foot wells** (LOD0 and the modules, `skin_rays.foot_wells`): ten pictures from the driver's eye at the plane of the pedals, door to door, rays 0.75 mm apart, so a slit 3 mm wide
   counts. Tolerance: 40 of these rays in all.
 * **Open cars** (`OPEN` in the design): inside the rim, and only there, one may see the parts named, to the depth given; nothing at all behind the opening is a hole as before. From the eye

@@ -168,7 +168,7 @@ PLATE_TEXT = ("REDLINE 50", "HY 16-88")
 CABIN = {
     "belt": 0.885, "floor": 0.225, "half_width": 0.715,
     "shelf": (0.800, 0.430, 0.835),  # dashboard: front edge, edge towards the driver, top
-    "binnacle": (0.360, 0.092, 0.170), "dials": [(-0.083, 0.036, 0.06), (0.083, 0.036, 0.55)],
+    "pedal_shift": (0.050, 0.100), "dial_lift": -0.007, "binnacle": (0.360, 0.092, 0.170), "dials": [(-0.083, 0.036, "speed"), (0.083, 0.036, "rpm")],
     "wheel": {"radius": 0.190, "grip": 0.0115, "tilt": 24, "spokes": 2},
     "seat": {"width": 0.48, "cushion": 0.355, "back": 0.53, "recline": 19, "headrest": True},
     "bench": (-0.560, -1.020, 0.425, -1.190, 0.850),  # front edge, foot of the back, seat height, top of the back

@@ -73,6 +73,16 @@ time of that are unknown. See `docs/world-design/streaming.md`.
 * Race classes need a performance index computed by the server after every change of parts or settings.
 * Repairing a wreck costs more than a new cheap car, and a player with one wrecked car and no money is stuck (T-09-01).
 
+## Moving cockpit
+
+* NOT RUN IN STUDIO: the turn of wheel, needles and pedals (`CarModel.setCockpit`) is tested in the CLI and drawn in Blender only.
+* The dials have marks, no numbers: the Yoiyami LOD1 has 20 triangles of its budget left.
+* Kaltenrode and Isoshigi have digital instruments, their screens do not change. The gear lever and the handbrake do not move.
+* Speed beyond the scale (tuned cars) stops the needle at its end. The pedals are hardly visible from the seat.
+* Look back from the cockpit sits behind the tail without a wall test: reversed against a wall the camera is inside it.
+* Pedal arms end 8 to 16 cm short of any structure, hardly visible from the seat. `cockpit_check.py` does not notice a reversed `steer` row, the headless test does.
+* The cockpit camera sits at the eye point of each car and looks 6 degrees down. Until the meshes are loaded it uses a rough place from width, height and length.
+
 ## Open points of the security review
 
 * A speed hack just above the car's top speed can still win the oval alone. Needs a simulated lap time per car.

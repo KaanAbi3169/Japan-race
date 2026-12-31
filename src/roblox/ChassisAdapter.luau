@@ -130,6 +130,10 @@ end
 -- After a teleport or a change of owner: no old wheel speeds, no phantom impact.
 function ChassisAdapter.reset(self: ChassisAdapter)
 	Vehicle.resetTransients(self.sim)
+	-- The next frame may be drawn before the next step: the instruments must not show the old values.
+	local telemetry = self.sim.telemetry
+	telemetry.speed, telemetry.boost = 0, 0
+	telemetry.rpm = self.sim.spec.engine.idleRpm
 	self._predicted = nil
 	self._quietUntil = os.clock() + 0.5
 	self._force.Force = Vector3.zero

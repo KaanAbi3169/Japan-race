@@ -31,9 +31,9 @@
   {
    "level": 0,
    "file": "assets/exported/kobune_tomari_LOD0.glb",
-   "parts": 75,
-   "triangles": 75488,
-   "vertices": 59960,
+   "parts": 79,
+   "triangles": 75476,
+   "vertices": 59936,
    "largest_part_triangles": 12586,
    "body_dimensions_m": {
     "length": 3.6812,
@@ -49,9 +49,9 @@
   {
    "level": 1,
    "file": "assets/exported/kobune_tomari_LOD1.glb",
-   "parts": 34,
-   "triangles": 23584,
-   "vertices": 21757,
+   "parts": 39,
+   "triangles": 23582,
+   "vertices": 21753,
    "largest_part_triangles": 4580,
    "body_dimensions_m": {
     "length": 3.6798,
@@ -86,11 +86,11 @@
  "runtime": {
   "lod": 1,
   "modules": "src/roblox/meshes/kobune_tomari",
-  "parts": 25,
-  "stored_triangles": 20536,
-  "stored_vertices": 18682,
-  "drawn_triangles_four_wheels": 23584,
-  "base64_characters": 488136,
+  "parts": 30,
+  "stored_triangles": 20534,
+  "stored_vertices": 18678,
+  "drawn_triangles_four_wheels": 23582,
+  "base64_characters": 488052,
   "note": "wheel_tire, wheel_rim and wheel_disc are one shared right-hand wheel around its hub; the loader places it at every corner"
  },
  "wheel_positions": {
@@ -148,7 +148,7 @@
   ],
   "steering_wheel": [
    0.345,
-   0.86,
+   0.91,
    -0.225
   ]
  },
@@ -156,6 +156,86 @@
   0,
   0.4695,
   0.8829
+ ],
+ "cockpit": [
+  {
+   "part": "steering_wheel",
+   "source": "steer",
+   "axis": [
+    0.0,
+    0.4695,
+    0.8829
+   ],
+   "rest": 0.0,
+   "stop": -1.0,
+   "zero": 0.0,
+   "full": 1.0
+  },
+  {
+   "part": "steering_wheel_metal",
+   "source": "steer",
+   "axis": [
+    0.0,
+    0.4695,
+    0.8829
+   ],
+   "rest": 0.0,
+   "stop": -1.0,
+   "zero": 0.0,
+   "full": 1.0
+  },
+  {
+   "part": "cockpit_speed",
+   "source": "speed",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0.0,
+   "stop": -4.7124,
+   "zero": 0.0,
+   "full": 220.0
+  },
+  {
+   "part": "cockpit_throttle",
+   "source": "throttle",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0.0,
+   "stop": 0.26,
+   "zero": 0.0,
+   "full": 1.0
+  },
+  {
+   "part": "cockpit_brake",
+   "source": "brake",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0.0,
+   "stop": 0.17,
+   "zero": 0.0,
+   "full": 1.0
+  },
+  {
+   "part": "cockpit_clutch",
+   "source": "clutch",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0.0,
+   "stop": 0.3,
+   "zero": 0.0,
+   "full": 1.0
+  }
  ],
  "driver": {
   "side": "right",
@@ -579,8 +659,8 @@
   ]
  },
  "sha256": {
-  "assets/exported/kobune_tomari_LOD0.glb": "4a5af1d94ae56779db55e295cdbdd13dcffef5eabae25c604785de97663e8d97",
-  "assets/exported/kobune_tomari_LOD1.glb": "7b74cf04ed9889751132e86d1675db7f3d9cfe871f2ff5a96c0aa2eb2211d604",
+  "assets/exported/kobune_tomari_LOD0.glb": "04a6e6ef49190d39fce0cb00fea13d7a569496ca63b102540600c610c530b572",
+  "assets/exported/kobune_tomari_LOD1.glb": "0041e32d01a2f2407d4ad140bda10f7bac53a7afce4d159e611ef19a6dfd46d1",
   "assets/exported/kobune_tomari_LOD2.glb": "875c7a6ab6628baec9f5fe7009e8375952f9af08c4c1ea899a4a393f6d9dac1e",
   "src/roblox/meshes/kobune_tomari/body_1.luau": "4de258ccb443338c38224ccfe57f7930a264cd055b144797970c4c021ee86ce7",
   "src/roblox/meshes/kobune_tomari/bumper_front_1.luau": "22a4469a4e9b3fd8e6cfbd340f83d17d9caa1bacf76612b7387bb01a1327a98f",
@@ -589,21 +669,26 @@
   "src/roblox/meshes/kobune_tomari/caliper_FR_1.luau": "2301fb515a4c72ad2309d09c3a7be5e43e49182371ad376bae05dcd981dd86b9",
   "src/roblox/meshes/kobune_tomari/caliper_RL_1.luau": "5e04aa620470ced9800d698e906c12d53794f9a4990ad539ddf7c33907c533d6",
   "src/roblox/meshes/kobune_tomari/caliper_RR_1.luau": "2301fb515a4c72ad2309d09c3a7be5e43e49182371ad376bae05dcd981dd86b9",
-  "src/roblox/meshes/kobune_tomari/chrome_1.luau": "6bf46fb34cca177658ac3e0e0e8ea834123d81835d6f1bf2255dbd3af3935a3d",
+  "src/roblox/meshes/kobune_tomari/chrome_1.luau": "75f4b294daf3f3d69c01a8c3761c6632a87cceff6be3adb0ef26363f50b7a134",
+  "src/roblox/meshes/kobune_tomari/cockpit_brake_1.luau": "9f94c08cf2c52084684490ae8d83c472bce9936d82dfb156e892e58946d723f0",
+  "src/roblox/meshes/kobune_tomari/cockpit_clutch_1.luau": "9f94c08cf2c52084684490ae8d83c472bce9936d82dfb156e892e58946d723f0",
+  "src/roblox/meshes/kobune_tomari/cockpit_speed_1.luau": "c6ef8e395fdf0f42d5ebfdef74e63a8d0d02855ec92084129900ed6d0538a74d",
+  "src/roblox/meshes/kobune_tomari/cockpit_throttle_1.luau": "c67620547d107b0ad7041c3f9132b67c52401e3066b62fe49e8e2b337e8067b7",
   "src/roblox/meshes/kobune_tomari/door_L_1.luau": "e43716b938b137dc787d1fcec0138f0cc0639a348d1f635453790512145acdd7",
   "src/roblox/meshes/kobune_tomari/door_R_1.luau": "59e527c3cd459b987612bc79cdbd2831728054b90cd403d0cafd140d27485c01",
   "src/roblox/meshes/kobune_tomari/glass_1.luau": "5eb3d769f31e5632b5ec16b12d1dcf73d8a266f7dfa55748e3c614351a5fbe77",
   "src/roblox/meshes/kobune_tomari/hood_1.luau": "5623064f464be766b0168c49eebca5e8bc91e01ad37b2b70f9e7a610b5310df9",
-  "src/roblox/meshes/kobune_tomari/init.luau": "ec394c4421ad63e8c87a76000f77f8f45ce5e2d146f199e78f53f65ea56dcb38",
-  "src/roblox/meshes/kobune_tomari/interior_1.luau": "9cae54f798cda7bbe5ce0907a0407df7d97a1a4c9aca2e5c79c6d317e19dec8d",
+  "src/roblox/meshes/kobune_tomari/init.luau": "54f6deaffa7c289c3061e61cf9aef10481783cfc14cb8746f128ee124d620714",
+  "src/roblox/meshes/kobune_tomari/interior_1.luau": "d3fd975306400e0010a853fa67b2d34e1f9c86a614de6c31c21470f9841f5365",
   "src/roblox/meshes/kobune_tomari/interior_accent_1.luau": "42338137dea6ae4f41a045aa56791ddc27e75e9bf375150bf43b16b6af7ce636",
   "src/roblox/meshes/kobune_tomari/light_front_1.luau": "6258cd17ac5ff3435bd1954a0631278cef2d8d05897001db42af5bd42907f8e9",
   "src/roblox/meshes/kobune_tomari/light_indicator_1.luau": "71183c93f1dc14650a2912fa816ad86ca8cc6d434a0be524d4fe3cf698e38263",
   "src/roblox/meshes/kobune_tomari/light_rear_1.luau": "e63775bb85afd461cf2bad2e5f9b5c6b0bd408d0e69dffe160d829a2f74e1079",
-  "src/roblox/meshes/kobune_tomari/plates_1.luau": "53ef8931dd080237cf37a7bf290db4e3aefbec8b174ac45a7d4fdb344839904d",
+  "src/roblox/meshes/kobune_tomari/plates_1.luau": "4aa6376a8af535e7b125bc33f3183a85bc9dbeab5faafd42bcc7056d4cf27ef6",
   "src/roblox/meshes/kobune_tomari/seats_1.luau": "f8928eaf2401671e77698463495b1f597455eba08047f2d12ac97f06ae24a201",
   "src/roblox/meshes/kobune_tomari/steering_wheel_1.luau": "52fc8f2eee2119c979adf787a287dba2bd1899e37cac31b9adc8aa4436c61dab",
-  "src/roblox/meshes/kobune_tomari/trim_1.luau": "884b678dedef895a4c0d5a4f5f31d274d19f19017d3376b127a8d09909bfc1a5",
+  "src/roblox/meshes/kobune_tomari/steering_wheel_metal_1.luau": "10cf16ffb0f9a3cd6d50a62fea27b3a5832a3528aca9db3f3bb6f37bd2b4bb07",
+  "src/roblox/meshes/kobune_tomari/trim_1.luau": "e80b86dfbdbb7a0ee9f3bf6bf31d57904547775952961830c734eab36fede4ae",
   "src/roblox/meshes/kobune_tomari/trunk_1.luau": "f70ac4e0a7ac9e69db9b7034f13f3603cd032f2b63ad3f199e99b51e9468598d",
   "src/roblox/meshes/kobune_tomari/wheel_disc_1.luau": "efe2448ca77793a37d9cfd3269ebeced4d2c2f4465696febf395be057478c6e4",
   "src/roblox/meshes/kobune_tomari/wheel_rim_1.luau": "3874d91789db4f4d36cd161f3773682959d1f934034e43b6cc414cbf07f9e886",

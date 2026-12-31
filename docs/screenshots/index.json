@@ -174,7 +174,7 @@
 			"title": "Cockpit des Hiyori 1600",
 			"text": "Einfacher Innenraum. Die ausgearbeitete Fassung kommt noch.",
 			"state": "3D-Modell fertig und unabhängig geprüft",
-			"time": "2026-12-31T05:33:22Z"
+			"time": "2026-12-31T23:34:53Z"
 		},
 		{
 			"file": "tomari_front34.webp",
@@ -206,7 +206,7 @@
 			"title": "Cockpit des Tomari",
 			"text": "Ein einzelnes Rundinstrument und Teile in Wagenfarbe.",
 			"state": "3D-Modell fertig und unabhängig geprüft",
-			"time": "2026-12-31T05:33:22Z"
+			"time": "2026-12-31T23:34:53Z"
 		},
 		{
 			"file": "markgraf_front34.webp",
@@ -238,7 +238,7 @@
 			"title": "Cockpit des Markgraf V8",
 			"text": "Breites Anzeigefeld mit bernsteinfarbener Linie.",
 			"state": "3D-Modell fertig und unabhängig geprüft",
-			"time": "2026-12-31T05:33:22Z"
+			"time": "2026-12-31T23:34:53Z"
 		},
 		{
 			"file": "saltpan_front34.webp",
@@ -270,7 +270,7 @@
 			"title": "Cockpit des Saltpan 7.0",
 			"text": "Drei rechteckige Instrumente und Blechflächen in Wagenfarbe.",
 			"state": "3D-Modell fertig und unabhängig geprüft",
-			"time": "2026-12-31T09:06:38Z"
+			"time": "2026-12-31T23:34:53Z"
 		},
 		{
 			"file": "falcetta_front34.webp",
@@ -302,7 +302,7 @@
 			"title": "Cockpit der Falcetta",
 			"text": "Runde Instrumente und große Schaltwippen.",
 			"state": "3D-Modell fertig und unabhängig geprüft",
-			"time": "2026-12-31T09:06:38Z"
+			"time": "2026-12-31T23:34:53Z"
 		},
 		{
 			"file": "isoshigi_front34.webp",
@@ -334,7 +334,7 @@
 			"title": "Cockpit des Isoshigi",
 			"text": "Kleines Lenkrad mit Anzeige, blanke Wanne, kein Dach.",
 			"state": "3D-Modell fertig und unabhängig geprüft",
-			"time": "2026-12-31T12:59:45Z"
+			"time": "2026-12-31T23:34:53Z"
 		},
 		{
 			"file": "car_front.webp",
@@ -358,7 +358,7 @@
 			"title": "Cockpit",
 			"text": "Einfacher Innenraum. Die ausgearbeitete Fassung kommt noch.",
 			"state": "Erste Fassung",
-			"time": "2026-12-31T20:14:08Z"
+			"time": "2026-12-31T23:34:53Z"
 		},
 		{
 			"file": "traffic_bodies.webp",
@@ -367,6 +367,14 @@
 			"text": "Sieben Arten: links die alten Kisten, daneben die neuen Karosserien von vorn und von hinten.",
 			"state": "3D-Modell fertig und unabhängig geprüft",
 			"time": "2026-12-31T20:14:08Z"
+		},
+		{
+			"file": "cockpits.webp",
+			"area": "Autos",
+			"title": "Bewegliche Cockpits",
+			"text": "Alle sieben Spielerautos aus der Sicht des Fahrers bei halber Drehzahl und 100 km/h. Lenkrad, Nadeln und Pedale bewegen sich.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-31T23:34:53Z"
 		},
 		{
 			"file": "dent_front.webp",

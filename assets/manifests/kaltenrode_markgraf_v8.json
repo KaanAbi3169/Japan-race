@@ -31,7 +31,7 @@
   {
    "level": 0,
    "file": "assets/exported/kaltenrode_markgraf_v8_LOD0.glb",
-   "parts": 87,
+   "parts": 90,
    "triangles": 79101,
    "vertices": 63848,
    "largest_part_triangles": 13064,
@@ -49,7 +49,7 @@
   {
    "level": 1,
    "file": "assets/exported/kaltenrode_markgraf_v8_LOD1.glb",
-   "parts": 36,
+   "parts": 40,
    "triangles": 26157,
    "vertices": 25337,
    "largest_part_triangles": 4306,
@@ -86,11 +86,11 @@
  "runtime": {
   "lod": 1,
   "modules": "src/roblox/meshes/kaltenrode_markgraf_v8",
-  "parts": 30,
+  "parts": 34,
   "stored_triangles": 23681,
   "stored_vertices": 22485,
   "drawn_triangles_four_wheels": 26157,
-  "base64_characters": 579216,
+  "base64_characters": 579220,
   "note": "wheel_front_* and wheel_rear_* are one shared right-hand wheel per axle around its hub"
  },
  "wheel_positions": {
@@ -166,6 +166,73 @@
   0,
   0.3746,
   0.9272
+ ],
+ "cockpit": [
+  {
+   "part": "steering_wheel",
+   "source": "steer",
+   "axis": [
+    0.0,
+    0.3746,
+    0.9272
+   ],
+   "rest": 0.0,
+   "stop": -1.0,
+   "zero": 0.0,
+   "full": 1.0
+  },
+  {
+   "part": "steering_wheel_metal",
+   "source": "steer",
+   "axis": [
+    0.0,
+    0.3746,
+    0.9272
+   ],
+   "rest": 0.0,
+   "stop": -1.0,
+   "zero": 0.0,
+   "full": 1.0
+  },
+  {
+   "part": "cockpit_throttle",
+   "source": "throttle",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0.0,
+   "stop": 0.26,
+   "zero": 0.0,
+   "full": 1.0
+  },
+  {
+   "part": "cockpit_brake",
+   "source": "brake",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0.0,
+   "stop": 0.17,
+   "zero": 0.0,
+   "full": 1.0
+  },
+  {
+   "part": "cockpit_clutch",
+   "source": "clutch",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0.0,
+   "stop": 0.3,
+   "zero": 0.0,
+   "full": 1.0
+  }
  ],
  "driver": {
   "side": "right",
@@ -589,8 +656,8 @@
   ]
  },
  "sha256": {
-  "assets/exported/kaltenrode_markgraf_v8_LOD0.glb": "72c5d235b8fc2344fd193a65a15557e0f95142382945be9eae264c66bcf18edc",
-  "assets/exported/kaltenrode_markgraf_v8_LOD1.glb": "90ee90d95d57fb5535568bc031dfeb963081b834647b1f7d9182bd7f1a998bd4",
+  "assets/exported/kaltenrode_markgraf_v8_LOD0.glb": "2160216cc696dc2d5fa9ae577326f7ff7f5ddb6c1eef6ff9c4a5ee93fe615a73",
+  "assets/exported/kaltenrode_markgraf_v8_LOD1.glb": "a27707964cf5b9d668223b5c2316bbd8d0b0f38fd6c83822503e77b5f3a86831",
   "assets/exported/kaltenrode_markgraf_v8_LOD2.glb": "4956451074d641a39f558594a86e2a58af0e2dd856951e85200f07c3374fbbe9",
   "src/roblox/meshes/kaltenrode_markgraf_v8/body_1.luau": "53acd75c8511ea1a45864a34d70a0d6fa5d17a598abb06370b0832c7103db07e",
   "src/roblox/meshes/kaltenrode_markgraf_v8/bumper_front_1.luau": "e258bbd42c0e83635076454572dd1100e473de3a1a4aed9caee92c19a23928db",
@@ -599,15 +666,18 @@
   "src/roblox/meshes/kaltenrode_markgraf_v8/caliper_FR_1.luau": "ec1f3dd942f194613f4a96099447b9f6850038f596cfae072c32289d12b67844",
   "src/roblox/meshes/kaltenrode_markgraf_v8/caliper_RL_1.luau": "b2b72dba31a5f6d8e04c66ae66ce9181771ff39977b1fbc9b7c05bf5c026e664",
   "src/roblox/meshes/kaltenrode_markgraf_v8/caliper_RR_1.luau": "ec1f3dd942f194613f4a96099447b9f6850038f596cfae072c32289d12b67844",
-  "src/roblox/meshes/kaltenrode_markgraf_v8/chrome_1.luau": "761115260b50ae67248728ab4e7b0f5c83eba1354a381f3a57dd7cf013383949",
+  "src/roblox/meshes/kaltenrode_markgraf_v8/chrome_1.luau": "184115c15668fb976c062c39cb6a437a6658c5112052ba9b810453e30406dc8d",
+  "src/roblox/meshes/kaltenrode_markgraf_v8/cockpit_brake_1.luau": "9f94c08cf2c52084684490ae8d83c472bce9936d82dfb156e892e58946d723f0",
+  "src/roblox/meshes/kaltenrode_markgraf_v8/cockpit_clutch_1.luau": "9f94c08cf2c52084684490ae8d83c472bce9936d82dfb156e892e58946d723f0",
+  "src/roblox/meshes/kaltenrode_markgraf_v8/cockpit_throttle_1.luau": "c67620547d107b0ad7041c3f9132b67c52401e3066b62fe49e8e2b337e8067b7",
   "src/roblox/meshes/kaltenrode_markgraf_v8/door_L_1.luau": "7b09a5f09588f8bf0ca7b17f5a6633037fe09f740066b91d59333f6d1c672870",
   "src/roblox/meshes/kaltenrode_markgraf_v8/door_R_1.luau": "7189a6700c2abdda85e348e0b75e63f69c1c7faceee4942093628f9957f6302c",
   "src/roblox/meshes/kaltenrode_markgraf_v8/door_rear_L_1.luau": "bf0646af3cb2841746b82cd32d2fd9e0d649899d578e40f7de50fcd12598bd2d",
   "src/roblox/meshes/kaltenrode_markgraf_v8/door_rear_R_1.luau": "29673f8de52618d9708901d9b6fe3a5faa70680e3f26583ef5f6cce58d643e3b",
   "src/roblox/meshes/kaltenrode_markgraf_v8/glass_1.luau": "3302e82445ad1e27f01464e658d52d9e27236f13c213628d5af847efb404a2c4",
   "src/roblox/meshes/kaltenrode_markgraf_v8/hood_1.luau": "671a5d58c34bd70564162a65587b758d3d97891b7ed59cd7d9623fc51773f18d",
-  "src/roblox/meshes/kaltenrode_markgraf_v8/init.luau": "bc946a82ccbf0b0575878d84015ee0d3d2d295da426eb8bf04550e7cf6457ea1",
-  "src/roblox/meshes/kaltenrode_markgraf_v8/interior_1.luau": "f7d85440454cf6f947fee765355520decff8bca66ceb4a480816ef2b860cb922",
+  "src/roblox/meshes/kaltenrode_markgraf_v8/init.luau": "2c25a38eae5e4e4a3290801b8c72b4de9e80f0d6f16b4deb84732c9a8038122a",
+  "src/roblox/meshes/kaltenrode_markgraf_v8/interior_1.luau": "b79b9cdf325d9b52d52ca1f5dc06ce2395efa78714c8b20e72882f9eaf2f7eb4",
   "src/roblox/meshes/kaltenrode_markgraf_v8/interior_accent_1.luau": "3dbeb40bfadafe6bbd8eb4f2a011ad7373f9b3c758e042a76d982d8a5df6c455",
   "src/roblox/meshes/kaltenrode_markgraf_v8/light_front_1.luau": "6c1bc536e39a6bec712f445c8ac530d899cc8aeb7df8e68b51b7d6903eb7c431",
   "src/roblox/meshes/kaltenrode_markgraf_v8/light_indicator_1.luau": "cb86199f93eb39654e149ef3675978c26161c47384a317577660d55be2f418d6",
@@ -615,7 +685,8 @@
   "src/roblox/meshes/kaltenrode_markgraf_v8/plates_1.luau": "885dc283be728c943439da6c8dc9b2dc294f8a8177e440e8eeafc314321ee51c",
   "src/roblox/meshes/kaltenrode_markgraf_v8/seats_1.luau": "f3fba7da42480ed61b9ce1174ff02fb73f4b17c28e4a12b8acd57ea1a0e52d7c",
   "src/roblox/meshes/kaltenrode_markgraf_v8/steering_wheel_1.luau": "b01dfcdd826c6b46b6779f9e9c3706811ad8bfc91de1a00618c764641a8caa4f",
-  "src/roblox/meshes/kaltenrode_markgraf_v8/trim_1.luau": "7c164d6f2b32407fcd968eee7166fbe4c8304c14da2afec1e0bb355ba70d1d15",
+  "src/roblox/meshes/kaltenrode_markgraf_v8/steering_wheel_metal_1.luau": "462729e3a6cf1c3c396e570b7170820793b13c83cbe251a7e8f1418db4fea34d",
+  "src/roblox/meshes/kaltenrode_markgraf_v8/trim_1.luau": "a93910cd41c9884baf9dd86b9b04153099ab0954eba6d543c20f2da678bc6942",
   "src/roblox/meshes/kaltenrode_markgraf_v8/trunk_1.luau": "5d6d31b5dcbf49015ec8f85878243a48c924bde7f095e7f77204fa9e027fd80e",
   "src/roblox/meshes/kaltenrode_markgraf_v8/wheel_front_disc_1.luau": "57bb16d7dc93e94a3a8a71c6497032b3ee5aa6d6cfd72b4b879e225c94a26f78",
   "src/roblox/meshes/kaltenrode_markgraf_v8/wheel_front_rim_1.luau": "8d6cffd487a04a9b6bb1ccaa1b3bf593e8124586384cd336198298820a04e2d8",

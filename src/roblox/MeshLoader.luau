@@ -9,6 +9,7 @@ local AssetService = game:GetService("AssetService")
 local Convert = require("./Convert")
 local EncodingService = game:GetService("EncodingService")
 local Materials = require("./Materials")
+local Cockpit = require("./Cockpit")
 local MeshCodec = require("./MeshCodec")
 
 local MeshLoader = {}
@@ -28,6 +29,8 @@ export type Room = { front: MeshCodec.WheelRoom?, rear: MeshCodec.WheelRoom? }
 
 local cache: { [string]: { Template } } = {}
 local rooms: { [string]: Room } = {}
+local eyes: { [string]: vector } = {}
+local cockpits: { [string]: { Cockpit.Entry } } = {}
 
 local function readData(module: ModuleScript, part: MeshCodec.Part): buffer
 	local pieces = table.create(#part.chunks)
@@ -125,6 +128,16 @@ function MeshLoader.wheelRoom(vehicleId: string): Room
 	return rooms[vehicleId] or {}
 end
 
+-- Eye of the driver of a loaded car: body frame of the meshes, m. Nil if its manifest has none.
+function MeshLoader.eye(vehicleId: string): vector?
+	return eyes[vehicleId]
+end
+
+-- Moving parts of the cockpit of a loaded car; empty if its manifest has no table.
+function MeshLoader.cockpit(vehicleId: string): { Cockpit.Entry }
+	return cockpits[vehicleId] or {}
+end
+
 -- The original shape of a part, for a dented copy.
 function MeshLoader.geometry(template: Template): MeshCodec.Geometry
 	return MeshCodec.decode(template.entry, template.data)
@@ -190,6 +203,10 @@ function MeshLoader.load(vehicleId: string, folderName: string?): ({ Template }?
 			task.wait() -- one part per frame keeps the client responsive
 		end
 		rooms[key] = manifest.wheelRoom or {}
+		cockpits[key] = manifest.cockpit or {}
+		if manifest.eye then
+			eyes[key] = vector.create(manifest.eye[1], manifest.eye[2], manifest.eye[3])
+		end
 	end)
 	if not ok then
 		for _, template in templates do

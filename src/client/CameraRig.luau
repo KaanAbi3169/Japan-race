@@ -15,8 +15,12 @@ CameraRig.MODES = { "chase", "hood", "bumper", "cockpit" }
 local FOV_BASE, FOV_GAIN = 62, 20 -- degrees, gain reached at 250 km/h
 local TOP = 250 / 3.6
 
+-- rad. The dials lie well below the horizon.
+local COCKPIT_PITCH = math.rad(-6)
+
 type Fields = {
 	mode: number,
+	eye: vector?, -- of the driver, m, in the frame of the meshes (ground, midway between the axles)
 	reducedMotion: boolean,
 	_params: RaycastParams,
 	_yaw: number?, -- smoothed chase heading
@@ -24,6 +28,8 @@ type Fields = {
 	_accel: number,
 	_fov: number,
 	_offsets: { CFrame },
+	_tail: CFrame, -- of the look back out of the cockpit
+	_ground: vector, -- from the root to the origin of the meshes, m
 	_distance: number, -- m
 	_lift: number,
 }
@@ -43,6 +49,7 @@ function CameraRig.new(spec: PhysicsTypes.VehicleSpec, ignore: { Instance }): Ca
 	return setmetatable(
 		{
 			mode = 1,
+			eye = nil,
 			reducedMotion = false,
 			_params = params,
 			_yaw = nil,
@@ -53,9 +60,12 @@ function CameraRig.new(spec: PhysicsTypes.VehicleSpec, ignore: { Instance }): Ca
 				CFrame.identity,
 				at(0, spec.height * 0.86, -toFront * 0.35),
 				at(0, spec.height * 0.42, nose - 0.05),
-				-- Right-hand drive
+				-- Right-hand drive, until the eye point of the car is known
 				at(spec.width * 0.2, spec.height * 0.84, middle + spec.length * 0.03),
 			},
+			-- Centre line, just above the boot and behind the last of the body: nothing of the car is in the way
+			_tail = at(0, spec.height * 0.75, middle + spec.length / 2 + 0.15),
+			_ground = vector.create(0, -spec.cgHeight, middle),
 			_distance = spec.length * 0.5 + 3.1,
 			_lift = spec.height * 1.15,
 		} :: Fields,
@@ -90,11 +100,23 @@ function CameraRig.update(self: CameraRig, root: BasePart, accelLong: number, lo
 	camera.FieldOfView = self._fov
 
 	if self.mode ~= 1 then
-		local view = frame * self._offsets[self.mode]
+		local cockpit = CameraRig.MODES[self.mode] == "cockpit"
+		local offset = self._offsets[self.mode]
+		if cockpit and lookBack then
+			offset = self._tail
+		elseif cockpit and self.eye then
+			offset = CFrame.new(Convert.studs(self._ground + self.eye))
+		end
+		local view = frame * offset
 		if self.reducedMotion then
 			view = CFrame.lookAt(view.Position, view.Position + frame.LookVector)
 		end
-		camera.CFrame = if lookBack then view * CFrame.Angles(0, math.pi, 0) else view
+		if lookBack then
+			view *= CFrame.Angles(0, math.pi, 0)
+		elseif cockpit then
+			view *= CFrame.Angles(COCKPIT_PITCH, 0, 0)
+		end
+		camera.CFrame = view
 		return
 	end
 

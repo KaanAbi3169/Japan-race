@@ -126,7 +126,7 @@ UNDER = [(2.20, 0.150), (-1.67, 0.155), (-2.075, 0.188), (-2.10, 0.208), (-2.16,
 TRAY = 0.435  # half width of the covers beside the front wheels: clear of the inner wheel at full lock, 42.4 degrees
 EXHAUST = [(s * x, 0.235, 0.0455) for s in (-1, 1) for x in (0.353, 0.457)]  # x, z, radius
 # eye: 20 cm in front of the head rest and below the lining. The camera of the cockpit preview (studio.py) stands 11 cm further forward and higher.
-DRIVER = {"x": 0.36, "hip": (-0.42, 0.33), "eye": (-0.50, 1.045), "pedal": (0.62, 0.25), "steering_wheel": (0.200, 0.772)}
+DRIVER = {"x": 0.36, "hip": (-0.42, 0.33), "eye": (-0.50, 1.045), "pedal": (0.62, 0.25), "steering_wheel": (0.200, 0.782)}
 CABIN = {"wheel": {"tilt": 21}, "floor": 0.195, "belt": 0.880, "bench": (-0.700, -1.060, 0.360, -1.230, 0.865)}  # bench as in the shared generator
 PIVOTS = {"door_R": (0.800, 0.640, 0.55), "hood": (0.0, 0.790, 0.860), "trunk": (0.0, -1.640, 0.915)}
 

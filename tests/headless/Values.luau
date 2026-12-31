@@ -414,6 +414,13 @@ function Values.setup(definitions: any): { [string]: any }
 		end,
 		Angles = angles,
 		fromEulerAnglesXYZ = angles,
+		fromAxisAngle = function(axis, angle)
+			local k, c, s = vector.normalize(axis), math.cos(angle), math.sin(angle)
+			local function turned(v: vector): vector
+				return v * c + vector.cross(k, v) * s + k * vector.dot(k, v) * (1 - c)
+			end
+			return cframe(vector.zero, turned(X), turned(Y), turned(vector.create(0, 0, 1)))
+		end,
 		lookAt = function(at, target, up)
 			return lookAlong(at, target - at, up)
 		end,

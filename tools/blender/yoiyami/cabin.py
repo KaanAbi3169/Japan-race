@@ -3,6 +3,7 @@
 import numpy as np
 
 from carkit.mesh import Mesh, Quality, join, lathe, loft, panel, plate, rbox, rsection, segments_for, shade, torus, tube, unit
+import cockpit
 from cabin import EDGE, flank, gauge
 from details import liner_foot, liner_top
 from details import text
@@ -10,7 +11,7 @@ from yoiyami.details import DRIVER, shown
 from yoiyami.exterior import BELT_F, CAR, SKIN, belt, body_shell, gap, poly, side
 from designs.tsurugane_yoiyami_rs import ARCH_REAR, AXLE, CABIN
 
-WHEEL_HUB = np.array([DRIVER, 0.200, 0.772])
+WHEEL_HUB = np.array([DRIVER, 0.200, 0.782])
 COLUMN_TILT = 21.0  # degrees between the steering axis and the horizontal
 
 
@@ -116,7 +117,7 @@ def steering_wheel():
         parts.append(rbox((0.036, 0.010, 0.040), (sgn * 0.093, 0.000, 0.012), 0.004))
         for i in range(3):
             metal.append(rbox((0.020, 0.006, 0.006), (sgn * 0.093, -0.007, 0.024 - i * 0.012), 0.002))
-        parts.append(tube([(sgn * 0.05, 0.055, 0.02), (sgn * 0.13, 0.050, 0.03), (sgn * 0.225, 0.040, 0.035)], [0.010, 0.007, 0.009], 8))
+        parts.append(tube([(sgn * 0.05, 0.038, 0.02), (sgn * 0.13, 0.031, 0.03), (sgn * 0.225, 0.026, 0.035)], [0.010, 0.007, 0.009], 8))
     m = loft([[(-0.020, 0.012, -0.03), (0.020, 0.012, -0.03), (0.020, 0.022, -0.03), (-0.020, 0.022, -0.03)], [(-0.013, 0.004, -0.165), (0.013, 0.004, -0.165), (0.013, 0.014, -0.165), (-0.013, 0.014, -0.165)]], True, True, 30)
     metal.append(m)
     hub = lathe([(-0.018, 0.0), (-0.016, 0.040), (-0.008, 0.054), (0.030, 0.058), (0.060, 0.045)][::1], 24, "y", 40)
@@ -161,13 +162,14 @@ def dashboard():
     dark.append(loft([hood_[0], inner[0]], False, False, 20, (0, -1, 0)))
     dark.append(loft(inner, False, False, 50, (0, 0, -1)))
     f = np.array([*inner[1], ])
-    f[:, 1] = 0.400
+    f[:, 1] = 0.350  # the face stands in front of the top of the dashboard, which would cover the lower half of the dials
     c = f.mean(0)
     n = len(f)
     plate_ = shade(np.array([*f, c]), [(i, (i + 1) % n, n) for i in range(n)], 30)
     black.append(plate_ if plate_.n[:, 1].mean() < 0 else plate_.flip())
-    for x, z, r, needle in ((0.0, 0.848, 0.056, 0.12), (-0.106, 0.842, 0.043, 0.02), (0.106, 0.842, 0.043, 0.55)):
-        g = gauge(np.array([DRIVER + x, 0.392, z]), r, needle, 11 if r > 0.05 else 9)
+    for x, z, r, source in ((0.0, 0.842, 0.056, "rpm"), (-0.106, 0.836, 0.043, "speed"), (0.106, 0.836, 0.043, "boost")):
+        g = gauge(np.array([DRIVER + x, 0.334, z]), r, source)
+        cockpit.dial(g[4], "interior_accent")
         black += g[0]
         chrome += g[1]
         white += g[2]
@@ -224,11 +226,12 @@ def console():
 
 def pedals():
     metal, dark = [], []
-    for x, w, h, y in ((DRIVER + 0.105, 0.052, 0.150, 0.70), (DRIVER - 0.005, 0.066, 0.072, 0.675), (DRIVER - 0.110, 0.062, 0.072, 0.670)):
-        metal.append(rbox((w, 0.010, h), (0, 0, 0), 0.004).rotate((1, 0, 0), -28).move(x, y, 0.335))
-        for i in range(3):
-            dark.append(rbox((w * 0.8, 0.006, 0.008), (0, -0.006, (i - 1) * h * 0.28), 0.002).rotate((1, 0, 0), -28).move(x, y, 0.335))
-        dark.append(tube([(x, y + 0.01, 0.35), (x, y + 0.07, 0.56)], 0.008, 6))
+    for source, x, w, h, y in (("throttle", DRIVER + 0.105, 0.052, 0.150, 0.70), ("brake", DRIVER - 0.005, 0.066, 0.072, 0.675), ("clutch", DRIVER - 0.110, 0.062, 0.072, 0.670)):
+        pad = rbox((w, 0.010, h), (0, 0, 0), 0.004).rotate((1, 0, 0), -28).move(x, y, 0.335)
+        ribs = [rbox((w * 0.8, 0.006, 0.008), (0, -0.006, (i - 1) * h * 0.28), 0.002).rotate((1, 0, 0), -28).move(x, y, 0.335) for i in range(3)]
+        arm = tube([(x, y + 0.01, 0.35), (x, y + 0.07, 0.56)], 0.008, 6)
+        cockpit.pedal(source, "chrome", shown([pad], (0, 1, 0)), (x, y + 0.07, 0.56))
+        cockpit.pedal(source, "interior_dark", [*ribs, arm], (x, y + 0.07, 0.56), "_arm")
     metal.append(rbox((0.075, 0.012, 0.20), (0, 0, 0), 0.004).rotate((1, 0, 0), -40).move(DRIVER - 0.215, 0.70, 0.31))
     return metal, dark
 

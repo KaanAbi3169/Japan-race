@@ -8,6 +8,7 @@
 ]]
 local CameraRig = require("./CameraRig")
 local CarModel = require("@game/ReplicatedStorage/Redline/roblox/CarModel")
+local Cockpit = require("@game/ReplicatedStorage/Redline/roblox/Cockpit")
 local ChassisAdapter = require("@game/ReplicatedStorage/Redline/roblox/ChassisAdapter")
 local ChassisBuilder = require("@game/ReplicatedStorage/Redline/roblox/ChassisBuilder")
 local Codec = require("@game/ReplicatedStorage/Redline/damage/Codec")
@@ -393,6 +394,7 @@ local function run(playerGui: Instance, loading: ScreenGui, progress: Progress)
 		end
 		adapter:reset()
 		camera:snap()
+		visual:resetCockpit()
 		pendingImpact = nil
 		trackHint = nil
 		TestTimers.abort(timers)
@@ -615,10 +617,13 @@ local function run(playerGui: Instance, loading: ScreenGui, progress: Progress)
 			wheel.attached = adapter.sim.condition.wheels[i].attached
 		end
 		visual:setLights(lights, adapter.controls.brake > 0.05)
+		local inside = CameraRig.MODES[camera.mode] == "cockpit"
+		visual:setCockpit(if inside then Cockpit.values(telemetry, adapter.controls.clutch) else nil, dt)
 		visual:update()
 		updateRemoteCars(dt)
 		dents:update(Convert.meters(workspace.CurrentCamera.CFrame.Position), dt)
 
+		camera.eye = visual.eye
 		camera.reducedMotion = GuiService.ReducedMotionEnabled
 		camera:update(adapter.root, telemetry.accelLong, input:isDown("LookBack"), dt)
 		if weatherView and weather then

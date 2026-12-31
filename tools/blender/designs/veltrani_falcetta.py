@@ -132,7 +132,7 @@ FEATURES = [
 MIRROR = (1.000, 0.560, 0.900, (0.085, 0.060, 0.045))
 EXHAUST = [(x, PIPE_FLOOR + d / 2, d / 2) for x, d in PIPES]
 WHEEL = {"rim": 0.735, "spokes": 7, "width": (0.13, 0.07), "pair": 0.0, "reach": (0.16, 0.95), "nuts": 0, "lock": True, "rings": (0.95,), "sweep": 0.42}
-DRIVER = {"x": 0.350, "hip": (0.030, 0.220), "eye": (-0.250, 0.905), "pedal": (0.880, 0.230), "steering_wheel": (0.350, 0.660)}
+DRIVER = {"x": 0.350, "hip": (0.030, 0.220), "eye": (-0.250, 0.905), "pedal": (0.880, 0.230), "steering_wheel": (0.350, 0.680)}
 COLORS = [("Brass Reed", "#A9812F"), ("Notte Violet", "#33264A"), ("Raw Flute Silver", "#B7BBBD")]
 # x, y, z of the moving panels, right side
 PIVOTS = {"door_R": (0.860, 0.740, 0.50), "hood": (0, 1.165, 0.700), "trunk": (0, -0.710, 1.110), "bumper_front": (0, 2.000, 0.30), "bumper_rear": (0, -1.900, 0.40)}
@@ -170,7 +170,7 @@ PLATE_TEXT = ("REDLINE 330", "FA 54-20")
 CABIN = {
     "belt": 0.735, "floor": 0.128, "half_width": 0.780, "back": -0.640, "visors": (0.25, 0.28),
     "dash": "wing", "seats": "feather", "cards": "feather",
-    "shelf": (0.990, 0.560, 0.700), "dials": (0.062, 0.033),
+    "shelf": (0.990, 0.560, 0.700), "dials": (0.062, 0.033), "dial_lift": -0.010, "pedal_shift": (0.020, 0.060),
     "wheel": {"radius": 0.175, "grip": 0.0150, "tilt": 20, "spokes": 2, "flat": 0.135},
     "seat": {"width": 0.50, "cushion": 0.235, "back": 0.70, "recline": 30},
     "tunnel": (0.120, 0.300), "engine_window": (0.360, 0.800, 0.990),  # half width, lower and upper edge

@@ -31,9 +31,9 @@
   {
    "level": 0,
    "file": "assets/exported/veltrani_falcetta_LOD0.glb",
-   "parts": 83,
-   "triangles": 78640,
-   "vertices": 62336,
+   "parts": 89,
+   "triangles": 78676,
+   "vertices": 62421,
    "largest_part_triangles": 13552,
    "body_dimensions_m": {
     "length": 4.5187,
@@ -49,10 +49,10 @@
   {
    "level": 1,
    "file": "assets/exported/veltrani_falcetta_LOD1.glb",
-   "parts": 35,
-   "triangles": 27437,
-   "vertices": 25110,
-   "largest_part_triangles": 5809,
+   "parts": 42,
+   "triangles": 27443,
+   "vertices": 25122,
+   "largest_part_triangles": 5773,
    "body_dimensions_m": {
     "length": 4.5177,
     "width": 1.9433,
@@ -86,11 +86,11 @@
  "runtime": {
   "lod": 1,
   "modules": "src/roblox/meshes/veltrani_falcetta",
-  "parts": 29,
-  "stored_triangles": 25441,
-  "stored_vertices": 23113,
-  "drawn_triangles_four_wheels": 27437,
-  "base64_characters": 604180,
+  "parts": 36,
+  "stored_triangles": 25447,
+  "stored_vertices": 23125,
+  "drawn_triangles_four_wheels": 27443,
+  "base64_characters": 604448,
   "note": "wheel_front_* and wheel_rear_* are one shared right-hand wheel per axle around its hub"
  },
  "wheel_positions": {
@@ -148,7 +148,7 @@
   ],
   "steering_wheel": [
    0.35,
-   0.66,
+   0.68,
    -0.35
   ]
  },
@@ -156,6 +156,112 @@
   0,
   0.342,
   0.9397
+ ],
+ "cockpit": [
+  {
+   "part": "steering_wheel",
+   "source": "steer",
+   "axis": [
+    0.0,
+    0.342,
+    0.9397
+   ],
+   "rest": 0.0,
+   "stop": -1.0,
+   "zero": 0.0,
+   "full": 1.0
+  },
+  {
+   "part": "steering_wheel_metal",
+   "source": "steer",
+   "axis": [
+    0.0,
+    0.342,
+    0.9397
+   ],
+   "rest": 0.0,
+   "stop": -1.0,
+   "zero": 0.0,
+   "full": 1.0
+  },
+  {
+   "part": "cockpit_rpm",
+   "source": "rpm",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0.0,
+   "stop": -4.7124,
+   "zero": 0.0,
+   "full": 10000.0
+  },
+  {
+   "part": "cockpit_speed",
+   "source": "speed",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0.0,
+   "stop": -4.7124,
+   "zero": 0.0,
+   "full": 360.0
+  },
+  {
+   "part": "cockpit_coolant",
+   "source": "coolant",
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "rest": 0.0,
+   "stop": -4.7124,
+   "zero": 40.0,
+   "full": 120.0
+  },
+  {
+   "part": "cockpit_throttle",
+   "source": "throttle",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0.0,
+   "stop": 0.26,
+   "zero": 0.0,
+   "full": 1.0
+  },
+  {
+   "part": "cockpit_brake",
+   "source": "brake",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0.0,
+   "stop": 0.17,
+   "zero": 0.0,
+   "full": 1.0
+  },
+  {
+   "part": "cockpit_clutch",
+   "source": "clutch",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0.0,
+   "stop": 0.3,
+   "zero": 0.0,
+   "full": 1.0
+  }
  ],
  "driver": {
   "side": "right",
@@ -579,8 +685,8 @@
   ]
  },
  "sha256": {
-  "assets/exported/veltrani_falcetta_LOD0.glb": "4af612c609b3b4be1737ffcc9a18f29aa19fff626e18ab4ebde3ec5d6af428f8",
-  "assets/exported/veltrani_falcetta_LOD1.glb": "f922a54620df9caa98ed4fd7248e77f9f78aa47db6a6641c99e2ce28d1d11db7",
+  "assets/exported/veltrani_falcetta_LOD0.glb": "503d841978b8b950f2c53f85257f4db355411302bb75c8c831df2f9afb9de542",
+  "assets/exported/veltrani_falcetta_LOD1.glb": "f7efd039cfdcaf863ef65061cf31c782abaecd7c3c5ddf7f202d00933b4d9d03",
   "assets/exported/veltrani_falcetta_LOD2.glb": "9372621d2c8ad16af00c4372c430c9ecc26cbdd482ea463fb9986cff83a98278",
   "src/roblox/meshes/veltrani_falcetta/body_1.luau": "8bcca0003983c7fb69eae8adceb1a02132e6c9af646eba78ef50f576b5cd41c9",
   "src/roblox/meshes/veltrani_falcetta/bumper_front_1.luau": "2243713e1ad7ae7c05dbab29758cf8f344509688fd0448baea0a23f4881dff6e",
@@ -589,22 +695,29 @@
   "src/roblox/meshes/veltrani_falcetta/caliper_FR_1.luau": "30192d49b9c9fed1f16c143fe33f8a5930838bf6087609002bc2d2b5f15bce1c",
   "src/roblox/meshes/veltrani_falcetta/caliper_RL_1.luau": "bff612474635c09d8719d213eadcf835576cde6db2a3b37cf8d23c1ef1a73682",
   "src/roblox/meshes/veltrani_falcetta/caliper_RR_1.luau": "2884cfe7d76739816282e42db2b07a71d053d3c8ae05c21cec98ccd58e76dd3f",
-  "src/roblox/meshes/veltrani_falcetta/chrome_1.luau": "c2e6201c2de03b3a8ea055fedc114bd3483dea2a1f17b4d1b0e493d0274f0cc2",
+  "src/roblox/meshes/veltrani_falcetta/chrome_1.luau": "73a57999f543f913b0863d7ebc08bbb02ff65a273267131ea10b2cd482fe482a",
+  "src/roblox/meshes/veltrani_falcetta/cockpit_brake_1.luau": "9f94c08cf2c52084684490ae8d83c472bce9936d82dfb156e892e58946d723f0",
+  "src/roblox/meshes/veltrani_falcetta/cockpit_clutch_1.luau": "9f94c08cf2c52084684490ae8d83c472bce9936d82dfb156e892e58946d723f0",
+  "src/roblox/meshes/veltrani_falcetta/cockpit_coolant_1.luau": "d03a775282af50442ecb893a601cb0778200336638010dad7538eea641c5d376",
+  "src/roblox/meshes/veltrani_falcetta/cockpit_rpm_1.luau": "15bb69f056304fe219960d84421607ac8f4b1af46bc6cc2442bfa8b069e1298d",
+  "src/roblox/meshes/veltrani_falcetta/cockpit_speed_1.luau": "d03a775282af50442ecb893a601cb0778200336638010dad7538eea641c5d376",
+  "src/roblox/meshes/veltrani_falcetta/cockpit_throttle_1.luau": "c67620547d107b0ad7041c3f9132b67c52401e3066b62fe49e8e2b337e8067b7",
   "src/roblox/meshes/veltrani_falcetta/door_L_1.luau": "82a063fa3b0c061871c02d898189609158312ee1245188a812d0d13dbd220a10",
   "src/roblox/meshes/veltrani_falcetta/door_R_1.luau": "b7602e128ebaca79899b27a9943beab84c436be24b4fdf3e2c6ab00ac82af7fd",
   "src/roblox/meshes/veltrani_falcetta/glass_1.luau": "d555855e806a4a4351800baf5e21c756f56ad37b239ad53cf4768f3c5ca32983",
   "src/roblox/meshes/veltrani_falcetta/hood_1.luau": "f3ffe89999e3a2c7ace9f58e555fa248977cd98672f8c216315ab69aeee528a6",
-  "src/roblox/meshes/veltrani_falcetta/init.luau": "fc4beab6a80b033d1f69698c0cab09296187c5d80bd2dc92dded4afcaa44099d",
-  "src/roblox/meshes/veltrani_falcetta/interior_1.luau": "37b12fe61fd625c8a9437ef578dd1e440d192e79fbe6d5d0e039e25971ae5165",
-  "src/roblox/meshes/veltrani_falcetta/interior_accent_1.luau": "0ddc1b01f0a85000ca23ee08a527084d628fc76f7131d6621699ddc24897ab7c",
+  "src/roblox/meshes/veltrani_falcetta/init.luau": "e37289197caf75565ed3684fffa3c583150421a90eaca16254ad4309ed68fe4a",
+  "src/roblox/meshes/veltrani_falcetta/interior_1.luau": "52d20b116ae8cc2fc10ecba3893ad69c5463c1167c1a927b85c482c0ca004857",
+  "src/roblox/meshes/veltrani_falcetta/interior_accent_1.luau": "57c447867534979aa042d74ef59847678507410b6a7dc31971a729372a3b9b77",
   "src/roblox/meshes/veltrani_falcetta/light_front_1.luau": "52a64d9ec5ea8381da2672a5c630505498e1e7a37a2f0393ecc16d18252149a1",
   "src/roblox/meshes/veltrani_falcetta/light_indicator_1.luau": "67d550c11dbdad88340eb52dbf38da669f6da4272d672bcc6d19a0698979ce1f",
   "src/roblox/meshes/veltrani_falcetta/light_rear_1.luau": "e4f63b6683450d03d304fa26848f02318ce353ebc7a0768d1d00481d90eaa8b4",
   "src/roblox/meshes/veltrani_falcetta/metal_1.luau": "a9ac9d810be762184741283d4cbee00a8bdee2ba8eabe548e8d5169f51633567",
-  "src/roblox/meshes/veltrani_falcetta/plates_1.luau": "3d69cd299f6eb6bca820255c6ecdfc033c3303dc5cbdf9fdfdb18064d51cfffa",
+  "src/roblox/meshes/veltrani_falcetta/plates_1.luau": "094da6346528f6697b57c2111546a8838000580722554c5bde6604074ed6edd2",
   "src/roblox/meshes/veltrani_falcetta/seats_1.luau": "ea66f49043ad5b408b8f74af0a6ffa60108b6eb3fef53b8d901ad6c35f92da2d",
   "src/roblox/meshes/veltrani_falcetta/steering_wheel_1.luau": "511c634b177a6f912427bfbf7ddc886f15787a5bad8f2ca1e19fd3c18f5d0be7",
-  "src/roblox/meshes/veltrani_falcetta/trim_1.luau": "835e0433e9dd66ced7c4befa6d3832bd6bf3e319d0974bba5b5ea4875a379a20",
+  "src/roblox/meshes/veltrani_falcetta/steering_wheel_metal_1.luau": "38632110ab10f1d874a54b241da8941e24c82c78ee0d630eb8251174458a5996",
+  "src/roblox/meshes/veltrani_falcetta/trim_1.luau": "3cbec6d2bd9c12281a1773b2a356f2f21bbc9849a6aee25c333fc133d7d63af3",
   "src/roblox/meshes/veltrani_falcetta/trunk_1.luau": "3baecdfc452f1c2deef1276f68dc712a2d630969c50914e724ce802a4f58adcf",
   "src/roblox/meshes/veltrani_falcetta/wheel_front_disc_1.luau": "0faeeba4cc67266e4437bc6ddfbbdd1e619bb51afd8a5fb76ab5c8d74c4fbd1e",
   "src/roblox/meshes/veltrani_falcetta/wheel_front_rim_1.luau": "2dafa8e7382b92aea64963ccce2b22b99951ca327c99918b480278db4ac74773",

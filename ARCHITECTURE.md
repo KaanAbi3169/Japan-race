@@ -125,6 +125,13 @@ through `EditableMesh` without any uploaded asset.
 * Wheels: `wheel_<part>` is one right-hand wheel for all corners, `wheel_front_<part>` and `wheel_rear_<part>` one per axle,
   `wheel_FL_<part>` ... one for a corner. Shared wheels are modelled around their own pivot.
 * `Part = { name, material, pivot = {x,y,z}, vertices = n, triangles = n, chunks = { "chunk module name", ... } }`
+* Optional `eye = { x, y, z }`: eye of the driver, metres in this frame; the cockpit camera sits there (`CameraRig.luau`).
+* Optional `cockpit = { { part, source, axis = {x,y,z}, rest, stop, zero, full }, ... }` (also in the JSON manifest): the parts that move in
+  the own car's cockpit view. `part` turns about `axis` (unit) through its `pivot` (right-handed, rad) from `rest` at the value `zero` to
+  `stop` at the value `full`, clamped. Parts are modelled at `rest`. `source`: `rpm`, `speed` (km/h), `boost` (bar), `coolant` (degC),
+  `throttle`, `brake`, `clutch` (0..1), `steer` (rad at the front wheels, + right). For `steer` the axis is the column, towards the driver, the
+  angle is `stop * value * Cockpit.STEERING_RATIO` (`stop` = -1: clockwise in a right turn) and is not clamped. Names: `steering_wheel*`,
+  `cockpit_*`. A car without the table has nothing that moves.
 * Every chunk module returns a base64 string (< 190 000 characters). Concatenated and decoded they form, little-endian:
   `positions i16*3` (unit 0.1 mm, relative to pivot), `normals i8*3` (/127), `uvs u16*2` (/65535), `indices u16*3` (0-based). A part reaches at most 3.27 m from its pivot.
   Blocks are stored one after another in that order, each block covering all vertices / triangles.

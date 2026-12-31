@@ -7,6 +7,7 @@ with the wheels, arms, blade, rear wing, the bare tub and the list of parts. All
 import numpy as np
 
 import cabin as room
+import cockpit
 import designs.kit as kit
 import designs.shiranami_isoshigi as D
 import details
@@ -561,9 +562,10 @@ def controls(c):
     py, pz = D.DRIVER["pedal"]
     wall = float(inner_wall(c, np.array([py + 0.03]))[0]) + 0.003
     dark.append(solid(tube([(-wall, py + 0.040, pz + 0.170), (wall, py + 0.040, pz + 0.170)], 0.011, pick(8, 8, 4), False, 60)))
-    for dx, wide, high in ((0.056, 0.038, 0.110), (-0.020, 0.056, 0.060), (-0.098, 0.056, 0.060)):
-        black.append(rbox((wide, 0.010, high), (0, 0, 0), 0.003).rotate((1, 0, 0), -24).move(x + dx, py - 0.030, pz))
-        dark.append(tube([(x + dx, py - 0.022, pz + 0.005), (x + dx, py + 0.038, pz + 0.170)], 0.0065, 6))
+    for source, dx, wide, high in (("throttle", 0.056, 0.038, 0.110), ("brake", -0.020, 0.056, 0.060), ("clutch", -0.098, 0.056, 0.060)):
+        pad = rbox((wide, 0.010, high), (0, 0, 0), 0.003).rotate((1, 0, 0), -24).move(x + dx, py - 0.030, pz)
+        arm = tube([(x + dx, py - 0.022, pz + 0.005), (x + dx, py + 0.038, pz + 0.170)], 0.0065, 6)
+        cockpit.pedal(source, "black_trim", [pad, arm], (x + dx, py + 0.038, pz + 0.170))
     dark.append(rbox((0.240, 0.012, 0.110), (0, 0, 0), 0.004).rotate((1, 0, 0), -38).move(-x * 0.85, py - 0.060, 0.175))
     # extinguisher between the seats
     e = np.array([0.0, 0.060, D.CABIN["floor"] + 0.050])

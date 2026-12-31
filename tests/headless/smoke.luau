@@ -1201,6 +1201,129 @@ local function realMeshes(place: any, id: string)
 	check("full bump stops at the opening", near(rise(2, 0.2, 0), straight, 1e-4), `{f(straight * 1000, 0)} mm`)
 	check("full lock too", near(rise(1, 0.2, turned[1]), turned[2], 1e-4), `{f(turned[2] * 1000, 0)} mm`)
 	check("a hanging wheel is not touched", near(rise(3, -0.05, 0), -0.05, 1e-4))
+	for _ = 1, 3 do -- to the cockpit camera
+		tap(rig, client, "touch.camera")
+		rig:run(0.1)
+	end
+	car = rig:car(client)
+	local view = client.peer.workspace.CurrentCamera.CFrame
+	local seat = view.Position * 0.28 - car.p
+	local eye, seats = manifest.eye, nil
+	for _, entry in manifest.parts do
+		seats = if entry.name == "seats" then shown[entry.name][1] else seats
+	end
+	local middle = spec.wheelbase * spec.frontWeight - spec.wheelbase / 2 -- of the axles, behind the centre of mass
+	check(
+		"cockpit camera at the eye of the driver, tilted down",
+		near(vector.dot(seat, car.right), eye[1], 0.03)
+			and near(vector.dot(seat, car.up), eye[2] - spec.cgHeight, 0.05)
+			and near(vector.dot(seat, car.ahead), -eye[3] - middle, 0.05)
+			and near(math.deg(math.asin(vector.dot(view.LookVector, car.up))), -6, 0.7),
+		`{f(vector.dot(seat, car.right), 3)} right, {f(vector.dot(seat, car.up), 3)} above, {f(
+			vector.dot(seat, car.ahead),
+			3
+		)} ahead of the centre of mass`
+	)
+	check("eye above the seats", eye[2] - spec.cgHeight > seats.y, f(seats.y, 3))
+	local rigCar = client.peer.workspace:FindFirstChild(`Visual_{id}`)
+	-- how far a part has turned against the body, by its own up vector: + = its top went right, + = its top went forward
+	local function tilted(name: string): (number, number)
+		local up = rigCar:FindFirstChild(name).CFrame.UpVector
+		local body = rigCar:FindFirstChild("seats").CFrame
+		return vector.dot(up, body.RightVector), vector.dot(up, body.LookVector)
+	end
+	local rest = tilted("steering_wheel")
+	local gas = press(client, "touch.gas", 0.5, 0.1)
+	rig:run(0.5)
+	local _, pedal = tilted("cockpit_throttle")
+	release(client, gas)
+	local finger = press(client, nil, 0.6)
+	rig:run(0.3)
+	local toRight = tilted("steering_wheel")
+	release(client, finger)
+	finger = press(client, nil, 0.4)
+	rig:run(0.3)
+	local toLeft = tilted("steering_wheel")
+	release(client, finger)
+	check(
+		"steering wheel follows the finger, pedal the foot",
+		math.abs(rest) < 0.05 and toRight > 0.1 and toLeft < -0.1 and math.abs(pedal) > 0.1,
+		`straight {f(rest, 3)}, right {f(toRight, 3)}, left {f(toLeft, 3)}, throttle {f(pedal, 3)}`
+	)
+	-- Brake while rolling: its pedal goes forward like the throttle, the clutch stays where it is.
+	gas = press(client, "touch.gas", 0.5, 0.1)
+	rig:run(2)
+	release(client, gas)
+	local brake = press(client, "touch.brake", 0.5, 0.05)
+	rig:run(0.3)
+	local _, braking = tilted("cockpit_brake")
+	local _, clutch = tilted("cockpit_clutch")
+	release(client, brake)
+	check(
+		"each pedal shows its own foot and goes forward",
+		pedal < -0.1 and braking < -0.1 and math.abs(clutch) < 0.02,
+		`throttle {f(pedal, 3)}, brake {f(braking, 3)}, clutch {f(clutch, 3)}`
+	)
+	-- A respawn: the speedometer drops at once, it does not sweep down.
+	local needle = rigCar:FindFirstChild("cockpit_speed")
+	if needle then
+		rig:run(2)
+		local body = rigCar:FindFirstChild("seats")
+		local function swung(from: any): number
+			local now = (body.CFrame:Inverse() * needle.CFrame).UpVector
+			return math.deg(math.acos(math.clamp(vector.dot(now, from), -1, 1)))
+		end
+		local standing = (body.CFrame:Inverse() * needle.CFrame).UpVector
+		gas = press(client, "touch.gas", 0.5, 0.1)
+		rig:run(4)
+		release(client, gas)
+		local fast = rig:car(client).speed
+		local moved = swung(standing)
+		tap(rig, client, "touch.camera") -- to the chase view and back: the needles start from rest
+		for _ = 1, 3 do
+			tap(rig, client, "touch.camera")
+		end
+		rig:run(0.5)
+		local before = (body.CFrame:Inverse() * needle.CFrame).UpVector
+		local quick = rig:car(client).speed
+		local reset = press(client, "touch.reset")
+		rig:run(0.05)
+		release(client, reset)
+		-- Frame by frame: with the call the needle is down in one step, a damped one needs many.
+		local step, last = 0, before
+		rig:run(2, function()
+			local now = (body.CFrame:Inverse() * needle.CFrame).UpVector
+			step = math.max(step, math.deg(math.acos(math.clamp(vector.dot(now, last), -1, 1))))
+			last = now
+			return nil
+		end)
+		check(
+			"after a respawn the speedometer does not sweep",
+			math.abs(quick) > 5 and swung(before) > 10 and step > 0.7 * swung(before),
+			`{f(fast, 1)} and {f(quick, 1)} m/s, {f(moved, 0)} deg, one step {f(step, 1)} of {f(swung(before), 1)} deg`
+		)
+	end
+	-- Look back: from the tail, level, straight back.
+	Services.key(client.peer, "V", true)
+	rig:run(0.3)
+	local behind = client.peer.workspace.CurrentCamera.CFrame
+	local at = rig:car(client)
+	local from = behind.Position * 0.28 - at.p
+	Services.key(client.peer, "V", false)
+	check(
+		"look back: from the centre line behind the tail, straight back",
+		math.abs(vector.dot(from, at.right)) < 0.05
+			and -vector.dot(from, at.ahead) > spec.length / 2 + middle
+			and near(vector.dot(behind.LookVector, at.ahead), -1, 1e-3)
+			and near(vector.dot(from, at.up), spec.height * 0.75 - spec.cgHeight, 0.05),
+		`{f(vector.dot(from, at.right), 3)} right, {f(-vector.dot(from, at.ahead), 3)} behind, {f(
+			vector.dot(from, at.up),
+			3
+		)} above`
+	)
+	tap(rig, client, "touch.camera")
+	rig:run(0.1)
+	check("outside everything rests", math.abs((tilted("steering_wheel"))) < 0.01)
 	noErrors(rig)
 end
 

@@ -2,6 +2,7 @@
 
 import numpy as np
 
+import cockpit
 from carkit.mesh import Quality, join, lathe, loft, plate, rbox, rsection, segments_for, shade, torus, tube, unit
 from details import LINER, liner_foot, liner_top, liner_wall
 
@@ -18,24 +19,24 @@ def tick(size, center):
     return shade(v, [(0, 1, 2), (0, 2, 3)])
 
 
-def gauge(c, r, needle, ticks=11):
-    """Dial facing the driver, slightly tilted back."""
+def gauge(c, r, source):
+    """Dial facing the driver, slightly tilted back: (dark, ring, white, red, needle). The needle moves (cockpit.Needle), at its zero."""
     dark = [lathe([(-0.002, 0.0), (-0.002, r)][::-1], 28, "y", 30)]
     if dark[0].n[:, 1].mean() > 0:
         dark = [dark[0].flip()]
     ring = [torus(r, 0.0035, 28, 5, "y")]
     white, red = [], []
-    for i in range(ticks):
-        t = np.radians(225 - 270 * i / (ticks - 1))
-        m = tick((0.0022 if i % 2 else 0.0034, 0.002, r * (0.12 if i % 2 else 0.18)), (0, -0.004, r * 0.84))
-        (red if i >= ticks - 2 else white).append(m.rotate((0, 1, 0), 90 - np.degrees(t)))
-    t = np.radians(225 - 270 * needle)
-    red.append(tick((0.0032, 0.0025, r * 0.78), (0, -0.008, r * 0.34)).rotate((0, 1, 0), 90 - np.degrees(t)))
+    for share, kind, hot in cockpit.marks(source):
+        width, long = {"short": (0.0022, 0.12), "long": (0.0038, 0.22), "limit": (0.0042, 0.26)}[kind]
+        m = tick((width, 0.002, r * long), (0, -0.004, r * (0.93 - long / 2)))
+        (red if hot else white).append(m.rotate((0, 1, 0), 90 - cockpit.angle(share)))
+    needle = tick((0.0032, 0.0025, r * 0.78), (0, -0.008, r * 0.34)).rotate((0, 1, 0), 90 - cockpit.angle(0))
     ring.append(lathe([(-0.014, 0.0), (-0.012, r * 0.14), (-0.004, r * 0.15)], 12, "y", 40))
     if ring[-1].n[np.argmin(ring[-1].v[:, 1])][1] > 0:
         ring[-1] = ring[-1].flip()
     place = lambda ms: [m.rotate((1, 0, 0), -14).move(*c) for m in ms]
-    return place(dark), place(ring), place(white), place(red)
+    moving = cockpit.Needle(source, needle, (0, -0.008, 0)).rotate((1, 0, 0), -14).move(*c)
+    return place(dark), place(ring), place(white), place(red), moving
 
 
 def outward(m):
@@ -159,10 +160,11 @@ def dashboard(design):
     n = len(f)
     m = shade(np.array([*f, f.mean(0)]), [(i, (i + 1) % n, n) for i in range(n)], 30)
     black.append(m if m.n[:, 1].mean() < 0 else m.flip())
-    for dx, r, needle in k["dials"]:
-        q = gauge(np.array([x + dx, by + 0.030, z + h * 0.52]), r, needle, 9 if r < 0.05 else 11)
+    for dx, r, source in k["dials"]:
+        q = gauge(np.array([x + dx, by + 0.030, z + h * 0.52 + k.get("dial_lift", 0.0)]), r, source)
         for out, part in zip((black, chrome, white, red), q):
             out += part
+        cockpit.dial(q[4], "plate")
     for i in range(3):  # warning lamps between the dials
         (red if i == 0 else white).append(rbox((0.010, 0.003, 0.007), (x + (i - 1) * 0.016, by + 0.036, z + h * 0.24), 0.001))
     # middle: vents, radio slot, heater levers; one knob is newer than the others
@@ -235,10 +237,12 @@ def floor_parts(design):
         y = g["hip"][0]
         dark.append(rbox((0.085, 0.24, 0.075), (0, y - 0.05, low + 0.040), 0.016))
         black.append(tube([(0.0, y - 0.10, low + 0.075), (0.0, y + 0.03, low + 0.105), (0.0, y + 0.13, low + 0.140)], [0.011, 0.013, 0.012], 8))
-    py, pz = g["pedal"]
-    for dx, pw, ph in ((0.105, 0.045, 0.115), (0.0, 0.060, 0.055), (-0.105, 0.060, 0.055)):
-        black.append(rbox((pw, 0.012, ph), (0, 0, 0), 0.004).rotate((1, 0, 0), -28).move(g["x"] + dx, py - 0.03, pz))
-        dark.append(tube([(g["x"] + dx, py - 0.022, pz + 0.01), (g["x"] + dx, py + 0.03, pz + 0.20)], 0.007, 6))
+    up, back = k.get("pedal_shift", (0.0, 0.0))  # pads higher and nearer the seat where the bulkhead stands in their travel
+    py, pz = g["pedal"][0] - back, g["pedal"][1] + up
+    for source, dx, pw, ph in (("throttle", 0.105, 0.045, 0.115), ("brake", 0.0, 0.060, 0.055), ("clutch", -0.105, 0.060, 0.055)):
+        pad = rbox((pw, 0.012, ph), (0, 0, 0), 0.004).rotate((1, 0, 0), -28).move(g["x"] + dx, py - 0.03, pz)
+        arm = tube([(g["x"] + dx, py - 0.022, pz + 0.01), (g["x"] + dx, py + 0.03, pz + 0.20)], 0.007, 6)
+        cockpit.pedal(source, "black_trim", [pad, arm], (g["x"] + dx, py + 0.03, pz + 0.20))
     return dark, black, chrome
 
 

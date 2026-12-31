@@ -21,6 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 sys.dont_write_bytecode = True
+import cockpit_check  # noqa: E402
 import designs.check as design_check  # noqa: E402
 import skin_rays  # noqa: E402
 
@@ -553,6 +554,7 @@ def check_modules(folder, spec, manifest, reference, design, tires):
             check(same < 2e-4, f"{where}: bounds differ from the GLB by {same * 1000:.2f} mm")
         triangles, vertices = triangles + nt, vertices + nv
     check(used == {f[:-5] for f in os.listdir(folder) if f.endswith(".luau")}, "modules: unused or missing files")
+    rows = check_cockpit(text, manifest, shell)
     check(triangles == manifest["runtime"]["stored_triangles"], f"modules: {triangles} triangles differ from the manifest")
     check_size("modules", {k: v for k, v in shell.items() if not k.startswith("wheel")}, spec, TOLERANCE)
     check_skin("modules", {k: (p[2] + p[1], p[3], p[5]) for k, p in shell.items() if not k.startswith("wheel")}, design, True, {k for k, p in shell.items() if p[0] == "paint"})
@@ -564,7 +566,27 @@ def check_modules(folder, spec, manifest, reference, design, tires):
     check_panels("modules", design, {k: p[0] for k, p in shell.items()})
     size = sum(os.path.getsize(os.path.join(folder, f)) for f in os.listdir(folder))
     print(f"modules: {len(shell)} parts, {triangles} triangles stored, {vertices} vertices, {size / 1024:.0f} KiB")
-    return {k: (p[2] + p[1], p[3], p[5]) for k, p in shell.items()}, {k: p[0] for k, p in shell.items()}
+    return {k: (p[2] + p[1], p[3], p[5]) for k, p in shell.items()}, {k: p[0] for k, p in shell.items()}, {k: p[1] for k, p in shell.items()}, rows
+
+
+def check_cockpit(text, manifest, shell):
+    """The moving parts: the table of the module is the one of the manifest, every row names a part with its own pivot, pedals and needles are all listed."""
+    rows = manifest.get("cockpit", [])
+    entry = r'part = "(\w+)",\s*source = "(\w+)",\s*axis = \{ (\S+), (\S+), (\S+) \},\s*rest = (\S+),\s*stop = (\S+),\s*zero = (\S+),\s*full = (\S+),'
+    keys = ("rest", "stop", "zero", "full")
+    read = [{"part": m[0], "source": m[1], "axis": [float(c) for c in m[2:5]], **{k: float(c) for k, c in zip(keys, m[5:])}} for m in re.findall(entry, text)]
+    found = [(r["part"], r["source"]) for r in read]
+    check(read == rows, "cockpit: module and manifest differ")
+    check({p for p, _ in found} == {n for n in shell if n.startswith(("cockpit_", "steering_wheel"))}, "cockpit: moving parts and table differ")
+    for r in rows:
+        where = f"cockpit {r['part']}"
+        check(r["source"] in ("rpm", "speed", "boost", "coolant", "throttle", "brake", "clutch", "steer"), f"{where}: unknown source")
+        check(abs(np.linalg.norm(r["axis"]) - 1) < 1e-3, f"{where}: axis is not a unit vector")
+        check(r["full"] > r["zero"] and r["stop"] != r["rest"], f"{where}: no range")
+        if r["part"] in shell:
+            pivot, p = shell[r["part"]][1], shell[r["part"]][2]
+            check(np.abs(pivot).max() > 0.05 and np.linalg.norm(p, axis=1).min() < 0.25, f"{where}: pivot is away from the part")
+    return read
 
 
 def check_collision(manifest, spec, design):
@@ -595,7 +617,7 @@ def main():
     for entry in manifest["lods"]:
         levels[entry["level"]] = check_glb(entry["level"], os.path.join(ROOT, entry["file"]), spec, entry, design, tires)
     check(set(levels) == {0, 1, 2}, "three levels of detail expected")
-    shell = check_modules(os.path.join(ROOT, manifest["runtime"]["modules"]), spec, manifest, levels[manifest["runtime"]["lod"]], design, tires)
+    *shell, pivots, rows = check_modules(os.path.join(ROOT, manifest["runtime"]["modules"]), spec, manifest, levels[manifest["runtime"]["lod"]], design, tires)
     seen = [(f"LOD{k}", k, {n: (p[2] + p[1], p[3], p[5]) for n, p in parts.items()}, {n: p[0] for n, p in parts.items()}) for k, parts in sorted(levels.items())]
     seen.append(("modules", manifest["runtime"]["lod"], *shell))
     for where, level, parts, materials in seen:
@@ -603,6 +625,9 @@ def main():
         check_shells(where, parts)
         check_rods(where, parts, materials, design, level)
         check_sag(where, {k: p for k, p in parts.items() if not k.startswith("wheel")}, design, level)
+    for where, level, parts, materials in seen:
+        if where in ("LOD0", "modules"):  # what the game shows near and what it moves
+            cockpit_check.check(where, parts, materials, pivots, rows, manifest["driver"]["eye"], check)
     check_holes(vehicle, [q for q in seen if q[0] != f"LOD{manifest['runtime']['lod']}"])  # the modules are that level
     check_open(vehicle, design, seen, manifest["runtime"]["lod"])
     check_collision(manifest, spec, design)

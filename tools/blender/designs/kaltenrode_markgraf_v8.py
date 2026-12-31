@@ -167,7 +167,7 @@ CABIN = {
     "belt": 0.965, "floor": 0.200, "half_width": 0.790, "rail": 0.880,
     "dash": "beam", "seats": "rail", "cards": "rail",
     "shelf": (0.900, 0.500, 0.945), "screens": (0.195, 0.660, 0.118),  # middle, width and height of the frame
-    "wheel": {"radius": 0.185, "grip": 0.0145, "tilt": 22, "spokes": 4, "hub": "square"},
+    "pedal_shift": (0.040, 0.060), "wheel": {"radius": 0.185, "grip": 0.0145, "tilt": 22, "spokes": 4, "hub": "square"},
     "seat": {"width": 0.53, "cushion": 0.345, "back": 0.58, "recline": 21},
     "rear_seats": (0.370, -0.860, 25, 0.020),
     "bench": (-0.500, -1.000, 0.400, -1.290, 0.950),  # only its last two numbers count here: shelf behind the seats

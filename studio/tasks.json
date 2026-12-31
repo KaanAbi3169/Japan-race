@@ -1087,10 +1087,14 @@
     "Gauges readable from the driver eye point.",
     "Wheel and pedals pivot correctly."
    ],
-   "status": "planned",
-   "evidence": [],
+   "status": "accepted",
+   "evidence": [
+    "tests/cockpit.spec.luau",
+    "tools/blender/cockpit_check.py",
+    "docs/screenshots/cockpits.webp"
+   ],
    "blocker": null,
-   "acceptedBy": null
+   "acceptedBy": "RJ-081"
   },
   {
    "id": "T-04-05",

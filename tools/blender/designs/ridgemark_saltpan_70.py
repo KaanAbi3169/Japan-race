@@ -137,7 +137,7 @@ PIPES_BELOW = (
     ((0.50, 0.26, 0.13), (0.0, -2.08, 0.345)),
 )
 WHEEL = {"rim": 0.665, "spokes": 5, "width": (0.40, 0.33), "pair": 0.0, "reach": (0.25, 0.86), "nuts": 6, "rings": (0.90, 0.95)}
-DRIVER = {"x": 0.390, "hip": (-0.340, 0.390), "eye": (-0.460, 1.095), "pedal": (0.600, 0.250), "steering_wheel": (0.070, 0.800)}
+DRIVER = {"x": 0.390, "hip": (-0.340, 0.390), "eye": (-0.460, 1.095), "pedal": (0.600, 0.250), "steering_wheel": (0.070, 0.730)}
 COLORS = [("Dry Lake Ochre", "#B9772E"), ("Barn Blue", "#2E4A66"), ("Primer Black", "#25272A")]
 # x, y, z of the moving panels, right side
 PIVOTS = {"door_R": (0.885, 0.670, 0.60), "hood": (0, 0.735, 0.995), "trunk": (0, -1.870, 1.243), "bumper_front": (0, 2.050, 0.42), "bumper_rear": (0, -2.200, 0.40)}
@@ -208,7 +208,7 @@ PLATE_TEXT = ("REDLINE 330", "SP 70-16")
 CABIN = {
     "belt": 0.930, "floor": 0.205, "half_width": 0.790,
     "dash": "yard", "seats": "rib", "cards": "yard",
-    "shelf": (0.720, 0.250, 0.955), "dials": 0.128,  # edge of the square dials
+    "shelf": (0.720, 0.250, 0.955), "dials": 0.128, "dial_lift": 0.030, "pedal_shift": (0.050, 0.050),  # edge of the square dials
     "wheel": {"radius": 0.190, "grip": 0.0185, "tilt": 20, "spokes": 3, "hub": "round"},
     "seat": {"width": 0.56, "cushion": 0.330, "back": 0.60, "recline": 20},
     "bench": (-0.830, -1.130, 0.400, -1.290, 0.930),  # front edge, foot of the back, seat height, top of the back
