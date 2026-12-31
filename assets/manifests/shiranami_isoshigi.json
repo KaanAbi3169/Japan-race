@@ -1,0 +1,651 @@
+{
+ "id": "shiranami_isoshigi",
+ "name": "Shiranami Isoshigi",
+ "version": "0.1.0",
+ "status": "work in progress, not accepted; NOT RUN IN STUDIO",
+ "author": "REDLINE: JAPAN automotive design agent (procedural model, tools/blender)",
+ "rights": "Original work generated for this project. Fictional brand and design; no third-party meshes, textures or logos.",
+ "generator": {
+  "script": "tools/blender/build.py",
+  "blender": "5.3.1",
+  "numpy": "2.5.5"
+ },
+ "frame": "x right, y up, -z forward, metres, origin on the ground midway between the axles",
+ "spec": {
+  "wheelbase": 2.32,
+  "track_front": 1.46,
+  "track_rear": 1.45,
+  "tire_front": [
+   0.285,
+   0.205
+  ],
+  "tire_rear": [
+   0.3,
+   0.245
+  ],
+  "length": 3.62,
+  "width": 1.72,
+  "height": 1.06
+ },
+ "lods": [
+  {
+   "level": 0,
+   "file": "assets/exported/shiranami_isoshigi_LOD0.glb",
+   "parts": 67,
+   "triangles": 70204,
+   "vertices": 57700,
+   "largest_part_triangles": 15832,
+   "body_dimensions_m": {
+    "length": 3.6173,
+    "width": 1.7207,
+    "height": 1.06
+   },
+   "overall_dimensions_m": {
+    "length": 3.6226,
+    "width": 1.7207,
+    "height": 1.06
+   }
+  },
+  {
+   "level": 1,
+   "file": "assets/exported/shiranami_isoshigi_LOD1.glb",
+   "parts": 43,
+   "triangles": 25391,
+   "vertices": 24066,
+   "largest_part_triangles": 5976,
+   "body_dimensions_m": {
+    "length": 3.6173,
+    "width": 1.7203,
+    "height": 1.06
+   },
+   "overall_dimensions_m": {
+    "length": 3.6218,
+    "width": 1.7203,
+    "height": 1.06
+   }
+  },
+  {
+   "level": 2,
+   "file": "assets/exported/shiranami_isoshigi_LOD2.glb",
+   "parts": 26,
+   "triangles": 6843,
+   "vertices": 6123,
+   "largest_part_triangles": 2046,
+   "body_dimensions_m": {
+    "length": 3.6169,
+    "width": 1.72,
+    "height": 1.06
+   },
+   "overall_dimensions_m": {
+    "length": 3.6213,
+    "width": 1.72,
+    "height": 1.06
+   }
+  }
+ ],
+ "runtime": {
+  "lod": 1,
+  "modules": "src/roblox/meshes/shiranami_isoshigi",
+  "parts": 37,
+  "stored_triangles": 23011,
+  "stored_vertices": 21728,
+  "drawn_triangles_four_wheels": 25391,
+  "base64_characters": 560756,
+  "note": "wheel_front_* and wheel_rear_* are one shared right-hand wheel per axle around its hub"
+ },
+ "wheel_positions": {
+  "FL": [
+   -0.73,
+   0.285,
+   -1.16
+  ],
+  "FR": [
+   0.73,
+   0.285,
+   -1.16
+  ],
+  "RL": [
+   -0.725,
+   0.3,
+   1.16
+  ],
+  "RR": [
+   0.725,
+   0.3,
+   1.16
+  ]
+ },
+ "pivots": {
+  "side_R": [
+   0.55,
+   0.35,
+   0.0
+  ],
+  "side_L": [
+   -0.55,
+   0.35,
+   0.0
+  ],
+  "hood": [
+   0.0,
+   0.58,
+   -0.71
+  ],
+  "trunk": [
+   0.0,
+   0.7,
+   1.67
+  ],
+  "bumper_front": [
+   0.0,
+   0.25,
+   -1.6
+  ],
+  "bumper_rear": [
+   0.0,
+   0.35,
+   1.65
+  ],
+  "steering_wheel": [
+   0.24,
+   0.56,
+   -0.225
+  ]
+ },
+ "steering_axis": [
+  0,
+  0.309,
+  0.9511
+ ],
+ "cockpit": [
+  {
+   "part": "steering_wheel",
+   "source": "steer",
+   "axis": [
+    0.0,
+    0.309,
+    0.9511
+   ],
+   "rest": 0.0,
+   "stop": -1.0,
+   "zero": 0.0,
+   "full": 1.0
+  },
+  {
+   "part": "steering_wheel_metal",
+   "source": "steer",
+   "axis": [
+    0.0,
+    0.309,
+    0.9511
+   ],
+   "rest": 0.0,
+   "stop": -1.0,
+   "zero": 0.0,
+   "full": 1.0
+  },
+  {
+   "part": "cockpit_throttle",
+   "source": "throttle",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0.0,
+   "stop": 0.26,
+   "zero": 0.0,
+   "full": 1.0
+  },
+  {
+   "part": "cockpit_brake",
+   "source": "brake",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0.0,
+   "stop": 0.17,
+   "zero": 0.0,
+   "full": 1.0
+  },
+  {
+   "part": "cockpit_clutch",
+   "source": "clutch",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0.0,
+   "stop": 0.3,
+   "zero": 0.0,
+   "full": 1.0
+  }
+ ],
+ "driver": {
+  "side": "right",
+  "eye": [
+   0.24,
+   0.79,
+   0.345
+  ]
+ },
+ "collision": {
+  "type": "compound",
+  "shapes": [
+   {
+    "name": "nose",
+    "type": "convex_hull",
+    "vertices": [
+     [
+      -0.21,
+      0.14,
+      -1.74
+     ],
+     [
+      0.21,
+      0.14,
+      -1.74
+     ],
+     [
+      -0.21,
+      0.36,
+      -1.74
+     ],
+     [
+      0.21,
+      0.36,
+      -1.74
+     ],
+     [
+      -0.27,
+      0.14,
+      -1.45
+     ],
+     [
+      0.27,
+      0.14,
+      -1.45
+     ],
+     [
+      -0.27,
+      0.45,
+      -1.45
+     ],
+     [
+      0.27,
+      0.45,
+      -1.45
+     ]
+    ]
+   },
+   {
+    "name": "front",
+    "type": "convex_hull",
+    "vertices": [
+     [
+      -0.27,
+      0.14,
+      -1.45
+     ],
+     [
+      0.27,
+      0.14,
+      -1.45
+     ],
+     [
+      -0.27,
+      0.45,
+      -1.45
+     ],
+     [
+      0.27,
+      0.45,
+      -1.45
+     ],
+     [
+      -0.39,
+      0.14,
+      -0.72
+     ],
+     [
+      0.39,
+      0.14,
+      -0.72
+     ],
+     [
+      -0.39,
+      0.56,
+      -0.72
+     ],
+     [
+      0.39,
+      0.56,
+      -0.72
+     ]
+    ]
+   },
+   {
+    "name": "front_wings",
+    "type": "convex_hull",
+    "vertices": [
+     [
+      -0.85,
+      0.56,
+      -1.45
+     ],
+     [
+      0.85,
+      0.56,
+      -1.45
+     ],
+     [
+      -0.85,
+      0.62,
+      -1.45
+     ],
+     [
+      0.85,
+      0.62,
+      -1.45
+     ],
+     [
+      -0.85,
+      0.56,
+      -0.8
+     ],
+     [
+      0.85,
+      0.56,
+      -0.8
+     ],
+     [
+      -0.85,
+      0.62,
+      -0.8
+     ],
+     [
+      0.85,
+      0.62,
+      -0.8
+     ]
+    ]
+   },
+   {
+    "name": "centre",
+    "type": "convex_hull",
+    "vertices": [
+     [
+      -0.4,
+      0.12,
+      -0.72
+     ],
+     [
+      0.4,
+      0.12,
+      -0.72
+     ],
+     [
+      -0.4,
+      0.58,
+      -0.72
+     ],
+     [
+      0.4,
+      0.58,
+      -0.72
+     ],
+     [
+      -0.68,
+      0.12,
+      0.78
+     ],
+     [
+      0.68,
+      0.12,
+      0.78
+     ],
+     [
+      -0.68,
+      0.62,
+      0.78
+     ],
+     [
+      0.68,
+      0.62,
+      0.78
+     ]
+    ]
+   },
+   {
+    "name": "rear",
+    "type": "convex_hull",
+    "vertices": [
+     [
+      -0.5,
+      0.14,
+      0.78
+     ],
+     [
+      0.5,
+      0.14,
+      0.78
+     ],
+     [
+      -0.5,
+      0.66,
+      0.78
+     ],
+     [
+      0.5,
+      0.66,
+      0.78
+     ],
+     [
+      -0.5,
+      0.2,
+      1.62
+     ],
+     [
+      0.5,
+      0.2,
+      1.62
+     ],
+     [
+      -0.5,
+      0.72,
+      1.62
+     ],
+     [
+      0.5,
+      0.72,
+      1.62
+     ]
+    ]
+   },
+   {
+    "name": "rear_wings",
+    "type": "convex_hull",
+    "vertices": [
+     [
+      -0.84,
+      0.62,
+      0.78
+     ],
+     [
+      0.84,
+      0.62,
+      0.78
+     ],
+     [
+      -0.84,
+      0.68,
+      0.78
+     ],
+     [
+      0.84,
+      0.68,
+      0.78
+     ],
+     [
+      -0.84,
+      0.62,
+      1.62
+     ],
+     [
+      0.84,
+      0.62,
+      1.62
+     ],
+     [
+      -0.84,
+      0.78,
+      1.62
+     ],
+     [
+      0.84,
+      0.78,
+      1.62
+     ]
+    ]
+   },
+   {
+    "name": "tail",
+    "type": "convex_hull",
+    "vertices": [
+     [
+      -0.8,
+      0.2,
+      1.62
+     ],
+     [
+      0.8,
+      0.2,
+      1.62
+     ],
+     [
+      -0.8,
+      0.78,
+      1.62
+     ],
+     [
+      0.8,
+      0.78,
+      1.62
+     ],
+     [
+      -0.62,
+      0.3,
+      1.77
+     ],
+     [
+      0.62,
+      0.3,
+      1.77
+     ],
+     [
+      -0.62,
+      0.72,
+      1.77
+     ],
+     [
+      0.62,
+      0.72,
+      1.77
+     ]
+    ]
+   },
+   {
+    "name": "hoop",
+    "type": "convex_hull",
+    "vertices": [
+     [
+      -0.44,
+      0.62,
+      0.42
+     ],
+     [
+      0.44,
+      0.62,
+      0.42
+     ],
+     [
+      -0.44,
+      1.03,
+      0.42
+     ],
+     [
+      0.44,
+      1.03,
+      0.42
+     ],
+     [
+      -0.44,
+      0.62,
+      0.8
+     ],
+     [
+      0.44,
+      0.62,
+      0.8
+     ],
+     [
+      -0.44,
+      0.7,
+      0.8
+     ],
+     [
+      0.44,
+      0.7,
+      0.8
+     ]
+    ]
+   }
+  ]
+ },
+ "sha256": {
+  "assets/exported/shiranami_isoshigi_LOD0.glb": "4433fafb6bcb0c793fef12f82ef93e9ddbeeb846f0798d69628774bec4297ca8",
+  "assets/exported/shiranami_isoshigi_LOD1.glb": "a7ba24e540acbf8c21d842075f23c80e5b6f5fdb309c7a4bf3a836ba8f0733c9",
+  "assets/exported/shiranami_isoshigi_LOD2.glb": "92c8bcbbe34b8415e3793ac6d80b693e55a1f286ab3835db44ac7bc945ce632b",
+  "src/roblox/meshes/shiranami_isoshigi/body_1.luau": "795f2e4cbf675511e0bbb3cc698d169a74f78724e6e33963f38695270ed7f72e",
+  "src/roblox/meshes/shiranami_isoshigi/bumper_front_1.luau": "907dfe4f7f81b9d42c0c288cab18a026770d9d1492db38e81a7f33c79695f9bf",
+  "src/roblox/meshes/shiranami_isoshigi/bumper_rear_1.luau": "83385c3003d455911079e961263f42d9224ee9a082b5b0a99dc82a56c8cc46a3",
+  "src/roblox/meshes/shiranami_isoshigi/caliper_FL_1.luau": "033715029d793d9432c841effc3630eb1587bbc0371b26d0a72a37a2173e4c97",
+  "src/roblox/meshes/shiranami_isoshigi/caliper_FL_stays_1.luau": "a0cb54f533f2604e37a8284458647aa52d55cab0bb4f63e9faac9dc9fb857b2d",
+  "src/roblox/meshes/shiranami_isoshigi/caliper_FL_wing_1.luau": "ac7d6a04106b84e78bc9c829bfa7d3dbe60945c9cbd38daf219b36825b5b0532",
+  "src/roblox/meshes/shiranami_isoshigi/caliper_FR_1.luau": "2ec10480775e873936547986bcb24559c6746c0b64f62494a5d08bab7a34c822",
+  "src/roblox/meshes/shiranami_isoshigi/caliper_FR_stays_1.luau": "372d46f9860cae88d93c4eacdbabb34e8694373fd941d6421819f8cda4b93c60",
+  "src/roblox/meshes/shiranami_isoshigi/caliper_FR_wing_1.luau": "10f3bccf8525d115ecd63df47557b7670d7a3455622e385dffe7be3bfda71497",
+  "src/roblox/meshes/shiranami_isoshigi/caliper_RL_1.luau": "a351e24a1f711637f15d28ae1e3f3b25a1b806062494212e992357da33d238d1",
+  "src/roblox/meshes/shiranami_isoshigi/caliper_RR_1.luau": "4def08087dedc6e9c7cc77444b312e75e256e84636edd1fd00a3768c7c3d9aae",
+  "src/roblox/meshes/shiranami_isoshigi/chrome_1.luau": "4ac429094f10b742beaad5e48eacdb962aebedd6150cb6ad06f348a982296046",
+  "src/roblox/meshes/shiranami_isoshigi/cockpit_brake_1.luau": "b88892bc5dd78d9aaeebf5632ebbb1a646418e08842e741f07ec7765f9096b10",
+  "src/roblox/meshes/shiranami_isoshigi/cockpit_clutch_1.luau": "b88892bc5dd78d9aaeebf5632ebbb1a646418e08842e741f07ec7765f9096b10",
+  "src/roblox/meshes/shiranami_isoshigi/cockpit_throttle_1.luau": "a4d172d2710c42da77a3bb59e77442d061f868384c082c0a0e2cd6526be38b87",
+  "src/roblox/meshes/shiranami_isoshigi/glass_1.luau": "4325e1e839fd19fca86f46a370f53e8708fcb18b409afd1f0926c3638cd94ffa",
+  "src/roblox/meshes/shiranami_isoshigi/hood_1.luau": "1cad8cad5259b6ec80eb1684980a8f8a0b9d67e2821c37605d183b5eb2d4a1aa",
+  "src/roblox/meshes/shiranami_isoshigi/init.luau": "77a0db65f55d155012534dafee120e823e1a14b8620e02c334a4727e9fee6464",
+  "src/roblox/meshes/shiranami_isoshigi/interior_1.luau": "30264259ea353371473fef4efd797c9a06cbab4f4b0229560654600d7c26ef52",
+  "src/roblox/meshes/shiranami_isoshigi/interior_accent_1.luau": "d7862f816278901af1d3bf3fe37fc4410f81b40e22352074d7e83a89aa799aba",
+  "src/roblox/meshes/shiranami_isoshigi/light_front_1.luau": "6b1143350bd6dc8684cbb275637e3b54a9cd6b8d7c02e7132d1b2b2361df33bb",
+  "src/roblox/meshes/shiranami_isoshigi/light_indicator_1.luau": "33255470e1e966792fd11e6d42b25011cbc6b71464e12b66d6960b7085f81698",
+  "src/roblox/meshes/shiranami_isoshigi/light_rear_1.luau": "265c647de45ae677000a5f58980097efebd6d9892e866483debc690483857d79",
+  "src/roblox/meshes/shiranami_isoshigi/metal_1.luau": "74926f7e7f2887ce444e5020eae7c1b1bbb3f132eb0bf9f0e6ff474a3fc6b1e6",
+  "src/roblox/meshes/shiranami_isoshigi/plates_1.luau": "ea0daa41ba118ce262a975e1e4709edd3d6d89ac3e2b80a60817f186ec43c472",
+  "src/roblox/meshes/shiranami_isoshigi/seats_1.luau": "69de86e122657b0fe339b5f4b5c75b172b506c5738fba840ead57690d4b3ae1b",
+  "src/roblox/meshes/shiranami_isoshigi/side_L_1.luau": "3798f7ad14f111bacdb44c893ba1a7596b97b20e9a1bf7c37206fcdb76a21067",
+  "src/roblox/meshes/shiranami_isoshigi/side_R_1.luau": "3b21b1a4b4b30405371ce16e652d04554b4da0e7bdeb0940612a5ffbdebbb82e",
+  "src/roblox/meshes/shiranami_isoshigi/steering_wheel_1.luau": "a1804d346e715e104e276239f65957d6052b8c06cef47e2c9710ed7d280707d2",
+  "src/roblox/meshes/shiranami_isoshigi/steering_wheel_metal_1.luau": "ea86374c09c1ca5801b6358805a027bf3f63d2dec1eca1839c18139cbc4cf2bc",
+  "src/roblox/meshes/shiranami_isoshigi/trim_1.luau": "8bf5d1666bae21fa0c98a37c7c9af34d997b4911addc96d147163ebc38e22b4a",
+  "src/roblox/meshes/shiranami_isoshigi/trunk_1.luau": "fcd226af1f6a11c9caf80f73008e7fb4abc8cc56de831abc8e63622f870d93d2",
+  "src/roblox/meshes/shiranami_isoshigi/wheel_front_disc_1.luau": "66fedd8d0172ca89972e3d0702e8822fe4cca01674022db19b322c64138cb4ce",
+  "src/roblox/meshes/shiranami_isoshigi/wheel_front_rim_1.luau": "9eafff7fad08951f1b98e783be38096f15f1e424b4174506c4be1c041ce8c68b",
+  "src/roblox/meshes/shiranami_isoshigi/wheel_front_tire_1.luau": "91f54b51f20c482647a4af4a7e6a1c5c208122c856258a094444adb37e980415",
+  "src/roblox/meshes/shiranami_isoshigi/wheel_rear_disc_1.luau": "18e56d611ee4e8240543a5ae0fcf137e01a91a0c66ccc8f6ab236bfbf545283d",
+  "src/roblox/meshes/shiranami_isoshigi/wheel_rear_rim_1.luau": "350427eec95091748cb13d6b2d9568216ef3c8e2fa38899933385e12709c24d1",
+  "src/roblox/meshes/shiranami_isoshigi/wheel_rear_tire_1.luau": "46686b0e08036d9459508423cf6e3345502c41d7fd4648e9765e05a6b33d5ccf"
+ }
+}

@@ -1,0 +1,772 @@
+{
+ "id": "tsurugane_yoiyami_rs",
+ "name": "Tsurugane Yoiyami RS",
+ "version": "0.1.0",
+ "status": "work in progress, not accepted; NOT RUN IN STUDIO",
+ "author": "REDLINE: JAPAN automotive design agent (procedural model, tools/blender)",
+ "rights": "Original work generated for this project. Fictional brand and design; no third-party meshes, textures or logos.",
+ "generator": {
+  "script": "tools/blender/build.py",
+  "blender": "5.3.1",
+  "numpy": "2.5.5"
+ },
+ "frame": "x right, y up, -z forward, metres, origin on the ground midway between the axles",
+ "spec": {
+  "wheelbase": 2.54,
+  "track_front": 1.5,
+  "track_rear": 1.51,
+  "tire_front": [
+   0.316,
+   0.235
+  ],
+  "tire_rear": [
+   0.316,
+   0.235
+  ],
+  "length": 4.42,
+  "width": 1.78,
+  "height": 1.27
+ },
+ "lods": [
+  {
+   "level": 0,
+   "file": "assets/exported/tsurugane_yoiyami_rs_LOD0.glb",
+   "parts": 90,
+   "triangles": 88811,
+   "vertices": 73125,
+   "largest_part_triangles": 12740,
+   "body_dimensions_m": {
+    "length": 4.4209,
+    "width": 1.7795,
+    "height": 1.2675
+   },
+   "overall_dimensions_m": {
+    "length": 4.4316,
+    "width": 2.0601,
+    "height": 1.2675
+   }
+  },
+  {
+   "level": 1,
+   "file": "assets/exported/tsurugane_yoiyami_rs_LOD1.glb",
+   "parts": 46,
+   "triangles": 31980,
+   "vertices": 28891,
+   "largest_part_triangles": 5374,
+   "body_dimensions_m": {
+    "length": 4.4209,
+    "width": 1.7794,
+    "height": 1.2674
+   },
+   "overall_dimensions_m": {
+    "length": 4.4308,
+    "width": 2.0601,
+    "height": 1.2674
+   }
+  },
+  {
+   "level": 2,
+   "file": "assets/exported/tsurugane_yoiyami_rs_LOD2.glb",
+   "parts": 22,
+   "triangles": 7162,
+   "vertices": 6139,
+   "largest_part_triangles": 1344,
+   "body_dimensions_m": {
+    "length": 4.4209,
+    "width": 1.7791,
+    "height": 1.2671
+   },
+   "overall_dimensions_m": {
+    "length": 4.4303,
+    "width": 2.0601,
+    "height": 1.2671
+   }
+  }
+ ],
+ "runtime": {
+  "lod": 1,
+  "modules": "src/roblox/meshes/tsurugane_yoiyami_rs",
+  "parts": 37,
+  "stored_triangles": 27360,
+  "stored_vertices": 24136,
+  "drawn_triangles_four_wheels": 31980,
+  "base64_characters": 637280,
+  "note": "wheel_tire, wheel_rim and wheel_disc are one shared right-hand wheel around its hub; the loader places it at every corner"
+ },
+ "wheel_positions": {
+  "FL": [
+   -0.75,
+   0.316,
+   -1.27
+  ],
+  "FR": [
+   0.75,
+   0.316,
+   -1.27
+  ],
+  "RL": [
+   -0.755,
+   0.316,
+   1.27
+  ],
+  "RR": [
+   0.755,
+   0.316,
+   1.27
+  ]
+ },
+ "pivots": {
+  "door_R": [
+   0.8,
+   0.55,
+   -0.64
+  ],
+  "door_L": [
+   -0.8,
+   0.55,
+   -0.64
+  ],
+  "hood": [
+   0.0,
+   0.86,
+   -0.79
+  ],
+  "trunk": [
+   0.0,
+   0.915,
+   1.64
+  ],
+  "steering_wheel": [
+   0.36,
+   0.782,
+   -0.2
+  ]
+ },
+ "steering_axis": [
+  0,
+  0.3584,
+  0.9336
+ ],
+ "cockpit": [
+  {
+   "part": "steering_wheel",
+   "source": "steer",
+   "axis": [
+    0.0,
+    0.3584,
+    0.9336
+   ],
+   "rest": 0.0,
+   "stop": -1.0,
+   "zero": 0.0,
+   "full": 1.0
+  },
+  {
+   "part": "steering_wheel_accent",
+   "source": "steer",
+   "axis": [
+    0.0,
+    0.3584,
+    0.9336
+   ],
+   "rest": 0.0,
+   "stop": -1.0,
+   "zero": 0.0,
+   "full": 1.0
+  },
+  {
+   "part": "steering_wheel_metal",
+   "source": "steer",
+   "axis": [
+    0.0,
+    0.3584,
+    0.9336
+   ],
+   "rest": 0.0,
+   "stop": -1.0,
+   "zero": 0.0,
+   "full": 1.0
+  },
+  {
+   "part": "cockpit_rpm",
+   "source": "rpm",
+   "axis": [
+    0.0,
+    0.2419,
+    0.9703
+   ],
+   "rest": 0.0,
+   "stop": -4.7124,
+   "zero": 0.0,
+   "full": 8000.0
+  },
+  {
+   "part": "cockpit_speed",
+   "source": "speed",
+   "axis": [
+    0.0,
+    0.2419,
+    0.9703
+   ],
+   "rest": 0.0,
+   "stop": -4.7124,
+   "zero": 0.0,
+   "full": 300.0
+  },
+  {
+   "part": "cockpit_boost",
+   "source": "boost",
+   "axis": [
+    0.0,
+    0.2419,
+    0.9703
+   ],
+   "rest": 0.0,
+   "stop": -4.7124,
+   "zero": 0.0,
+   "full": 1.2
+  },
+  {
+   "part": "cockpit_throttle",
+   "source": "throttle",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0.0,
+   "stop": 0.26,
+   "zero": 0.0,
+   "full": 1.0
+  },
+  {
+   "part": "cockpit_throttle_arm",
+   "source": "throttle",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0.0,
+   "stop": 0.26,
+   "zero": 0.0,
+   "full": 1.0
+  },
+  {
+   "part": "cockpit_brake",
+   "source": "brake",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0.0,
+   "stop": 0.17,
+   "zero": 0.0,
+   "full": 1.0
+  },
+  {
+   "part": "cockpit_brake_arm",
+   "source": "brake",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0.0,
+   "stop": 0.17,
+   "zero": 0.0,
+   "full": 1.0
+  },
+  {
+   "part": "cockpit_clutch",
+   "source": "clutch",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0.0,
+   "stop": 0.3,
+   "zero": 0.0,
+   "full": 1.0
+  },
+  {
+   "part": "cockpit_clutch_arm",
+   "source": "clutch",
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rest": 0.0,
+   "stop": 0.3,
+   "zero": 0.0,
+   "full": 1.0
+  }
+ ],
+ "driver": {
+  "side": "right",
+  "eye": [
+   0.36,
+   1.045,
+   0.5
+  ]
+ },
+ "collision": {
+  "type": "compound",
+  "shapes": [
+   {
+    "name": "nose",
+    "type": "convex_hull",
+    "vertices": [
+     [
+      -0.45,
+      0.16,
+      -2.14
+     ],
+     [
+      0.45,
+      0.16,
+      -2.14
+     ],
+     [
+      -0.45,
+      0.6,
+      -2.14
+     ],
+     [
+      0.45,
+      0.6,
+      -2.14
+     ],
+     [
+      -0.84,
+      0.16,
+      -1.63
+     ],
+     [
+      0.84,
+      0.16,
+      -1.63
+     ],
+     [
+      -0.84,
+      0.74,
+      -1.63
+     ],
+     [
+      0.84,
+      0.74,
+      -1.63
+     ]
+    ]
+   },
+   {
+    "name": "front",
+    "type": "convex_hull",
+    "vertices": [
+     [
+      -0.46,
+      0.18,
+      -1.63
+     ],
+     [
+      0.46,
+      0.18,
+      -1.63
+     ],
+     [
+      -0.46,
+      0.76,
+      -1.63
+     ],
+     [
+      0.46,
+      0.76,
+      -1.63
+     ],
+     [
+      -0.46,
+      0.18,
+      -0.72
+     ],
+     [
+      0.46,
+      0.18,
+      -0.72
+     ],
+     [
+      -0.46,
+      0.86,
+      -0.72
+     ],
+     [
+      0.46,
+      0.86,
+      -0.72
+     ]
+    ]
+   },
+   {
+    "name": "front_wings",
+    "type": "convex_hull",
+    "vertices": [
+     [
+      -0.85,
+      0.68,
+      -1.63
+     ],
+     [
+      0.85,
+      0.68,
+      -1.63
+     ],
+     [
+      -0.85,
+      0.74,
+      -1.63
+     ],
+     [
+      0.85,
+      0.74,
+      -1.63
+     ],
+     [
+      -0.85,
+      0.68,
+      -0.92
+     ],
+     [
+      0.85,
+      0.68,
+      -0.92
+     ],
+     [
+      -0.85,
+      0.82,
+      -0.92
+     ],
+     [
+      0.85,
+      0.82,
+      -0.92
+     ]
+    ]
+   },
+   {
+    "name": "centre",
+    "type": "convex_hull",
+    "vertices": [
+     [
+      -0.85,
+      0.16,
+      -0.92
+     ],
+     [
+      0.85,
+      0.16,
+      -0.92
+     ],
+     [
+      -0.85,
+      0.84,
+      -0.92
+     ],
+     [
+      0.85,
+      0.84,
+      -0.92
+     ],
+     [
+      -0.86,
+      0.16,
+      0.92
+     ],
+     [
+      0.86,
+      0.16,
+      0.92
+     ],
+     [
+      -0.86,
+      0.88,
+      0.92
+     ],
+     [
+      0.86,
+      0.88,
+      0.92
+     ]
+    ]
+   },
+   {
+    "name": "rear",
+    "type": "convex_hull",
+    "vertices": [
+     [
+      -0.5,
+      0.18,
+      0.92
+     ],
+     [
+      0.5,
+      0.18,
+      0.92
+     ],
+     [
+      -0.5,
+      0.88,
+      0.92
+     ],
+     [
+      0.5,
+      0.88,
+      0.92
+     ],
+     [
+      -0.5,
+      0.2,
+      1.63
+     ],
+     [
+      0.5,
+      0.2,
+      1.63
+     ],
+     [
+      -0.5,
+      0.92,
+      1.63
+     ],
+     [
+      0.5,
+      0.92,
+      1.63
+     ]
+    ]
+   },
+   {
+    "name": "rear_wings",
+    "type": "convex_hull",
+    "vertices": [
+     [
+      -0.86,
+      0.68,
+      0.92
+     ],
+     [
+      0.86,
+      0.68,
+      0.92
+     ],
+     [
+      -0.86,
+      0.86,
+      0.92
+     ],
+     [
+      0.86,
+      0.86,
+      0.92
+     ],
+     [
+      -0.86,
+      0.68,
+      1.63
+     ],
+     [
+      0.86,
+      0.68,
+      1.63
+     ],
+     [
+      -0.86,
+      0.88,
+      1.63
+     ],
+     [
+      0.86,
+      0.88,
+      1.63
+     ]
+    ]
+   },
+   {
+    "name": "tail",
+    "type": "convex_hull",
+    "vertices": [
+     [
+      -0.84,
+      0.18,
+      1.63
+     ],
+     [
+      0.84,
+      0.18,
+      1.63
+     ],
+     [
+      -0.84,
+      0.9,
+      1.63
+     ],
+     [
+      0.84,
+      0.9,
+      1.63
+     ],
+     [
+      -0.66,
+      0.3,
+      2.22
+     ],
+     [
+      0.66,
+      0.3,
+      2.22
+     ],
+     [
+      -0.66,
+      0.92,
+      2.22
+     ],
+     [
+      0.66,
+      0.92,
+      2.22
+     ]
+    ]
+   },
+   {
+    "name": "cabin",
+    "type": "convex_hull",
+    "vertices": [
+     [
+      -0.76,
+      0.84,
+      -0.66
+     ],
+     [
+      0.76,
+      0.84,
+      -0.66
+     ],
+     [
+      -0.7,
+      0.9,
+      -0.66
+     ],
+     [
+      0.7,
+      0.9,
+      -0.66
+     ],
+     [
+      -0.76,
+      0.84,
+      -0.0
+     ],
+     [
+      0.76,
+      0.84,
+      -0.0
+     ],
+     [
+      -0.56,
+      1.24,
+      -0.0
+     ],
+     [
+      0.56,
+      1.24,
+      -0.0
+     ],
+     [
+      -0.76,
+      0.84,
+      0.8
+     ],
+     [
+      0.76,
+      0.84,
+      0.8
+     ],
+     [
+      -0.55,
+      1.22,
+      0.8
+     ],
+     [
+      0.55,
+      1.22,
+      0.8
+     ],
+     [
+      -0.76,
+      0.84,
+      1.62
+     ],
+     [
+      0.76,
+      0.84,
+      1.62
+     ],
+     [
+      -0.52,
+      0.96,
+      1.62
+     ],
+     [
+      0.52,
+      0.96,
+      1.62
+     ]
+    ]
+   }
+  ]
+ },
+ "sha256": {
+  "assets/exported/tsurugane_yoiyami_rs_LOD0.glb": "4676f395e650908bf66c0326f3a4d45df5699dbda254ce5882a2ece7a540fbdd",
+  "assets/exported/tsurugane_yoiyami_rs_LOD1.glb": "f70ae0866ab8b748362af2aa325ff07f27721060f8f776dbf653101e6320bb65",
+  "assets/exported/tsurugane_yoiyami_rs_LOD2.glb": "56925ad343bed3aaf816976674eb475af7e9313c8e252f48ffbf240fcddd2c30",
+  "src/roblox/meshes/tsurugane_yoiyami_rs/body_1.luau": "23b0fc68907c1fcc15fe91e7003880d4fb2c6efebfb7b7872cffaacea56275ed",
+  "src/roblox/meshes/tsurugane_yoiyami_rs/bumper_front_1.luau": "6c692f2ecf400168e694a803203c5de4a43a337ea06a8783c60af13d5edf4ce6",
+  "src/roblox/meshes/tsurugane_yoiyami_rs/bumper_rear_1.luau": "823770129ea49484d91c690641d2394b9afe4a5ad62b1d960213e34ef2ee4203",
+  "src/roblox/meshes/tsurugane_yoiyami_rs/caliper_FL_1.luau": "c5a7b0c3705a5a5571454860671099f5b7e32fde92c11c50c38b0c29ed7d8be8",
+  "src/roblox/meshes/tsurugane_yoiyami_rs/caliper_FR_1.luau": "bc11b9da0e27285cd661f9b4e325401c898998f3d2bb72cfc28ce0ab0e2c0d5f",
+  "src/roblox/meshes/tsurugane_yoiyami_rs/caliper_RL_1.luau": "c5a7b0c3705a5a5571454860671099f5b7e32fde92c11c50c38b0c29ed7d8be8",
+  "src/roblox/meshes/tsurugane_yoiyami_rs/caliper_RR_1.luau": "bc11b9da0e27285cd661f9b4e325401c898998f3d2bb72cfc28ce0ab0e2c0d5f",
+  "src/roblox/meshes/tsurugane_yoiyami_rs/chrome_1.luau": "976d37ac4b721a13220198771a143090fb6d1378aa5a1366687c42daaf5e8579",
+  "src/roblox/meshes/tsurugane_yoiyami_rs/cockpit_boost_1.luau": "d4e3ccf1c310b670841fd263a3349ff1ac904a8da7f1e47409890d58f87cf2be",
+  "src/roblox/meshes/tsurugane_yoiyami_rs/cockpit_brake_1.luau": "de407e70e438e8578ee8c6465f2996afaff6e69aa0bcf6430a5b063829cff16d",
+  "src/roblox/meshes/tsurugane_yoiyami_rs/cockpit_brake_arm_1.luau": "079daed6f924db86965040947471d9ebe5da89ba5605dc7aa485a11e1abd7a2e",
+  "src/roblox/meshes/tsurugane_yoiyami_rs/cockpit_clutch_1.luau": "6a8de9e13b3dbc12d80cb5561bf0e3e9ce457371ce72e16eacf6c0cd99215924",
+  "src/roblox/meshes/tsurugane_yoiyami_rs/cockpit_clutch_arm_1.luau": "96da3514e511fa626d6f5395d95dc0b21fb6e54271cffedf1632042824937072",
+  "src/roblox/meshes/tsurugane_yoiyami_rs/cockpit_rpm_1.luau": "5112515e2842be733067fbe1e2f83fdf1f0d044dee2281533488ca13471c5726",
+  "src/roblox/meshes/tsurugane_yoiyami_rs/cockpit_speed_1.luau": "d4e3ccf1c310b670841fd263a3349ff1ac904a8da7f1e47409890d58f87cf2be",
+  "src/roblox/meshes/tsurugane_yoiyami_rs/cockpit_throttle_1.luau": "9345043883814acd98bc241636e0bd8ebcb304d3715dd783d0101c6b29fbbe16",
+  "src/roblox/meshes/tsurugane_yoiyami_rs/cockpit_throttle_arm_1.luau": "f42bbff940badb58558e5d559da3aad6c5a1beb23085249d41c03c1636016d8b",
+  "src/roblox/meshes/tsurugane_yoiyami_rs/door_L_1.luau": "dae46bab6077715fc519d0fea8ae30764978b2fe26cf113606c1b50bd6b22ef2",
+  "src/roblox/meshes/tsurugane_yoiyami_rs/door_R_1.luau": "19650613c42825198bae3b88b97bc843223ab399c42238f9a9411ad5bba714f9",
+  "src/roblox/meshes/tsurugane_yoiyami_rs/glass_1.luau": "b541f261456bd708421853f825c2ff2e7c3118af20eb3a14515beaabc7339817",
+  "src/roblox/meshes/tsurugane_yoiyami_rs/hood_1.luau": "aac051e9d0619f0dd9ff9fca7de651c7ff4eb47230eb2791bd0f758926186ef0",
+  "src/roblox/meshes/tsurugane_yoiyami_rs/init.luau": "abd66f363007694c4a7a97ba2441befeea2fe425cd798ae6fc2a355e0606e3b3",
+  "src/roblox/meshes/tsurugane_yoiyami_rs/interior_1.luau": "a7461134f114809bb51d78d4fba8c4410df5c1edfe2658a49d19ff18285ab1ca",
+  "src/roblox/meshes/tsurugane_yoiyami_rs/interior_accent_1.luau": "7bbddff8f3598833fa8998c80d3db2c1fe33d372e67d7c32f8e3f0c6993601d9",
+  "src/roblox/meshes/tsurugane_yoiyami_rs/light_front_1.luau": "2a519c8559eb9bf88654636acd0212d7d9b7f8c3b360e03092a622c3ab97d56d",
+  "src/roblox/meshes/tsurugane_yoiyami_rs/light_indicator_1.luau": "c1d401b13b19cb14fc8251586a1fcf131d3931138a9389be116f2bdf87141c41",
+  "src/roblox/meshes/tsurugane_yoiyami_rs/light_rear_1.luau": "42118ecf8171d42500e1b6d8c196e72fe3e4544c63cf43456d3a0a97ff35218a",
+  "src/roblox/meshes/tsurugane_yoiyami_rs/metal_1.luau": "69086f51d5d089b0ee812403a28c7677e93620fa6d0dab2ff0d919f0651421b1",
+  "src/roblox/meshes/tsurugane_yoiyami_rs/plates_1.luau": "98b4f8744f53670a380a69d1a96c95bd21c9388e635652a89821965c69eafdb1",
+  "src/roblox/meshes/tsurugane_yoiyami_rs/seats_1.luau": "374709b6b25630b126c1335d33ad805161cff5f598ebe54134e372e9afa7c941",
+  "src/roblox/meshes/tsurugane_yoiyami_rs/steering_wheel_1.luau": "f060c7b6318121ad0b90a404a0eb4f830d099ba84b81de943a83f51103f2a3b7",
+  "src/roblox/meshes/tsurugane_yoiyami_rs/steering_wheel_accent_1.luau": "58df1d3375008eac38d1dac9bfd7416b2b95583eb4b97c06eafb9ef1d9e28d89",
+  "src/roblox/meshes/tsurugane_yoiyami_rs/steering_wheel_metal_1.luau": "5bf9ff363beee2d3ccb73a1c57b8d0c58a1120044eca6da889dafe7230366129",
+  "src/roblox/meshes/tsurugane_yoiyami_rs/trim_1.luau": "05ce5fcb13a3789b853df299fe480e9faada1083f92edc3abf395242d2d9c4a4",
+  "src/roblox/meshes/tsurugane_yoiyami_rs/trunk_1.luau": "b313d1bdf82726f5817f2c8795aa23df26936306143fb91355032ee1f1863e29",
+  "src/roblox/meshes/tsurugane_yoiyami_rs/wheel_disc_1.luau": "1aa93f02e48be39db027983ee4ebd539a56ec3960b48d8193c1256ed38e5d086",
+  "src/roblox/meshes/tsurugane_yoiyami_rs/wheel_rim_1.luau": "8b0451f783aafe0eb24e22d3686697298fd15f45a8ae951a1fa0d20176a0fc83",
+  "src/roblox/meshes/tsurugane_yoiyami_rs/wheel_tire_1.luau": "d0ed81032645f0959d9df1d938dd3074c8ae2fff3707e1065e2c4ce13861b538"
+ }
+}

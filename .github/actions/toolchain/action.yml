@@ -1,0 +1,28 @@
+name: Toolchain
+description: Restores or builds the pinned toolchain from tools/setup.sh
+runs:
+  using: composite
+  steps:
+    - id: cache
+      uses: actions/cache/restore@v6
+      with:
+        path: |
+          .tools/bin
+          .tools/globalTypes.d.luau
+          ~/.cargo/bin/rojo
+          ~/.cargo/bin/stylua
+          ~/.cargo/bin/selene
+        key: toolchain-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/setup.sh') }}
+    - shell: bash
+      run: tools/setup.sh
+    # Saved before the checks run, so that a failing test does not cost another compilation.
+    - if: steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: |
+          .tools/bin
+          .tools/globalTypes.d.luau
+          ~/.cargo/bin/rojo
+          ~/.cargo/bin/stylua
+          ~/.cargo/bin/selene
+        key: ${{ steps.cache.outputs.cache-primary-key }}

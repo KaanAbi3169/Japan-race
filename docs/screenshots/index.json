@@ -1,0 +1,404 @@
+{
+	"screenshots": [
+		{
+			"file": "car_shrine.webp",
+			"area": "Stadt",
+			"title": "Einfahrt zum Schrein",
+			"text": "Blick von hinten auf den Tsurugane Yoiyami RS. Hinter dem Torii beginnt die Straße zum Schrein, im Hintergrund liegt der Berg.",
+			"state": "In der Karte eingebaut",
+			"time": "2026-12-30T00:11:51Z"
+		},
+		{
+			"file": "car_station.webp",
+			"area": "Stadt",
+			"title": "Bahnhofstraße",
+			"text": "Läden, Stromleitungen und Getränkeautomaten. Gefahren wird links wie in Japan.",
+			"state": "In der Karte eingebaut",
+			"time": "2026-12-30T00:11:51Z"
+		},
+		{
+			"file": "car_market.webp",
+			"area": "Stadt",
+			"title": "Marktstraße",
+			"text": "Enge Ladenstraße mit Markisen und Schildern. Die Schrift auf den Schildern fehlt nur im Vorschaubild.",
+			"state": "In der Karte eingebaut",
+			"time": "2026-12-30T00:11:51Z"
+		},
+		{
+			"file": "town.webp",
+			"area": "Stadt",
+			"title": "Stadt von oben",
+			"text": "Häuser, Läden, Bahnhof und Parkplätze an echten Straßenzügen. Das Bild ist älter als die Bepflanzung.",
+			"state": "In der Karte eingebaut",
+			"time": "2026-12-30T00:11:51Z"
+		},
+		{
+			"file": "car_bypass.webp",
+			"area": "Straßen und Landschaft",
+			"title": "Umgehungsstraße",
+			"text": "Mehrspurige schnelle Strecke rund um die Stadt.",
+			"state": "In der Karte eingebaut",
+			"time": "2026-12-30T00:11:51Z"
+		},
+		{
+			"file": "plants_pass.webp",
+			"area": "Straßen und Landschaft",
+			"title": "Bergpass mit Wald",
+			"text": "Zedern, Laubbäume und Farn am Pass, Ansicht für starke Geräte. Vorschau, nicht in Roblox aufgenommen.",
+			"state": "In der Karte eingebaut",
+			"time": "2026-12-30T14:00:29Z"
+		},
+		{
+			"file": "plants_night.webp",
+			"area": "Straßen und Landschaft",
+			"title": "Bergpass bei Nacht",
+			"text": "Die Scheinwerfer beleuchten die Bäume am Rand. Ansicht für Handys.",
+			"state": "In der Karte eingebaut",
+			"time": "2026-12-30T14:00:29Z"
+		},
+		{
+			"file": "plants_phone.webp",
+			"area": "Straßen und Landschaft",
+			"title": "Blick zum Berg am Handy",
+			"text": "Der Berg ist auch in der sparsamen Handy-Ansicht grün. Weit entfernter Wald ist nur gefärbter Boden.",
+			"state": "In der Karte eingebaut",
+			"time": "2026-12-30T14:00:29Z"
+		},
+		{
+			"file": "plants_wet.webp",
+			"area": "Straßen und Landschaft",
+			"title": "Stadt bei Nässe",
+			"text": "Nasse Straße mit Spiegelung. Ansicht für Handys.",
+			"state": "In der Karte eingebaut",
+			"time": "2026-12-30T14:00:29Z"
+		},
+		{
+			"file": "car_pass.webp",
+			"area": "Straßen und Landschaft",
+			"title": "Bergpass ohne Pflanzen",
+			"text": "Kurvige Bergstraße für Touge-Rennen, bis 227 Meter hoch. Älteres Bild von vor der Bepflanzung.",
+			"state": "In der Karte eingebaut",
+			"time": "2026-12-30T00:11:51Z"
+		},
+		{
+			"file": "crossing.webp",
+			"area": "Straßen und Landschaft",
+			"title": "Bahnübergang",
+			"text": "Mit Warnkreuz und Schranke. Einen fahrenden Zug, gegen den man prallen kann, gibt es noch nicht.",
+			"state": "In der Karte eingebaut",
+			"time": "2026-12-30T00:11:51Z"
+		},
+		{
+			"file": "bridge.webp",
+			"area": "Straßen und Landschaft",
+			"title": "Flussbrücke",
+			"text": "Die Uferstraße überquert den Fluss.",
+			"state": "In der Karte eingebaut",
+			"time": "2026-12-30T00:11:51Z"
+		},
+		{
+			"file": "overview.webp",
+			"area": "Straßen und Landschaft",
+			"title": "Der erste Bezirk",
+			"text": "Die ganze Karte: Stadt, Umgehungsstraße, Fluss und Berg.",
+			"state": "In der Karte eingebaut",
+			"time": "2026-12-30T00:11:51Z"
+		},
+		{
+			"file": "map.webp",
+			"area": "Straßen und Landschaft",
+			"title": "Straßenplan",
+			"text": "Alle Straßen mit Höhenprofil des Passes, gezeichnet aus den Straßendaten (Beschriftung englisch).",
+			"state": "In der Karte eingebaut",
+			"time": "2026-12-30T00:11:51Z"
+		},
+		{
+			"file": "police_day.webp",
+			"area": "Polizei",
+			"title": "Streifenwagen",
+			"text": "Weiß mit grünem Band und der Aufschrift POLICE. Verkehr und Polizei sind noch einfache Kastenformen. Vorschau, nicht in Roblox aufgenommen.",
+			"state": "Eingebaut und unabhängig geprüft",
+			"time": "2026-12-30T17:14:55Z"
+		},
+		{
+			"file": "police_night.webp",
+			"area": "Polizei",
+			"title": "Streife bei Nacht",
+			"text": "Das Rotlicht blinkt zweimal pro Sekunde. Mit reduzierter Bewegung leuchtet es ruhig.",
+			"state": "Eingebaut und unabhängig geprüft",
+			"time": "2026-12-30T17:14:55Z"
+		},
+		{
+			"file": "cars_sheets.webp",
+			"area": "Autos",
+			"title": "Entwürfe der sechs neuen Autos",
+			"text": "Tomari, Hiyori 1600, Saltpan 7.0, Markgraf V8, Falcetta und Isoshigi. Alle sechs sind inzwischen als 3D-Modell gebaut.",
+			"state": "Entwurf unabhängig geprüft",
+			"time": "2026-12-30T18:11:38Z"
+		},
+		{
+			"file": "cars_lineup.webp",
+			"area": "Autos",
+			"title": "Alle sieben Autos im Größenvergleich",
+			"text": "Alle im gleichen Maßstab, unten nur als Schatten.",
+			"state": "Entwurf unabhängig geprüft",
+			"time": "2026-12-30T18:11:38Z"
+		},
+		{
+			"file": "hiyori_front34.webp",
+			"area": "Autos",
+			"title": "Kobune Hiyori 1600",
+			"text": "Das Startauto, jetzt als ausgearbeitetes 3D-Modell mit vier Türen.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-31T05:33:22Z"
+		},
+		{
+			"file": "hiyori_rear34.webp",
+			"area": "Autos",
+			"title": "Hiyori 1600 von hinten",
+			"text": "Abfallendes Heck und dreifarbige Rückleuchten.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-31T05:33:22Z"
+		},
+		{
+			"file": "hiyori_side.webp",
+			"area": "Autos",
+			"title": "Hiyori 1600 von der Seite",
+			"text": "Die Wellenlinie ist das Erkennungszeichen der Marke Kobune.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-31T05:33:22Z"
+		},
+		{
+			"file": "hiyori_cockpit.webp",
+			"area": "Autos",
+			"title": "Cockpit des Hiyori 1600",
+			"text": "Einfacher Innenraum. Die ausgearbeitete Fassung kommt noch.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-31T23:34:53Z"
+		},
+		{
+			"file": "tomari_front34.webp",
+			"area": "Autos",
+			"title": "Kobune Tomari",
+			"text": "Der kleine Stadtwagen mit Dachkante über der Scheibe.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-31T05:33:22Z"
+		},
+		{
+			"file": "tomari_rear34.webp",
+			"area": "Autos",
+			"title": "Tomari von hinten",
+			"text": "Steiles Heck mit großer Klappe und hohen Rückleuchten.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-31T05:33:22Z"
+		},
+		{
+			"file": "tomari_side.webp",
+			"area": "Autos",
+			"title": "Tomari von der Seite",
+			"text": "Auch er trägt die Wellenlinie der Marke Kobune.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-31T05:33:22Z"
+		},
+		{
+			"file": "tomari_cockpit.webp",
+			"area": "Autos",
+			"title": "Cockpit des Tomari",
+			"text": "Ein einzelnes Rundinstrument und Teile in Wagenfarbe.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-31T23:34:53Z"
+		},
+		{
+			"file": "markgraf_front34.webp",
+			"area": "Autos",
+			"title": "Kaltenrode Markgraf V8",
+			"text": "Die große Reiselimousine mit eckigen Leuchten.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-31T05:33:22Z"
+		},
+		{
+			"file": "markgraf_rear34.webp",
+			"area": "Autos",
+			"title": "Markgraf V8 von hinten",
+			"text": "Winkelförmige Rückleuchten und vier Auspuffrohre.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-31T05:33:22Z"
+		},
+		{
+			"file": "markgraf_side.webp",
+			"area": "Autos",
+			"title": "Markgraf V8 von der Seite",
+			"text": "Lange Haube und flach auslaufendes Dach.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-31T05:33:22Z"
+		},
+		{
+			"file": "markgraf_cockpit.webp",
+			"area": "Autos",
+			"title": "Cockpit des Markgraf V8",
+			"text": "Breites Anzeigefeld mit bernsteinfarbener Linie.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-31T23:34:53Z"
+		},
+		{
+			"file": "saltpan_front34.webp",
+			"area": "Autos",
+			"title": "Ridgemark Saltpan 7.0",
+			"text": "Langes, kantiges Muscle-Car mit hochkant stehenden Leuchten.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-31T09:06:38Z"
+		},
+		{
+			"file": "saltpan_rear34.webp",
+			"area": "Autos",
+			"title": "Saltpan 7.0 von hinten",
+			"text": "Schräges Fließheck und zwei Auspuffrohre im unteren Gitter.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-31T09:06:38Z"
+		},
+		{
+			"file": "saltpan_side.webp",
+			"area": "Autos",
+			"title": "Saltpan 7.0 von der Seite",
+			"text": "Sehr lange Haube und breite Dachsäule hinten.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-31T09:06:38Z"
+		},
+		{
+			"file": "saltpan_cockpit.webp",
+			"area": "Autos",
+			"title": "Cockpit des Saltpan 7.0",
+			"text": "Drei rechteckige Instrumente und Blechflächen in Wagenfarbe.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-31T23:34:53Z"
+		},
+		{
+			"file": "falcetta_front34.webp",
+			"area": "Autos",
+			"title": "Veltrani Falcetta",
+			"text": "Flacher Mittelmotor-Sportwagen mit dreiteiligen Leuchten.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-31T09:06:38Z"
+		},
+		{
+			"file": "falcetta_rear34.webp",
+			"area": "Autos",
+			"title": "Falcetta von hinten",
+			"text": "Schmale Leuchtstreifen und fünf Auspuffrohre nebeneinander.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-31T09:06:38Z"
+		},
+		{
+			"file": "falcetta_side.webp",
+			"area": "Autos",
+			"title": "Falcetta von der Seite",
+			"text": "Federförmige Lufteinlässe hinter der Tür.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-31T09:06:38Z"
+		},
+		{
+			"file": "falcetta_cockpit.webp",
+			"area": "Autos",
+			"title": "Cockpit der Falcetta",
+			"text": "Runde Instrumente und große Schaltwippen.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-31T23:34:53Z"
+		},
+		{
+			"file": "isoshigi_front34.webp",
+			"area": "Autos",
+			"title": "Shiranami Isoshigi",
+			"text": "Offener Zweisitzer für die Rennstrecke mit freistehenden Vorderrädern.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-31T12:59:45Z"
+		},
+		{
+			"file": "isoshigi_rear34.webp",
+			"area": "Autos",
+			"title": "Isoshigi von hinten",
+			"text": "Der Bogen über den Sitzen und der Heckflügel sind wie Wellen geformt.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-31T12:59:45Z"
+		},
+		{
+			"file": "isoshigi_side.webp",
+			"area": "Autos",
+			"title": "Isoshigi von der Seite",
+			"text": "Schmaler Bug, breites Heck, keine Türen.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-31T12:59:45Z"
+		},
+		{
+			"file": "isoshigi_cockpit.webp",
+			"area": "Autos",
+			"title": "Cockpit des Isoshigi",
+			"text": "Kleines Lenkrad mit Anzeige, blanke Wanne, kein Dach.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-31T23:34:53Z"
+		},
+		{
+			"file": "car_front.webp",
+			"area": "Autos",
+			"title": "Tsurugane Yoiyami RS",
+			"text": "Das erste ausgearbeitete Auto, eigenes Design ohne echte Marke. Fünf weitere Autos haben noch einfache Kastenformen.",
+			"state": "3D-Modell fertig",
+			"time": "2026-12-31T20:14:08Z"
+		},
+		{
+			"file": "car_rear.webp",
+			"area": "Autos",
+			"title": "Yoiyami RS von hinten",
+			"text": "Rückleuchten, Flügel und vier Endrohre.",
+			"state": "3D-Modell fertig",
+			"time": "2026-12-31T20:14:08Z"
+		},
+		{
+			"file": "car_cockpit.webp",
+			"area": "Autos",
+			"title": "Cockpit",
+			"text": "Einfacher Innenraum. Die ausgearbeitete Fassung kommt noch.",
+			"state": "Erste Fassung",
+			"time": "2026-12-31T23:34:53Z"
+		},
+		{
+			"file": "traffic_bodies.webp",
+			"area": "Autos",
+			"title": "Verkehrs- und Polizeiautos",
+			"text": "Sieben Arten: links die alten Kisten, daneben die neuen Karosserien von vorn und von hinten.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-31T20:14:08Z"
+		},
+		{
+			"file": "cockpits.webp",
+			"area": "Autos",
+			"title": "Bewegliche Cockpits",
+			"text": "Alle sieben Spielerautos aus der Sicht des Fahrers bei halber Drehzahl und 100 km/h. Lenkrad, Nadeln und Pedale bewegen sich.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-31T23:34:53Z"
+		},
+		{
+			"file": "dent_front.webp",
+			"area": "Schaden",
+			"title": "Frontaufprall mit 100 km/h",
+			"text": "Haube und Stoßstange werden wirklich eingedrückt. Nach der Reparatur ist die Form wieder wie vorher.",
+			"state": "Eingebaut und unabhängig geprüft",
+			"time": "2026-12-30T01:18:01Z"
+		},
+		{
+			"file": "dent_side.webp",
+			"area": "Schaden",
+			"title": "Seitenaufprall mit 50 km/h",
+			"text": "Tür und Schweller sind eingedrückt. Der Platz für die Insassen bleibt immer frei.",
+			"state": "Eingebaut und unabhängig geprüft",
+			"time": "2026-12-30T01:18:01Z"
+		},
+		{
+			"file": "dent_rear.webp",
+			"area": "Schaden",
+			"title": "Heckaufprall mit 100 km/h",
+			"text": "Heck und Flügel sind zerknittert.",
+			"state": "Eingebaut und unabhängig geprüft",
+			"time": "2026-12-30T01:18:01Z"
+		}
+	]
+}

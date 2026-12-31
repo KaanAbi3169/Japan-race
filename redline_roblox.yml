@@ -1,0 +1,43 @@
+---
+# selene std for this project. The bundled "roblox" std downloads the API dump at runtime, which is
+# blocked in the cloud sandbox. Roblox member correctness is checked by luau-lsp instead.
+base: luau
+name: redline_roblox
+globals:
+  game: { any: true }
+  workspace: { any: true }
+  script: { any: true }
+  plugin: { any: true }
+  shared: { any: true }
+  Enum: { any: true }
+  Instance: { any: true }
+  Vector2: { any: true }
+  Vector3: { any: true }
+  CFrame: { any: true }
+  Color3: { any: true }
+  ColorSequence: { any: true }
+  ColorSequenceKeypoint: { any: true }
+  NumberSequence: { any: true }
+  NumberSequenceKeypoint: { any: true }
+  NumberRange: { any: true }
+  UDim: { any: true }
+  UDim2: { any: true }
+  Rect: { any: true }
+  Ray: { any: true }
+  Random: { any: true }
+  RaycastParams: { any: true }
+  OverlapParams: { any: true }
+  PhysicalProperties: { any: true }
+  TweenInfo: { any: true }
+  Font: { any: true }
+  Content: { any: true }
+  BrickColor: { any: true }
+  Region3: { any: true }
+  DateTime: { any: true }
+  SharedTable: { any: true }
+  task: { any: true }
+  vector: { any: true }
+  buffer: { any: true }
+  time: { args: [] }
+  tick: { args: [] }
+  warn: { args: [{ type: "..." }] }
