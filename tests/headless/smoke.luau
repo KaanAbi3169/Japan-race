@@ -1048,6 +1048,7 @@ scenario("meshes", function(place)
 end)
 
 local FOUR_DOORS = { kobune_hiyori_1600 = true, kaltenrode_markgraf_v8 = true }
+local OPEN = { shiranami_isoshigi = true } -- no doors, wings that turn with the front wheels
 
 -- The generated body of a car: found by its id, complete, of the right size and colour, wheels at their hubs.
 local function realMeshes(place: any, id: string)
@@ -1122,10 +1123,14 @@ local function realMeshes(place: any, id: string)
 	for name in shown do
 		doors += if string.find(name, "^door_") then 1 else 0
 	end
-	check("doors", doors == (if FOUR_DOORS[id] then 4 else 2), doors)
-	local front, left = shown.bumper_front, shown.door_L
+	check("doors", doors == (if OPEN[id] then 0 elseif FOUR_DOORS[id] then 4 else 2), doors)
+	local front, left = shown.bumper_front, if OPEN[id] then shown.side_L else shown.door_L
 	check("front bumper is in front", front and front[1].z > 1, front and f(front[1].z))
-	check("left door is on the left", left and left[1].x < -0.5, left and f(left[1].x))
+	check(
+		"left door or side skin is on the left",
+		left and left[1].x < (if OPEN[id] then -0.3 else -0.5),
+		left and f(left[1].x)
+	)
 
 	-- Bump stops reach farther than the wheel openings: the picture of the wheel stops at the opening.
 	local peer = client.peer
@@ -1154,6 +1159,42 @@ local function realMeshes(place: any, id: string)
 		end
 		return height(lift) - height(0)
 	end
+	if OPEN[id] then
+		-- A wing steers and rises with its wheel, but does not roll with it.
+		local function wing(corner: number, lift: number, steer: number, spin: number): any
+			local wheel = visual.wheels[corner]
+			wheel.compression, wheel.steer, wheel.spin = visual.staticCompression[corner] + lift, steer, spin
+			peer:resume(coroutine.create(function()
+				visual:update()
+			end))
+			for _, piece in visual._pieces do
+				if piece.corner == corner and string.find(piece.part.Name, "_wing$") then
+					return piece.part.CFrame
+				end
+			end
+			return nil
+		end
+		for corner = 1, 2 do
+			local rest = wing(corner, 0, 0, 0)
+			check(`wing {corner} is there`, rest ~= nil)
+			local rolled = wing(corner, 0, 0, 1.3)
+			check("rolling leaves it alone", vector.magnitude(rolled.Position - rest.Position) < 1e-4)
+			check("upright too", near(rolled.UpVector.y, 1, 1e-6), rolled.UpVector.y)
+			local risen = wing(corner, 0.06, 0, 1.3)
+			check("rises with the wheel", near((risen.Position.y - rest.Position.y) * 0.28, 0.06, 1e-4))
+			local turned = wing(corner, 0, 0.5, 1.3)
+			local angle = math.acos(math.clamp(vector.dot(turned.LookVector, rest.LookVector), -1, 1))
+			check("turns with the wheel", near(angle, 0.5, 1e-3), f(angle, 3))
+			check("stays level", near(turned.UpVector.y, 1, 1e-6), turned.UpVector.y)
+			wing(corner, 0, 0, 0)
+		end
+		local all = rise(2, 0.2, 0)
+		check("no opening above the front wheels", near(all, 0.2, 1e-4), `{f(all * 1000, 0)} mm`)
+		local back = manifest.wheelRoom.rear[1][2]
+		check("rear wheel stops at the opening", near(rise(4, 0.2, 0), back, 1e-4), `{f(back * 1000, 0)} mm`)
+		noErrors(rig)
+		return
+	end
 	local rows = manifest.wheelRoom.front
 	local straight, turned = rows[1][2], rows[#rows]
 	check("small bump is drawn as it is", near(rise(2, 0.02, 0), 0.02, 1e-4))
@@ -1175,6 +1216,7 @@ for _, entry in
 		{ "express saloon", "kaltenrode_markgraf_v8" },
 		{ "salt lake coupe", "ridgemark_saltpan_70" },
 		{ "mid-engined coupe", "veltrani_falcetta" },
+		{ "open track car", "shiranami_isoshigi" },
 	}
 do
 	scenario(entry[1], function(place)

@@ -1,6 +1,6 @@
 # Vehicle asset pipeline
 
-Status: Tsurugane Yoiyami RS (hero) and five cars of the shared generator, Kobune Hiyori 1600, Kobune Tomari 1.2, Kaltenrode Markgraf V8, Ridgemark Saltpan 7.0 and Veltrani Falcetta, all version 0.1.0. NOT RUN IN STUDIO.
+Status: Tsurugane Yoiyami RS (hero) and six cars of the shared generator, Kobune Hiyori 1600, Kobune Tomari 1.2, Kaltenrode Markgraf V8, Ridgemark Saltpan 7.0, Veltrani Falcetta and Shiranami Isoshigi, all version 0.1.0. NOT RUN IN STUDIO.
 
 ## Commands
 
@@ -82,6 +82,9 @@ Read this section, the design sheet of the car and `designs/kobune_hiyori_1600.p
 | `BLACK_DEPTH` | how deep the hole check lets a black opening be, 0.035 m without it. Only for a depth the sheet asks for (Saltpan: front gap 6 cm) |
 | `EDGE_ROOM` | room between the drawn tire and the edge of its opening at full bump, 0.003 m without it. More where the sheet leans and its fold hangs into the opening (Falcetta, wing crests) |
 | `TRAY`, `STRUTS` | half width of the covers beside the front wheels; how far foot and head of the suspension struts stand inside the hub. For cars whose wheels touch them at full lock |
+| `LINER_FOOT` | lower edge of the inner wall of a wheel well, 0.25 m without it. For a car without a frame beside the wheel the floor cover, else one sees up into the body |
+| `SURFACES` | skins a painted triangle may lie on, for the shading and distance checks. For a car whose fin, hoop or wing stands on sheet that goes on below them: `(SKIN, BASE_SKIN)` |
+| `OPEN`, `SMALL_OPENINGS` | open car: closed hull, rim of the cockpit seen from above, lowest and highest point of its contents, names of the parts that may be seen in it, depth. Lamps that are smaller than the smallest accepted hole |
 | `GAME_COLORS` | colours of this car in the game; `paint` is the first entry of `COLORS` |
 
 2. **What the generator does with a feature** follows from its kind and name: `gap` = painted panel (`*_R` is mirrored to `*_L`, everything else crosses the
@@ -92,8 +95,8 @@ Read this section, the design sheet of the car and `designs/kobune_hiyori_1600.p
 3. **Special shapes** (wing, scoop, other lamps): a small module with `extra(cutter, lod)` that returns `{part name: (material, pivot, mesh)}`; name it in
    the design as `EXTRA = "module"`. A part of the same name replaces the generated one, `None` removes it. No branches by car id in the shared files.
    `cutter` offers `flat`, `cut`, `at`, `lift` and the design as `cutter.d`. `extra` runs **after** the shared steps, so it cannot replace a step that
-   fails: the car still needs body, bonnet, boot lid, screens and `CABIN` that the shared code can build. If it has none of them (Isoshigi: open cockpit,
-   free front wheels), write a module with `build(lod)` like `yoiyami/car.py`, name it as `SPECIAL`, and call `Cutter`, `details.wheel`, `cabin.seat` and
+   fails: the car still needs body, bonnet, boot lid, screens and `CABIN` that the shared code can build. If it has none of them (`isoshigi.py`: open cockpit,
+   free front wheels), write a module with `build(lod)` like that one, name it as `SPECIAL`, and call `Cutter`, `details.wheel`, `cabin.seat` and
    the others from there. `ARCH_FRONT = None` is understood by `Cutter`, `wheel_wells`, `underbody`, the hulls, `drawn_lift` and the validator.
 4. **Order of work.** `--lod 1 --draft` until the picture agrees with the sheet and the list of counts fits (32 000 at most, 24 000 is the aim), then the full build,
    then the validator. After that add the id to `verify_modules.luau`, to the lists in `tests/world_runtime.spec.luau` and to the list of cars in `tests/headless/smoke.luau`
@@ -145,13 +148,20 @@ Read this section, the design sheet of the car and `designs/kobune_hiyori_1600.p
 * **Mid engine** (`falcetta.py`): bulkhead with a window, tub and engine are parts of `EXTRA`; the engine stands where `data/vehicles` puts it, there is no bench. The bay
   has walls of its own, else one looks through the pane into the wheel liners.
 * A flat accent on a door card sinks into the coarse card of LOD1. `cabin_styles.card_plate` follows the card and stands clear of it.
-* Not tried yet: the Isoshigi has no front wheel opening and no roof and needs `SPECIAL`.
+* **Open car** (`isoshigi.py`): cut the panels out of the **closed** hull (`BASE_SKIN`), then add the tub. Put the cuts of the unrolled plane where a lid or another part
+  covers them. Everything is seen from both sides: wheels need the back of rim and disc (`inner_side`), tubes without lids a check which side is outside (`solid`), the deck
+  ahead of the rim a sheet below it, and the floor cover has to lie within 4 mm of the lower edge, else its fold shows from behind.
+* **Parts that turn with a wheel but do not spin** are called `caliper_<corner>_...`; the game needs nothing else. They count as wheel parts and get no dents.
+* **Arms of a free wheel** do not move with it. An upright curved around the steering axis (`UPRIGHT`) and taller than the travel keeps them connected. A rod that meets the
+  tub at a flat angle may never get inside: `rod_root` stops the build then.
+* Between the fold of a wheel opening and its liner stays a slot of 24 mm (`LINER`), through which one sees the flank from behind. `arch_lip` closes it here; on the other cars it was not measured.
+* A tail that draws in below: the wheel opening runs out of the side into the rear face, so every point of its lower edge is put on the skin (`Outlines.wheel`).
 
 ## Wheels and openings
 
 The physics lets a wheel travel to its bump stop. On the hero that is 90 mm and put the front tire 48 mm beyond the wheel opening. `designs/check.py: drawn_lift()`
 measures per steering angle how far the tire may rise before it comes within 3 mm of the folded edge of the opening, or within 8 mm of the sheet where it fits behind that edge;
-the build writes the table as `wheelRoom` into `init.luau` and `CarModel` draws no more than that. Physics, loads and sound are untouched. Hero, front: 40 to 42 mm. Hiyori, front: 82 mm straight ahead, 68 mm at full lock. Tomari, front: 67 and 62 mm. Markgraf, front: 48 to 50 mm. Saltpan, front: 73 mm. Falcetta, front: 51 to 52 mm, rear 38 mm.
+the build writes the table as `wheelRoom` into `init.luau` and `CarModel` draws no more than that. Physics, loads and sound are untouched. Hero, front: 40 to 42 mm. Hiyori, front: 82 mm straight ahead, 68 mm at full lock. Tomari, front: 67 and 62 mm. Markgraf, front: 48 to 50 mm. Saltpan, front: 73 mm. Falcetta, front: 51 to 52 mm, rear 38 mm. Isoshigi, rear: 41 mm; the front wheels have no opening and no limit.
 
 The inner wall of a front liner leaves room for 40 degrees of lock, the largest in the catalogue. Measured on LOD0 over all rows of `wheelRoom`, both ends of
 the lift: the tires of the Tomari touch nothing (at LOD1, with its coarser liner, the rear ones graze the liner at full bump). Those of the Markgraf touch only the hidden suspension struts (`chassis_metal`, LOD0 only) at full lock.
@@ -159,6 +169,11 @@ Saltpan and Falcetta touch nothing, at both levels, at rest, over the whole lock
 lock and droop); Falcetta 3 mm (front opening at full bump) and 7 mm (lower corner of the rear bumper at full droop).
 Those of the Hiyori touch the top of the liners at full bump, front and rear, and there the foot of the rear side trim. `drawn_lift()` only looks at what is
 visible from outside, the edge of the opening and the painted sheet.
+
+Isoshigi, LOD0 and LOD1, front wheels with wing and stays from 40 degrees left to 40 degrees right in steps of 5, at 56 mm droop, at rest, 20 and 64 mm up, rear wheels at 52 mm
+droop, at rest and 41 mm up: nothing touches but the arms and the upright they end in. Smallest gaps, LOD1 and LOD0: rear tire to the fold of its opening 5.7 and 6.2 mm (41 mm up), to the
+lower corner of the rear bumper 8.6 and 6.9 mm (full droop), to the strip behind the fold 6.6 and 7.3 mm; stays to arms 7.3 and 7.0 mm; stays to front tire 7.0 mm, stays to rim 7.4 to 8.1 mm; front rim to arms 10.7 and 11.3 mm, front tire to arms 16.0 and 11.1 mm;
+upright to caliper 8.9 mm, to the rim 21.5 and 18.9 mm.
 
 ## Parts and pivots
 
@@ -182,7 +197,8 @@ visible from outside, the edge of the opening and the painted sheet.
 | Kobune Tomari 1.2 | 74 906 | 23 286 | 20 238 | 6 442 | 474 KiB |
 | Kaltenrode Markgraf V8 | 78 475 | 25 843 | 23 367 | 7 820 | 563 KiB |
 | Ridgemark Saltpan 7.0 | 85 408 | 30 322 | 28 122 | 7 064 | 632 KiB |
-| Veltrani Falcetta | 78 148 | 27 127 | 25 131 | 7 145 | 588 KiB |
+| Veltrani Falcetta | 78 244 | 27 223 | 25 227 | 7 145 | 590 KiB |
+| Shiranami Isoshigi | 70 204 | 25 391 | 23 011 | 6 843 | 554 KiB |
 
 The validator allows 25 MB in `assets/` for one car and 60 MB for all.
 
@@ -229,6 +245,14 @@ have to exist and to be painted. These checks compare the mesh with the styling 
   The rubber of the windows, a sheet that only faces outwards, is not counted, so from inside a pane looks 10 to 24 mm larger than it is.
 * `KNOWN_BELOW` and `KNOWN_INSIDE` in a design name accepted places as box and greatest number of rays. Only the hero has them, and they are flaws: it has no covers under nose
   and tail (about 215 000 rays at LOD1, all five views together) and gaps beside the foot well, behind the doors and at the upper edge of the left door (about 860 rays at LOD1).
+* **Foot wells** (LOD0 and the modules, `skin_rays.foot_wells`): ten pictures from the driver's eye at the plane of the pedals, door to door, rays 0.75 mm apart, so a slit 3 mm wide
+  counts. Tolerance: 40 of these rays in all. `KNOWN_WELLS` names accepted places; only the hero has them, the gaps listed under `KNOWN_INSIDE`.
+* **Open cars** (`OPEN` in the design): inside the rim, and only there, one may see the parts named, to the depth given; nothing at all behind the opening is a hole as before. From the eye
+  a ray may leave over the rim, not through the body. In addition no sheet may be seen from behind (`skin_rays.turned`, LOD0 and the modules): 20 directions from the
+  side and above, five from below, one eye. A sheet turned away must have its other face within 35 mm behind it. Glass is left out, tolerance 16 rays (1.5 cm2) in all views.
+* **Shells inside out** (all levels, modules, all cars): a closed shell whose signed volume is negative. Shells with more than 3 % open edges are left out, so a tube without lids is not judged.
+* **Arms of open wheels** (`RODS`): every point of an inner end lies at least 6 mm below the skin of the tub (all levels); at LOD0, LOD1 and in the modules each outer end cuts the
+  upright at rest, at both locks and at both ends of the travel (`FRONT_TRAVEL`).
 * **Small open loops** (all levels, modules): no hole under 120 mm across in a painted part, mirrors and handles
   included. The narrowest intended opening, an outlet in the rear bumper, measures 143 mm.
 

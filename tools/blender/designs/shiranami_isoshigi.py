@@ -30,7 +30,7 @@ SCREEN = (0.455, 0.640, 0.115)  # low deflector: foot y, foot z, height
 # --- roll hoop: seen from the side it rises from the deck, curls and points forwards -----------------------------------------
 HOOP_Y = Spline([(0.55, -0.860), (0.70, -0.760), (0.85, -0.655), (0.95, -0.560), (1.01, -0.470), (1.03, -0.420)])
 HOOP = (0.500, 1.030, 0.030)  # half width, height of the tube centre, tube radius
-WAVE_BACK = Spline([(-0.45, 1.040), (-0.60, 0.985), (-0.75, 0.900), (-0.95, 0.805), (-1.20, 0.745), (-1.50, 0.722), (-1.80, 0.740)])
+WAVE_BACK = Spline([(-0.45, 1.040), (-0.60, 0.985), (-0.75, 0.900), (-0.95, 0.805), (-1.20, 0.745), (-1.50, 0.705), (-1.80, 0.660)])  # runs out into the deck ahead of the tail
 
 
 def side_x(y, z):
@@ -53,9 +53,13 @@ def tail_y(x, z):
     return -(TAIL_P(z) - 0.050 * (np.abs(x) / 0.7) ** 2 - 0.040 * (np.abs(x) / 0.8) ** 8)
 
 
+def closed(x, y, z):
+    """The tub without the opening of the cockpit."""
+    return hull((x - side_x(y, z)) * 0.93, z - top_z(x, y), (y - nose_y(x, z)) * 0.80, (tail_y(x, z) - y) * 0.95, 0.10, 0.07, 0.075)
+
+
 def tub(x, y, z):
-    f = hull((x - side_x(y, z)) * 0.93, z - top_z(x, y), (y - nose_y(x, z)) * 0.80, (tail_y(x, z) - y) * 0.95, 0.10, 0.07, 0.075)
-    return smax(f, -box(np.abs(x) + np.maximum(COCKPIT[1][0] + 0.080 - HALF_WIDTH(y), 0), y, z, *COCKPIT, 0.12), 0.025)
+    return smax(closed(x, y, z), -box(np.abs(x) + np.maximum(COCKPIT[1][0] + 0.080 - HALF_WIDTH(y), 0), y, z, *COCKPIT, 0.12), 0.025)
 
 
 def cycle(x, y, z):
@@ -128,9 +132,13 @@ def deflector(x, y, z):
     return np.maximum(f, np.maximum(z - (z0 + h - 0.20 * x**2), np.maximum(x - 0.43, z0 - 0.08 - z)))
 
 
+def wave(x, y, z):
+    """Deck and the fin that rises out of it."""
+    return smin(tub(x, y, z), airbox(x, y, z), 0.05)
+
+
 def skin(x, y, z):
-    f = smin(tub(x, y, z), airbox(x, y, z), 0.05)
-    f = smin(f, hoop(x, y, z), 0.02)
+    f = smin(wave(x, y, z), hoop(x, y, z), 0.02)
     f = np.minimum(f, deflector(x, y, z))
     f = smin(f, box(np.abs(x), y + 0.12 * x**2, z, *FOIL, 0.012), 0.02)
     return np.minimum(np.minimum(f, rear_wing(x, y, z)), cycle(x, y, z))
@@ -141,10 +149,11 @@ SKIN = Skin(skin, front=1.40, rear=-1.35)
 SLICE = 0.013  # m, step of the drawing tool, thinner than the wing plates
 UNDER = [(1.85, 0.115), (1.6, 0.095), (-1.2, 0.100), (-1.80, 0.200)]
 FEATURES = [
-    ("body_side", "gap", "side", [(0.560, 0.560, 0.03), (0.480, 0.140, 0.05), (-0.640, 0.140, 0.08), (-0.700, 0.660, 0.05)], False),
+    ("side_R", "gap", "side", [(0.560, 0.560, 0.03), (0.480, 0.140, 0.05), (-0.640, 0.140, 0.08), (-0.700, 0.660, 0.05)], False),
     ("number_roundel", "plate", "side", [(-0.115 + 0.150 * np.cos(a), 0.395 + 0.150 * np.sin(a)) for a in np.linspace(0, 2 * np.pi, 30)[:-1]], True),
     ("roundel_wave", "black_trim", "side", [(0.000, 0.345), (-0.100, 0.415, 0.03), (-0.125, 0.365, 0.02), (-0.225, 0.425, 0.03), (-0.235, 0.345)], True),
     ("intake_side", "black_trim", "side", [(-0.700, 0.500, 0.02), (-0.640, 0.330, 0.02), (-0.790, 0.330, 0.03), (-0.800, 0.520, 0.03)], True),
+    ("bumper_front", "gap", "side", [(1.560, 0.110), (1.560, 0.350)], False),
     ("bumper_rear", "gap", "side", [(-1.500, 0.450), (-1.725, 0.450)], False),
     ("hood", "gap", "top", [(0.0, 1.500), (0.180, 1.480, 0.04), (0.300, 0.720, 0.05), (0.0, 0.700)], False),
     ("trunk", "gap", "top", [(0.120, -0.900), (0.560, -0.870, 0.05), (0.600, -1.650, 0.05), (0.120, -1.690)], False),
@@ -155,10 +164,21 @@ FEATURES = [
     ("rear_mesh", "black_trim", "tail", [(0.0, 0.480), (0.640, 0.480, 0.04), (0.600, 0.260, 0.04), (0.0, 0.250)], False),
     ("plate_rear", "plate", "tail", [(-0.165, 0.510), (0.165, 0.510), (0.165, 0.675), (-0.165, 0.675)], True),
 ]
-RODS = [  # front wishbones and push rod, inner to outer end (x, y, z); steer clear of the tub side
-    ((0.310, 1.330, 0.180), (0.640, 1.170, 0.190)), ((0.360, 0.950, 0.180), (0.640, 1.150, 0.190)),
-    ((0.300, 1.300, 0.370), (0.630, 1.165, 0.385)), ((0.350, 0.980, 0.370), (0.630, 1.145, 0.385)),
-    ((0.330, 1.150, 0.460), (0.620, 1.160, 0.205)),
+RODS = [  # front wishbones and push rod, inner to outer end (x, y, z); steer clear of the tub side. The outer ends stand inside the rim, close
+    # to the height of the hub: the wheel turns by 40 degrees and travels by 64 mm up and 56 mm down around them
+    ((0.310, 1.330, 0.180), (0.620, 1.165, 0.245)), ((0.360, 0.990, 0.180), (0.620, 1.172, 0.235)),
+    ((0.300, 1.300, 0.370), (0.625, 1.160, 0.340)), ((0.350, 1.010, 0.370), (0.620, 1.170, 0.340)),
+    ((0.335, 1.150, 0.400), (0.625, 1.160, 0.220)),
+]
+# The upright: a curved shield around the steering axis, so the arms, which neither turn nor rise, end in it at every lock and lift. Outer and inner
+# radius around that axis, then (height above the hub, half the angle it covers, degrees)
+UPRIGHT = (0.115, 0.098, [(-0.143, 40), (-0.115, 47), (0.105, 47), (0.133, 40)])
+FRONT_TRAVEL = (-0.056, 0.064, 40)  # m down, m up, degrees to each side
+# The two stays of a front wing, points (inwards from the middle of the wheel, distance from the hub, degrees around it, 0 = forward): out of the
+# rim, past the shoulder of the tire, up its side to the wing; ahead of and behind the arms at every lock and lift
+STAYS = [
+    [(0.058, 0.070, 6), (0.080, 0.158, 6), (0.1155, 0.200, 10), (0.1155, 0.290, 45), (0.100, 0.321, 55)],
+    [(0.058, 0.070, 168), (0.080, 0.160, 168), (0.1155, 0.200, 166), (0.1155, 0.290, 135), (0.100, 0.321, 120)],
 ]
 STALKS = [((0.470, 0.365, 0.600), (0.565, 0.335, 0.785))]  # thin tubes from the scuttle to the mirrors
 PLATE_FRONT = [(x, 1.660, z) for x, z in ((0.255, 0.160), (0.585, 0.160), (0.585, 0.325), (0.255, 0.325))]  # right side only, on two stays above the blade
@@ -169,3 +189,49 @@ DRIVER = {"x": 0.240, "hip": (-0.080, 0.165), "eye": (-0.345, 0.790), "pedal": (
 COLORS = [("Foam White", "#E9ECEA"), ("Tide Blue", "#1F5C8B"), ("Buoy Orange", "#D8602A")]
 # x, y, z of the panels; there are no doors, "side_R" and "side_L" are the outer skins of the tub
 PIVOTS = {"side_R": (0.550, 0.000, 0.350), "hood": (0, 0.710, 0.580), "trunk": (0, -1.670, 0.700), "bumper_front": (0, 1.600, 0.25), "bumper_rear": (0, -1.650, 0.35)}
+
+# --- modelling data, read by exterior.py, details.py, isoshigi.py and the validator ----------------------------------------------
+SPECIAL = "isoshigi"  # no doors, no screens, open cockpit, free front wheels: isoshigi.py assembles the car
+# The panels are cut out of the closed tub; the unrolled plane has its cuts within 8 cm of the centre line, one in the bonnet and one under the fin. Rear rays start far in front of the tail, which draws in below.
+BASE_SKIN = Skin(closed, cx=0.08, front=1.35, rear=-1.02, radius=0.60)
+BASE_SKIN.TILT = 0.50
+SURFACES = (SKIN, BASE_SKIN)  # fin, hoop, foil and the plates of the rear wing stand on the sheet of the tub, which goes on below them
+
+
+def _rim(count=72):
+    """Edge of the cockpit seen from above, right half, from the centre line in front to the one behind."""
+    a = np.linspace(0, np.pi, count)
+    lo, hi = np.zeros(count), np.full(count, 1.5)
+    for _ in range(40):
+        r = (lo + hi) / 2
+        x, y = np.sin(a) * r, COCKPIT[0][1] + np.cos(a) * r
+        free = box(np.abs(x) + np.maximum(COCKPIT[1][0] + 0.080 - HALF_WIDTH(y), 0), y, 0 * x + COCKPIT[0][2], *COCKPIT, 0.12) < 0
+        lo, hi = np.where(free, r, lo), np.where(free, hi, r)
+    return [(float(p), float(q)) for p, q in zip(np.sin(a) * lo, COCKPIT[0][1] + np.cos(a) * lo)]
+
+
+RIM = _rim()
+OUTLINES = {("side_R", "side"): [(0.550, 0.545), (0.480, 0.140, 0.05), (-0.640, 0.140, 0.08), (-0.694, 0.600)]}  # ends where the deck begins, SIDE_TOP goes on
+SIDE_TOP = [(0.560, -0.690), (0.300, -0.560), (0.300, 0.330), (0.420, 0.500)]  # the thin skins reach over the shoulder to the rim, seen from above
+UNDER_FIN = [(0.0, -0.960), (0.130, -0.960), (0.130, -1.420), (0.0, -1.420)]  # the deck is left out where the fin covers it, seen from above
+LINES = {
+    "bumper_front": [("side", [(1.560, 0.060), (1.560, 0.350)]), ("top", [(0.200, 1.560), (0.0, 1.560)])],
+    "bumper_rear": [("side", [(-1.460, 0.450), (-1.700, 0.450)]), ("tail", [(0.700, 0.450), (0.0, 0.450)])],
+}
+OVERLAYS = ("number_roundel", "roundel_wave", "plate_rear")
+ROWS = []
+FOLDS = [
+    ("side", [(1.45, 0.360), (1.10, 0.430), (0.62, 0.510)], "top", [(0.200, 1.45), (0.250, 1.10), (0.350, 0.62)]),  # shoulder of the bow
+    ("tail", [(0.0, 0.690), (0.40, 0.690), (0.72, 0.700)], "top", [(0.0, -1.700), (0.40, -1.700), (0.66, -1.690)]),  # upper edge of the tail
+]
+LODS = {0: (0.045, 1.0, 0.0), 1: (0.090, 0.46, 0.032)}
+SLOTS = {"intake_side": (0, 0.020), "nose_inlet": (0, 0.030), "rear_mesh": (0, 0.030)}
+LINER_FOOT = 0.118  # m, the inner walls of the rear wheel wells stand on the floor cover
+EDGE_ROOM = 0.012  # m, the fold of the rear openings hangs down where the haunch leans in
+# For the validator: what one may look into from outside. Everywhere else the rules for closed bodies hold.
+OPEN = {"hull": BASE_SKIN, "rim": [(x * 1.04, -0.130 + (y + 0.130) * 1.04) for x, y in RIM], "z": (0.10, 0.76), "parts": ("interior", "steering_wheel", "seats", "underbody", "trim"), "depth": 0.20}  # depth: the foot well reaches in under the deck, ahead of the drawn opening; rim: with its rubber edge
+SMALL_OPENINGS = ("indicator_rear",)
+HULLS = "isoshigi"  # hand-made collision hulls in isoshigi.py
+PLATE_TEXT = ("REDLINE 330", "SG 20-18")
+CABIN = {"belt": 0.600, "floor": 0.118, "half_width": 0.470, "back": -0.622, "front": 0.930, "wheel": {"radius": 0.140, "grip": 0.0145, "tilt": 18, "spokes": 2, "flat": 0.112, "flat_top": 0.116, "paddles": True}, "seat": {"width": 0.400, "cushion": 0.172, "back": 0.640, "recline": 27}}
+GAME_COLORS = {"paint": COLORS[0][1], "interior_dark": "#54585D", "interior_accent": COLORS[2][1], "seat_fabric": "#24262A", "rim": "#A7ABAF", "caliper": COLORS[2][1]}

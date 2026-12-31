@@ -111,6 +111,8 @@ def steering_wheel(design):
     if w.get("flat"):  # level lower edge, this far below the hub
         v = parts[0].v
         v[:, 2] = np.where(v[:, 2] < -w["flat"], -w["flat"] + (v[:, 2] + w["flat"]) * 0.30, v[:, 2])
+        if w.get("flat_top"):
+            v[:, 2] = np.where(v[:, 2] > w["flat_top"], w["flat_top"] + (v[:, 2] - w["flat_top"]) * 0.30, v[:, 2])
     n = w["spokes"]
     angles = {2: (-8, 188), 3: (0, 180, 270), 4: (10, 170, 235, 305)}[n]
     for t in np.radians(angles):
@@ -127,7 +129,9 @@ def steering_wheel(design):
         rings.append([(a, y, b - 0.006) for a, b in rsection(wide * k, high * k, segments_for(28, 12), power)])
     parts.append(outward(loft(rings, True, True, 50)))
     parts.append(tube([(0, 0.03, 0), (0, 0.17, 0)], 0.028, 10))
-    for s in (-1, 1):
+    for s in (-1, 1) if w.get("paddles") else ():  # of a sequential gearbox, behind the rim
+        parts.append(plate([(s * a, b) for a, b in ((0.030, -0.018), (0.095, -0.030), (0.108, 0.040), (0.092, 0.062), (0.030, 0.018))][::s], 0.005, 1, 0.001).move(0, 0.052, 0))
+    for s in (-1, 1) if not w.get("paddles") else ():
         parts.append(tube([(s * 0.03, 0.075, 0.012), (s * 0.12, 0.068, 0.02), (s * 0.185, 0.060, 0.024)], [0.008, 0.006, 0.008], 6))
     metal = [outward(lathe([(-0.0135, 0.0), (-0.0125, 0.011), (-0.010, 0.013)], 14, "y", 40, (0, 0, -0.006)))]
     return [join(p).rotate((1, 0, 0), -w["tilt"]) for p in (parts, metal)]

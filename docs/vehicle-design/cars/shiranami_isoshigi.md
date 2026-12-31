@@ -1,6 +1,6 @@
 # Shiranami Isoshigi
 
-2018, track class, mid engine, rear drive, open two-seater. Numbers: `tools/blender/designs/shiranami_isoshigi.py`. State: design, not modelled.
+2018, track class, mid engine, rear drive, open two-seater. Numbers: `tools/blender/designs/shiranami_isoshigi.py`. State: modelled, version 0.1.0, NOT RUN IN STUDIO.
 
 ![sheet](shiranami_isoshigi.webp)
 
@@ -41,8 +41,8 @@ Half width of the skin at height z, and its top on the centre line. The rounded 
 | +0.68 | 0.609 | 0.417 | 0.419 | - | - |
 | +0.00 | 0.220 | 0.521 | 0.565 | - | - |
 | -0.68 | 0.941 | 0.734 | 0.738 | - | 0.114 |
-| -1.16 | 0.751 | 0.860 | 0.862 | 0.794 | - |
-| -1.53 | 0.726 | 0.830 | 0.834 | 0.805 | - |
+| -1.16 | 0.752 | 0.860 | 0.862 | 0.794 | - |
+| -1.53 | 0.715 | 0.830 | 0.834 | 0.805 | - |
 | -1.68 | 0.875 | - | 0.720 | 0.757 | - |
 
 ## Panels
@@ -53,7 +53,8 @@ Half width of the skin at height z, and its top on the centre line. The rounded 
 * Front wings: one curved sheet per wheel, `caliper_FL_wing` and `caliper_FR_wing`, so that they turn with the wheel but do not spin. They get no dents.
   Cross-section of a breaking wave: slow rise from the inside to a crest 30 mm high outside the middle, then a steep fall. Behind the wheel the sheet leaves the circle at 125 deg, narrows and ends in a point 474 mm behind the hub at z 0.405 (hub height + 120 mm), 150 mm further back than a plain cycle wing. At full lock the point stays 102 mm away from the tub.
   From straight ahead the wheel hides the point; there the crest makes the wing readable. From three quarters both show.
-* Five open arms per side at the front, end points in `RODS`; material `metal_dark`.
+* Five open arms per side at the front, end points in `RODS`; material `metal_dark`. Their inner ends stand 10 mm or more below the skin of the tub, their outer
+  ends in the upright (`UPRIGHT`, part of `caliper_F?_stays`): a shield curved around the steering axis, 276 mm high, so the arms, which do not move, meet it at every lock and lift.
 
 ## Lamps and fittings
 
@@ -61,7 +62,8 @@ Half width of the skin at height z, and its top on the centre line. The rounded 
 
 * Front: two round lamps of 100 mm close together on the bow, one small slot below.
 * Rear: one red wave line per side, amber bar below, black mesh over the full width.
-* Mirrors on thin stalks, from the scuttle (0.470, 0.365, 0.600) to the housing (`STALKS`). Low deflector instead of a windscreen, 115 mm high.
+* Mirrors on thin stalks, from the scuttle (0.470, 0.365, 0.600) to the housing (`STALKS`). From behind, the stern hides the lower part of each stalk; the first
+  drawing laid them over it, a fault of the drawing only. Low deflector instead of a windscreen, 115 mm high.
 * No handles. Exhaust: one 96 mm pipe on the right in the mesh.
 * Front plate: right side only, centre (0.42, 1.66, 0.2425), on two stays above the blade (`PLATE_FRONT`).
 
@@ -70,6 +72,18 @@ Half width of the skin at height z, and its top on the centre line. The rounded 
 **Colours.** Foam White `#E9ECEA`, Tide Blue `#1F5C8B`, Buoy Orange `#D8602A`. The first is the default.
 
 **Plate.** `REDLINE 330 / SG 20-18`, 330 x 165 mm, invented series.
+
+## Differences between model and first design
+
+* The deflector is tinted glass with a black edge and foot, not a closed sheet: the driver looks through its upper part at the road.
+* A shut line at y 1.560 parts the nose tip from the body, so that `bumper_front` can be bent as a part of its own.
+* The side skins close over the shoulder at the rim of the cockpit; the rim carries a black rubber edge. Their line is called `side_R` like the part.
+* Two black stays per front wheel (`STAYS`) carry the wing past the shoulder of the tire. The first design did not say what holds it.
+* The outer ends of the arms (`RODS`) moved nearer the height of the hub, x 0.620 to 0.625 and z 0.220 to 0.340, the inner ends of the two rear ones 30 to 40 mm forwards, else the turned and lifted rim would cut them.
+* The push rod starts lower on the tub, z 0.400 instead of 0.460; higher up it only grazed the shoulder of the bow and its end stood in the open.
+* The back of the wave (`WAVE_BACK`) runs out into the deck ahead of the tail; it had ended as a step of 12 mm on the edge of the tail.
+* Hoop, fin, foil and wing stand on the sheet with a sharp edge instead of the 20 mm rounding of the drawing.
+* The rear wheel is drawn up to 41 mm of the 69 mm it can rise, then the opening stops it (`EDGE_ROOM`). The front wheels are free.
 
 ## Interior
 

@@ -152,6 +152,11 @@ KNOWN_INSIDE = (
     (1, (0.80, 0.08, 0.82), (0.82, 0.46, 0.84), 66),
     (1, (2.35, -1.72, 0.48), (2.37, -1.66, 0.86), 28),  # slit beside the rear pillar that meets no sheet at all, so its place is 2 m away
 )
+# The same places in the finer look at the foot wells, whose rays lie 0.75 mm apart
+KNOWN_WELLS = (
+    (0, (0.0, 0.70, 0.15), (0.86, 0.96, 0.39), 16600),
+    (1, (0.0, 0.70, 0.15), (0.86, 0.97, 0.39), 16800),
+)
 # Boxes (low corner, high corner; x, y, z, right half) where one looks deep into the car
 KNOWN_GAPS = (
     ((0.0, 1.70, 0.0), (0.95, 2.30, 0.62)),  # grille, ducts and lip of the front bumper

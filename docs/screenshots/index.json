@@ -132,7 +132,7 @@
 			"file": "cars_sheets.webp",
 			"area": "Autos",
 			"title": "Entwürfe der sechs neuen Autos",
-			"text": "Tomari, Hiyori 1600, Saltpan 7.0, Markgraf V8, Falcetta und Isoshigi. Alle außer dem Isoshigi sind schon als 3D-Modell gebaut.",
+			"text": "Tomari, Hiyori 1600, Saltpan 7.0, Markgraf V8, Falcetta und Isoshigi. Alle sechs sind inzwischen als 3D-Modell gebaut.",
 			"state": "Entwurf unabhängig geprüft",
 			"time": "2026-12-30T18:11:38Z"
 		},
@@ -303,6 +303,38 @@
 			"text": "Runde Instrumente und große Schaltwippen.",
 			"state": "3D-Modell fertig und unabhängig geprüft",
 			"time": "2026-12-31T09:06:38Z"
+		},
+		{
+			"file": "isoshigi_front34.webp",
+			"area": "Autos",
+			"title": "Shiranami Isoshigi",
+			"text": "Offener Zweisitzer für die Rennstrecke mit freistehenden Vorderrädern.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-31T12:59:45Z"
+		},
+		{
+			"file": "isoshigi_rear34.webp",
+			"area": "Autos",
+			"title": "Isoshigi von hinten",
+			"text": "Der Bogen über den Sitzen und der Heckflügel sind wie Wellen geformt.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-31T12:59:45Z"
+		},
+		{
+			"file": "isoshigi_side.webp",
+			"area": "Autos",
+			"title": "Isoshigi von der Seite",
+			"text": "Schmaler Bug, breites Heck, keine Türen.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-31T12:59:45Z"
+		},
+		{
+			"file": "isoshigi_cockpit.webp",
+			"area": "Autos",
+			"title": "Cockpit des Isoshigi",
+			"text": "Kleines Lenkrad mit Anzeige, blanke Wanne, kein Dach.",
+			"state": "3D-Modell fertig und unabhängig geprüft",
+			"time": "2026-12-31T12:59:45Z"
 		},
 		{
 			"file": "car_front.webp",

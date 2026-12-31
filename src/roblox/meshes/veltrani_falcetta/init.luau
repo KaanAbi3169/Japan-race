@@ -196,8 +196,8 @@ return {
 			name = "interior",
 			material = "interior_dark",
 			pivot = { x = 0, y = 0, z = 0 },
-			vertices = 4912,
-			triangles = 5713,
+			vertices = 5016,
+			triangles = 5809,
 			chunks = { "interior_1" },
 		},
 		{

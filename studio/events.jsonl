@@ -157,3 +157,9 @@
 {"time": "2026-12-31T05:34:43Z", "agent": "blender-automation-engineer", "roles": ["RJ-029"], "task": "T-04-11", "event": "started", "note": "bodies of the Saltpan 7.0 and the Falcetta"}
 {"time": "2026-12-31T09:06:38Z", "agent": "blender-automation-engineer", "roles": ["RJ-029"], "task": "T-04-11", "event": "handed_over", "note": "Saltpan 7.0 and Falcetta built, door cards of Hiyori and Markgraf repaired"}
 {"time": "2026-12-31T09:06:38Z", "agent": "asset-topology-inspector", "roles": ["RJ-087"], "task": "T-04-11", "event": "reviewed", "note": "Saltpan 7.0 and Falcetta accepted; slit in the foot well of the Falcetta to be fixed with the next body; one car to go"}
+{"time": "2026-12-31T09:08:18Z", "agent": "blender-automation-engineer", "roles": ["RJ-029"], "task": "T-04-11", "event": "started", "note": "body of the Isoshigi, slit in the foot well of the Falcetta"}
+{"time": "2026-12-31T12:00:30Z", "agent": "blender-automation-engineer", "roles": ["RJ-029"], "task": "T-04-11", "event": "handed_over", "note": "Isoshigi built, slit in the foot well of the Falcetta closed"}
+{"time": "2026-12-31T12:00:30Z", "agent": "asset-topology-inspector", "roles": ["RJ-087"], "task": "T-04-11", "event": "rejected", "note": "Isoshigi: push rod ends in the air, seat edge inside out, hole ahead of the rear wheels, front arms short of the wheel"}
+{"time": "2026-12-31T12:00:30Z", "agent": "blender-automation-engineer", "roles": ["RJ-029"], "task": "T-04-11", "event": "started", "note": "fixes of the Isoshigi review"}
+{"time": "2026-12-31T12:59:45Z", "agent": "blender-automation-engineer", "roles": ["RJ-029"], "task": "T-04-11", "event": "handed_over", "note": "review findings of the Isoshigi fixed"}
+{"time": "2026-12-31T12:59:45Z", "agent": "asset-topology-inspector", "roles": ["RJ-087"], "task": "T-04-11", "event": "reviewed", "note": "Isoshigi and Falcetta repair accepted; all six bodies built"}

@@ -297,8 +297,23 @@ def handles(c, name):
     return join([bar, *dish.values()])
 
 
+def number_plate(text_lines, mid, y, z, turn=0):
+    """One plate as a flat box with invented text, its middle at x = mid. y: its middle along the car, times -1 at the rear. (white, black)"""
+    s = 1 if turn == 0 else -1
+    white, black = rbox((0.330, 0.006, 0.165), (mid, y * s, z), 0.0025), []
+    f = (y + 0.0035) * s
+    if Quality.rolled_edges:
+        black.append(text(text_lines[0], 0.034, 0.0008, (mid, f, z + 0.052), turn, 0, 1))
+    number = text(text_lines[1], 0.088, 0.0008, (0, 0, 0), turn, 0, 1)
+    number.v *= [min(1, 0.290 / np.ptp(number.v[:, 0])), 1, 1]  # long numbers are set narrower, as on real plates
+    black.append(number.move(mid, f, z - 0.020))
+    if not Quality.far:
+        black.append(rbox((0.346, 0.010, 0.181), (mid, (y - 0.006) * s, z), 0.004))
+    return white, black
+
+
 def plates(c, text_lines):
-    """Number plates as flat boxes with invented text: (white, black)."""
+    """Number plates on the skin: (white, black)."""
     white, black = [], []
     for name, turn in (("plate_front", 0), ("plate_rear", 180)):
         if name not in c.closed:
@@ -310,15 +325,9 @@ def plates(c, text_lines):
         x = np.linspace(-0.16, 0.16, 9) + mid if mid else np.linspace(0, 0.16, 5)
         view = c.skin.nose if s > 0 else c.skin.tail
         y = max((view(x, 0 * x + z + dz)[:, 1] * s).max() for dz in (-0.07, 0, 0.07)) + 0.006
-        white.append(rbox((0.330, 0.006, 0.165), (mid, y * s, z), 0.0025))
-        f = (y + 0.0035) * s
-        if Quality.rolled_edges:
-            black.append(text(text_lines[0], 0.034, 0.0008, (mid, f, z + 0.052), turn, 0, 1))
-        number = text(text_lines[1], 0.088, 0.0008, (0, 0, 0), turn, 0, 1)
-        number.v *= [min(1, 0.290 / np.ptp(number.v[:, 0])), 1, 1]  # long numbers are set narrower, as on real plates
-        black.append(number.move(mid, f, z - 0.020))
-        if not Quality.far:
-            black.append(rbox((0.346, 0.010, 0.181), (mid, (y - 0.006) * s, z), 0.004))
+        w, b = number_plate(text_lines, mid, y, z, turn)
+        white.append(w)
+        black += b
     return join(white), join(black)
 
 
@@ -378,8 +387,8 @@ def slot(c, name, depth=0.030, blades=1):
     return join(out)
 
 
-def mirror_box(c, centre, half):
-    """Plain door mirror: rounded box, glass on the rear face, short foot. half: half sizes (x, y, z)."""
+def mirror_box(c, centre, half, foot=True):
+    """Plain door mirror: rounded box, glass on the rear face, short foot (None without `foot`). half: half sizes (x, y, z)."""
     m, (hx, hy, hz) = np.array(centre, float), half
     rings = []
     for y, s in ((1.0, 0.62), (0.72, 0.90), (0.1, 1.0), (-0.92, 1.0), (-1.0, 0.97)):
@@ -394,6 +403,8 @@ def mirror_box(c, centre, half):
     n = len(g)
     face = shade(np.concatenate([g, [g.mean(0)]]), [(i, (i + 1) % n, n) for i in range(n)], 60)
     face = face if face.n[:, 1].mean() < 0 else face.flip()
+    if not foot:
+        return shell, face, None, m
     z = m[2] - hz * 0.55
     root = c.skin.side(m[1], z)[0]
     foot = loft([[(x, m[1] + a * w, z + b * t) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for x, w, t in ((root[0] - 0.012, hy * 1.1, hz * 0.50), (root[0] + 0.012, hy * 0.9, hz * 0.42), (m[0] - hx * 0.7, hy * 0.6, hz * 0.34))], True, True, 40)
@@ -470,6 +481,7 @@ def liner_foot(arch, z):
 def wheel_wells(c, seg=22):
     """Liners between the opening and the frame, hollow above the wheel. Two sheets: from the cabin they are the wheel boxes."""
     d, seg, out = c.d, segments_for(seg, 10), []
+    foot = getattr(d, "LINER_FOOT", 0.25)  # lower edge of the inner wall; without a frame beside it the wall has to reach the floor
     for arch, wy, track, size, front in ((d.ARCH_FRONT, d.AXLE, d.TRACK_F, d.TIRE_FRONT, True), (d.ARCH_REAR, -d.AXLE, d.TRACK_R, d.TIRE_REAR, False)):
         if arch is None:
             continue
@@ -488,13 +500,13 @@ def wheel_wells(c, seg=22):
             low = np.where(((a > 0.2) & (a < np.pi - 0.2))[:, None], low, z[:, None])
             m = join([
                 loft([[(u, q, h) for u, h in zip(p, k)] for p, q, k in zip(x, y, low)], False, False, 40, (0, 0, -1)),
-                loft([[(inner, q, h), (inner, q, min(h, 0.25))] for q, h in zip(y, low[:, 0])], False, False, 40, (1, 0, 0)),
+                loft([[(inner, q, h), (inner, q, min(h, foot))] for q, h in zip(y, low[:, 0])], False, False, 40, (1, 0, 0)),
             ])
             out += [m, m.copy().flip().offset(0.002)]
             continue
         v = [(inner, *q) for q in zip(y, z)] + list(zip(outer, y, z))
         f = [(i, i + 1, n + i + 1) for i in range(n - 1)] + [(i, n + i + 1, n + i) for i in range(n - 1)]
-        v.append((inner, wy, 0.25))
+        v.append((inner, wy, foot))
         f += [(i, 2 * n, i + 1) for i in range(n - 1)]
         m = shade(v, f, 40)
         out += [m, m.copy().flip().offset(0.002)]  # apart, else they count as one sheet folded over

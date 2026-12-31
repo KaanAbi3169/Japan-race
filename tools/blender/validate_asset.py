@@ -92,8 +92,9 @@ def check_winding(where, v, n, f):
     check(len(bad) == 0, f"{where}: winding flips across {len(bad)} edges, first at {(points[bad[:1, 0]] / 1e4).tolist()}")
 
 
-def check_loops(where, v, f):
-    """No small hole in a painted part, mirrors and handles included."""
+def check_loops(where, v, f, design):
+    """No small hole in a painted part, mirrors and handles included. SMALL_OPENINGS of a design names the lamps that are that small themselves."""
+    lamps = [q for name in getattr(design, "SMALL_OPENINGS", ()) for q in skin_rays.recesses(design, name)]
     points, ids = np.unique(np.round(v * 1e4).astype(int), axis=0, return_inverse=True)
     g = ids.reshape(-1)[f]
     edge = np.sort(np.concatenate([g[:, [0, 1]], g[:, [1, 2]], g[:, [2, 0]]]), 1)
@@ -112,8 +113,80 @@ def check_loops(where, v, f):
     for i in parent:
         loops.setdefault(root(i), []).append(i)
     holes = [points[i] / 1e4 for i in loops.values() if np.linalg.norm(np.ptp(points[i], axis=0)) / 1e4 < SMALL_LOOP]
+    holes = [h for h in holes if not skin_rays.inside(lamps, to_skin(h)).all()]
     text = ", ".join(f"{(np.ptp(h, 0) * 1000).round().astype(int).tolist()} mm at {h.mean(0).round(3).tolist()}" for h in holes[:3])
     check(not holes, f"{where}: {len(holes)} small open loops, {text}")
+
+
+def check_shells(where, parts):
+    """No closed shell is inside out: its volume, summed over the triangles, would be negative. The engine would then show the inner side of it, which on a
+    thin tube looks like a thinner tube and which no other check notices. parts: (v, n, f). Shells with more than 3 % open edges are left out."""
+    bad = []
+    for name, (v, _, f) in parts.items():
+        ids = np.unique(np.round(v * 1e4).astype(int), axis=0, return_inverse=True)[1].reshape(-1)
+        g = ids[f]
+        group = np.arange(ids.max() + 1)
+        while True:  # every point takes the lowest number among its neighbours until nothing changes
+            low = group[g].min(1)
+            new = group.copy()
+            np.minimum.at(new, g.ravel(), np.repeat(low, 3))
+            new = new[new]
+            if (new == group).all():
+                break
+            group = new
+        shell = np.unique(group[g[:, 0]], return_inverse=True)[1].reshape(-1)
+        n = shell.max() + 1
+        edge = np.sort(np.concatenate([g[:, [0, 1]], g[:, [1, 2]], g[:, [2, 0]]]), 1)
+        _, first, users = np.unique(edge, axis=0, return_index=True, return_counts=True)
+        of = np.tile(shell, 3)[first]
+        count, edges, free = np.bincount(shell, minlength=n), np.bincount(of, minlength=n), np.bincount(of[users == 1], minlength=n)
+        q = v[f]
+        centre = np.stack([np.bincount(shell, q.mean(1)[:, i], n) for i in range(3)], 1) / count[:, None]
+        q = q - centre[shell][:, None]
+        volume = np.bincount(shell, np.sum(np.cross(q[:, 0], q[:, 1]) * q[:, 2], 1), n) / 6
+        for i in np.nonzero((count >= 8) & (free < 0.03 * edges) & (volume < -1e-8))[0]:
+            bad.append(f"{name}, {count[i]} triangles, {volume[i] * 1e6:.1f} cm3 around {centre[i].round(2).tolist()}")
+    check(not bad, f"{where}: {len(bad)} closed shells are inside out: {'; '.join(bad[:4])}")
+
+
+ROD_DEPTH = 0.006  # m every point of the inner end of a wishbone lies below the skin of the tub
+
+
+def check_rods(where, parts, materials, design, level):
+    """RODS of a car with open front wheels: the inner end of each stands in the tub with its whole face; the outer end stands in what turns and rises with
+    the wheel (LOD0, LOD1), at rest, at both ends of the lock and at both ends of the travel (FRONT_TRAVEL)."""
+    fixed = [(to_side(v), f) for k, (v, _, f) in parts.items() if materials[k] == "metal_dark" and not k.startswith(("wheel_", "caliper_"))]
+    p = np.concatenate([v[f] for v, f in fixed] or [np.zeros((1, 3, 3))])
+    skin = getattr(design, "BASE_SKIN", design.SKIN)
+    for i, (a, b) in enumerate(getattr(design, "RODS", ())):
+        for side, corner in ((1, "FR"), (-1, "FL")):
+            a1, b1 = (np.array(q, float) * [side, 1, 1] for q in (a, b))
+            e = (b1 - a1) / np.linalg.norm(b1 - a1)
+            along = (p - a1) @ e
+            away = np.linalg.norm(p - a1 - along[..., None] * e, axis=2)
+            own = (away < 0.013).all(1) & (along > -0.15).all(1) & (along < np.linalg.norm(b1 - a1) + 0.02).all(1)
+            name = f"{where}: arm {i + 1} of {corner}"
+            check(own.any(), f"{name} is missing")
+            if not own.any():
+                continue
+            end = p[own][along[own] < along[own].min() + 0.002]
+            out = skin.F(np.abs(end[:, 0]), end[:, 1], end[:, 2]).max()
+            check(out <= -ROD_DEPTH, f"{name}: its inner end near {end[0].round(3).tolist()} is {out * 1000:+.1f} mm from the skin of the tub, asked {-ROD_DEPTH * 1000:g}")
+            if level > 1:
+                continue
+            tip = p[own & (along > np.linalg.norm(b1 - a1) - 0.10).any(1)]
+            turning = [to_side(v)[f] for k, (v, _, f) in parts.items() if k.startswith(f"caliper_{corner}_")]
+            hub = np.array([side * design.TRACK_F / 2, design.AXLE, design.TIRE_FRONT[0]])
+            down, up, lock = design.FRONT_TRAVEL
+            for lift, turn in ((0, 0), (0, lock), (0, -lock), (down, 0), (up, 0)):
+                c, s = np.cos(np.radians(turn)), np.sin(np.radians(turn))
+                q = (tip - hub - [0, 0, lift]) @ np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]]) + hub
+                check(any(len(crossing(q, t)) or len(crossing(t, q)) for t in turning), f"{name}: its outer end hangs free of the upright at {lift * 1000:+g} mm and {turn:+g} degrees")
+
+
+def to_side(v):
+    """Contract frame -> modelling frame, both sides of the car."""
+    return np.stack([v[:, 0], -v[:, 2], v[:, 1]], 1)
 
 
 def to_skin(v):
@@ -121,16 +194,25 @@ def to_skin(v):
     return np.stack([np.abs(v[:, 0]), -v[:, 2], v[:, 1]], 1)
 
 
-def shading_error(v, n, f, skin):
+def surfaces(design):
+    """What a painted triangle may lie on: the skin; for a car with sheet that stands on the body, also the body alone, which goes on below it."""
+    return getattr(design, "SURFACES", (design.SKIN,))
+
+
+def shading_error(v, n, f, skins):
     """Area share over SHADING_ANGLE and the worst angle, over the triangles that lie on the outer surface."""
     unit = lambda a: a / np.maximum(np.linalg.norm(a, axis=1, keepdims=True), 1e-12)
     p = to_skin(v)
     m = np.stack([n[:, 0] * np.where(v[:, 0] < 0, -1, 1), -n[:, 2], n[:, 1]], 1)
-    t = f[(np.abs(skin.F(*p.T)) < 4e-4)[f].all(1)]
-    q = p[t]
-    angle = np.degrees(np.arccos(np.clip(np.sum(unit(m[t].mean(1)) * skin.normal(q.mean(1)), 1), -1, 1)))
+    q = p[f]
+    angle = np.full(len(f), np.inf)
+    for skin in skins:
+        on = (np.abs(skin.F(*p.T)) < 4e-4)[f].all(1)
+        angle[on] = np.minimum(angle[on], np.degrees(np.arccos(np.clip(np.sum(unit(m[f[on]].mean(1)) * skin.normal(q[on].mean(1)), 1), -1, 1))))
+    on = np.isfinite(angle)
+    q, angle = q[on], angle[on]
     area = np.linalg.norm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), axis=1)
-    return area[angle > SHADING_ANGLE].sum() / area.sum(), angle.max(), len(t) / len(f)
+    return area[angle > SHADING_ANGLE].sum() / area.sum(), angle.max(), len(q) / len(f)
 
 
 def check_sag(where, parts, design, level):
@@ -138,10 +220,16 @@ def check_sag(where, parts, design, level):
     limit = getattr(design, "SAG", SAG)[level]
     for name, (v, _, f) in parts.items():
         p = to_skin(v)
-        q = p[f[(np.abs(design.SKIN.F(*p.T)) < 4e-4)[f].all(1)]] if name in PAINTED else p[:0]
-        if len(q):
-            s = np.concatenate([((q + np.roll(q, -1, 1)) / 2).reshape(-1, 3), q.mean(1)])
-            off = np.abs(design.SKIN.F(*s.T))
+        if name not in PAINTED:
+            continue
+        q, off = p[f], np.full(len(f), np.inf)
+        for skin in surfaces(design):
+            on = (np.abs(skin.F(*p.T)) < 4e-4)[f].all(1)
+            t = q[on]
+            s = np.stack([*np.moveaxis((t + np.roll(t, -1, 1)) / 2, 1, 0), t.mean(1)], 1)
+            off[on] = np.minimum(off[on], np.abs(skin.F(*s.reshape(-1, 3).T)).reshape(-1, 4).max(1, initial=0))
+        s, off = q.mean(1)[np.isfinite(off)], off[np.isfinite(off)]
+        if len(off):
             i = int(np.argmax(off))
             check(off[i] <= limit, f"{where} {name}: {off[i] * 1000:.1f} mm off the skin at {s[i].round(2).tolist()}, limit {limit * 1000:.1f}")
 
@@ -169,11 +257,16 @@ def look_through(job):
     """One level from below or from one eye in the cabin (a process of its own)."""
     vehicle, parts, materials, level, eye = job
     design = importlib.import_module("designs." + vehicle)
-    return skin_rays.from_below(parts, materials, design, level) if eye is None else skin_rays.from_inside(parts, materials, design, eye, level)
+    if eye is None:
+        return skin_rays.from_below(parts, materials, design, level)
+    if isinstance(eye, str):
+        return skin_rays.foot_wells(parts, materials, design, level) if eye == "wells" else skin_rays.turned(parts, materials, design)
+    return skin_rays.from_inside(parts, materials, design, eye, level)
 
 
 def check_open(vehicle, design, levels, runtime):
-    """Nothing to look through: from the road into the car (all levels), from two eyes in the cabin out of it (LOD0 and the modules)."""
+    """Nothing to look through: from the road into the car (all levels), from two eyes in the cabin out of it and, finer, at the foot wells (LOD0 and
+    the modules). An open car shows no sheet from behind either."""
     jobs, names, glb = [], [], {q[1]: q for q in levels if q[0] != "modules"}
     for where, level, parts, materials in levels:
         if where == "modules":  # its wheels lie at the origin, the GLB of the same level has them in place
@@ -185,20 +278,26 @@ def check_open(vehicle, design, levels, runtime):
         for name, eye in [("from below", None), *(skin_rays.eyes(design).items() if level < 2 else ())]:
             jobs.append((vehicle, seen, materials, level, eye))
             names.append(f"{where} {name}" if eye is None else f"{where} from the eye of the {name}")
+        if level < 2:
+            jobs.append((vehicle, seen, materials, level, "wells"))
+            names.append(f"{where} foot wells")
+            if hasattr(design, "OPEN"):
+                jobs.append((vehicle, seen, materials, level, "turned"))
+                names.append(f"{where} sheets seen from behind")
     with ProcessPoolExecutor(2) as pool:
         for name, found in zip(names, pool.map(look_through, jobs)):
             text = "; ".join(f"{n} {part} x {a[0]} to {b[0]}, y {a[1]} to {b[1]}, z {a[2]} to {b[2]}" for part, n, a, b in found[:5])
             check(not found, f"{name}: {sum(q[1] for q in found)} rays go through the car, {text}")
 
 
-def check_skin(where, parts, skin, shading, paint):
+def check_skin(where, parts, design, shading, paint):
     """parts: name -> (vertices in car coordinates, normals, triangles). paint: names of the painted parts."""
-    worst = (0, "")
+    worst, skin = (0, ""), design.SKIN
     for name, (v, n, f) in parts.items():
         if name in PAINTED:
             check_winding(f"{where} {name}", v, n, f)
             if shading and name in paint:
-                share, angle, on = shading_error(v, n, f, skin)
+                share, angle, on = shading_error(v, n, f, surfaces(design))
                 check(on > 0.3, f"{where} {name}: only {on:.0%} of the triangles lie on the skin")
                 check(share <= SHADING_SHARE, f"{where} {name}: shading is more than {SHADING_ANGLE:g} degrees off the skin on {share:.2%} of the area, worst {angle:.1f}")
                 worst = max(worst, (share, f"{name}, {angle:.1f} degrees"))
@@ -207,6 +306,8 @@ def check_skin(where, parts, skin, shading, paint):
             q = v[f]
             q = np.concatenate([q.reshape(-1, 3), ((q + np.roll(q, 1, 1)) / 2).reshape(-1, 3), q.mean(1)])
             out = skin.F(*to_skin(q).T)
+            if hasattr(design, "OPEN"):
+                out[skin_rays.in_opening(design, to_skin(q))] = 0  # what stands in the open cockpit
             i = int(np.argmax(out))
             check(out[i] <= PROUD, f"{where} {name}: stands {out[i] * 1000:.1f} mm out of the skin at {q[i].round(3).tolist()}")
     if shading:
@@ -289,7 +390,7 @@ def check_panels(where, design, found):
 
 
 def check_glb(level, path, spec, entry, design, tires):
-    parts, skin = read_glb(path), design.SKIN
+    parts = read_glb(path)
     where = f"LOD{level}"
     check_panels(where, design, {k: p[0] for k, p in parts.items()})
     total = sum(len(p[5]) for p in parts.values())
@@ -298,10 +399,10 @@ def check_glb(level, path, spec, entry, design, tires):
     for name, (material, _, v, n, uv, f) in parts.items():
         check(material in MATERIALS, f"{where} {name}: unknown material {material}")
         if material == "paint":
-            check_loops(f"{where} {name}", v + parts[name][1], f)
+            check_loops(f"{where} {name}", v + parts[name][1], f, design)
         check_geometry(f"{where} {name}", v, n, uv, f)
     check_size(where, parts, spec, TOLERANCE)
-    check_skin(where, {k: (p[2] + p[1], p[3], p[5]) for k, p in parts.items()}, skin, level < 2, {k for k, p in parts.items() if p[0] == "paint"})
+    check_skin(where, {k: (p[2] + p[1], p[3], p[5]) for k, p in parts.items()}, design, level < 2, {k for k, p in parts.items() if p[0] == "paint"})
     for corner, (sx, sz, track) in {"FL": (-1, -1, "trackFront"), "FR": (1, -1, "trackFront"), "RL": (-1, 1, "trackRear"), "RR": (1, 1, "trackRear")}.items():
         want = np.array([sx * spec[track] / 2, tires[sz > 0][0], sz * spec["wheelbase"] / 2])
         _, pivot, v, *_ = parts[f"wheel_{corner}_tire"]
@@ -407,7 +508,7 @@ def check_modules(folder, spec, manifest, reference, design, tires):
     text = open(os.path.join(folder, "init.luau")).read()
     check("version = 1," in text and f'vehicle = "{manifest["id"]}"' in text, "modules: header")
     pattern = r'name = "(\w+)",\s*material = "(\w+)",\s*pivot = \{ x = (\S+), y = (\S+), z = (\S+) \},\s*vertices = (\d+),\s*triangles = (\d+),\s*chunks = \{ (.*?) \}'
-    used, triangles, vertices, shell, skin = {"init"}, 0, 0, {}, design.SKIN
+    used, triangles, vertices, shell = {"init"}, 0, 0, {}
     for name, material, x, y, z, nv, nt, chunks in re.findall(pattern, text):
         where = f"module {name}"
         nv, nt, pivot = int(nv), int(nt), np.array([float(x), float(y), float(z)])
@@ -429,7 +530,7 @@ def check_modules(folder, spec, manifest, reference, design, tires):
         f = np.frombuffer(data, "<u2", nt * 3, nv * 13).reshape(-1, 3).astype(int)
         check_geometry(where, p, n, uv, f)
         if material == "paint":
-            check_loops(where, p + pivot, f)
+            check_loops(where, p + pivot, f, design)
         shell[name] = (material, pivot, p, n, uv, f)
         twin = reference.get(re.sub("^wheel_(front_|rear_)?", lambda m: "wheel_RR_" if m[1] == "rear_" else "wheel_FR_", name))
         check(twin is not None, f"{where}: no counterpart in the GLB")
@@ -440,7 +541,7 @@ def check_modules(folder, spec, manifest, reference, design, tires):
     check(used == {f[:-5] for f in os.listdir(folder) if f.endswith(".luau")}, "modules: unused or missing files")
     check(triangles == manifest["runtime"]["stored_triangles"], f"modules: {triangles} triangles differ from the manifest")
     check_size("modules", {k: v for k, v in shell.items() if not k.startswith("wheel")}, spec, TOLERANCE)
-    check_skin("modules", {k: (p[2] + p[1], p[3], p[5]) for k, p in shell.items() if not k.startswith("wheel")}, skin, True, {k for k, p in shell.items() if p[0] == "paint"})
+    check_skin("modules", {k: (p[2] + p[1], p[3], p[5]) for k, p in shell.items() if not k.startswith("wheel")}, design, True, {k for k, p in shell.items() if p[0] == "paint"})
     shared = [("wheel_tire", 0)] if tires[0] == tires[1] else [("wheel_front_tire", 0), ("wheel_rear_tire", 1)]
     for name, axle in shared:
         check(name in shell, f"modules: {name} is missing")
@@ -485,6 +586,8 @@ def main():
     seen.append(("modules", manifest["runtime"]["lod"], *shell))
     for where, level, parts, materials in seen:
         check_contacts(where, parts, materials, design, tires, spec)
+        check_shells(where, parts)
+        check_rods(where, parts, materials, design, level)
         check_sag(where, {k: p for k, p in parts.items() if not k.startswith("wheel")}, design, level)
     check_holes(vehicle, [q for q in seen if q[0] != f"LOD{manifest['runtime']['lod']}"])  # the modules are that level
     check_open(vehicle, design, seen, manifest["runtime"]["lod"])

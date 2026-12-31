@@ -111,7 +111,8 @@ class View:
         px[edge] = INK
         return Image.fromarray(px)
 
-    def visible(self, p):
+    def visible(self, p, stands_free=False):
+        """stands_free: beside the skin as well, where nothing lies behind the point."""
         i = ((np.array([self.b[1] - p[:, self.v[0]] * self.v[1]]) / self.step)[0]).astype(int)
         j = ((p[:, self.h[0]] * self.h[1] - self.a[0]) / self.step).astype(int)
         ok = (i >= 0) & (j >= 0) & (i < self.mask.shape[0]) & (j < self.mask.shape[1])
@@ -122,7 +123,8 @@ class View:
             for dj in (-2, 0, 2):
                 z = self.depth[np.clip(i + di, 0, self.mask.shape[0] - 1), np.clip(j + dj, 0, self.mask.shape[1] - 1)]
                 best = np.fmin(best, z)
-        return ok & (p[:, self.w[0]] * self.w[1] > best - 0.03)
+        near = p[:, self.w[0]] * self.w[1]
+        return (near > best - 0.03) | ~np.isfinite(best) if stands_free else ok & (near > best - 0.03)
 
 
 def lifted(d):
@@ -239,7 +241,10 @@ def draw(d, kind, scale, notes=False):
         e = np.sign(e) * np.abs(e) ** 0.75 * [hh, hv]
         base = np.array([c[v.h[0]] * v.h[1], c[v.v[0]] * v.v[1]])
         for a, b in getattr(d, "STALKS", ()):
-            dr.line(v.px(np.array([a, b]) * [s, 1, 1]), fill=INK, width=6)
+            line = (np.array(a) + (np.array(b) - a) * np.linspace(0, 1, 60)[:, None]) * [s, 1, 1]
+            line = line[v.visible(line, True)]  # from behind the stern hides its lower part
+            if len(line) > 1:
+                dr.line(v.px(line[[0, -1]]), fill=INK, width=6)
         dr.polygon(v.px(base + e), fill=FILL.get(getattr(d, "MIRROR_KIND", ""), (186, 192, 198)), outline=INK, width=3)
     if hasattr(d, "PLATE_FRONT") and kind != "tail":  # plate beside the bow, not on the skin
         dr.polygon(v.px(np.array(d.PLATE_FRONT)), fill=FILL["plate"], outline=INK, width=3)

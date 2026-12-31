@@ -11,7 +11,7 @@ A pass below means the pure Luau code behaves as tested in the plain `luau` CLI,
 |---|---|
 | Types of pure packages, format, lint | passed |
 | Rojo build and type check against the Roblox API definitions | passed |
-| Headless scenarios against a stand-in for the Roblox API | 897 checks passed, 0 failed |
+| Headless scenarios against a stand-in for the Roblox API | 923 checks passed, 0 failed |
 
 The stand-in is our own model of the engine. It finds wrong API use and broken wiring, it does not prove behaviour on Roblox.
 Its scenarios include a new player, buying and tuning a car, repair, a complete quarter mile race with prize, saving, a refused
@@ -29,8 +29,8 @@ through the touch controls, a crash with traffic seen by two players, the street
 | race (rules, opponents) | 101 | 0 |
 | traffic view against the stand-in | 5 | 0 |
 | vehicles | 141 | 0 |
-| world (district, traffic, weather, buildings, route guidance, streaming, police rules) | 328 | 0 |
-| **Total** | **941** | **0** |
+| world (district, traffic, weather, buildings, route guidance, streaming, police rules) | 329 | 0 |
+| **Total** | **942** | **0** |
 
 ## Simulated performance of the first car
 
@@ -64,7 +64,8 @@ Tsurugane Yoiyami RS on the virtual proving ground (`tests/vehicles_performance.
 | Visible dents (T-03-03) | accepted, follow-ups accepted | stand-in only; engine cost and the mesh memory of phones are unknown |
 | Car body generator and Hiyori 1600 (T-04-11, first of six cars) | rejected once (hole in the A-pillar the validator missed, wavy rear pillar), accepted in the second look | meshes and stand-in only; five cars not built |
 | Tomari, Markgraf V8, rebuilt Hiyori 1600 (T-04-11, three of six cars) | rejected twice (exhaust through the bumper, tires in the cabin, no covers under nose and tail, daylight beside the rear seat), accepted in the third look; the validator now looks from below and from inside | meshes and stand-in only; the other three cars came later |
-| Saltpan 7.0, Falcetta, door cards of Hiyori and Markgraf (T-04-11, five of six cars) | accepted in the first look with one finding to fix (slit in the foot well of the Falcetta, see KNOWN_ISSUES); planted holes near the wheel openings are found at LOD1 | meshes and stand-in only; lamps at night not checked; Isoshigi not built |
+| Saltpan 7.0, Falcetta, door cards of Hiyori and Markgraf (T-04-11, five of six cars) | accepted in the first look with one finding to fix (slit in the foot well of the Falcetta, see KNOWN_ISSUES); planted holes near the wheel openings are found at LOD1 | meshes and stand-in only; lamps at night not checked; the Isoshigi came later |
+| Isoshigi, foot well of the Falcetta (T-04-11, six of six cars) | rejected once (push rod ended in the air, front arms short of the wheel, seat edge inside out, hole ahead of the rear wheels), accepted in the second look; the validator now also looks into the foot wells, checks rod ends and finds shells that are inside out | meshes and stand-in only; dents on this car not looked at |
 | Police (T-06-05) | rules accepted; in the game rejected twice (victims of a shove paid, blows as a free pass), accepted in the third look | stand-in and simulated drivers only; real delay, contact and frame time open; fire and ambulance missing |
 | World streaming (T-05-05) | rejected once (server freeze, permanent block), accepted in the second review | stand-in only; region size and transfer rate are assumptions |
 | Traffic rules (T-06-03) | accepted in the third review, follow-ups accepted | offline only |

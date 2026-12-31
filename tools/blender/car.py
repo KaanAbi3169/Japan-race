@@ -192,7 +192,7 @@ def target_of(name, material, parts):
     if material != "paint":
         return BY_MATERIAL[material]
     if name.startswith("mirror_"):
-        return "door" + name[6:8]
+        return next((p + name[6:8] for p in ("door", "side") if p + name[6:8] in parts), "body")
     if name.startswith("body_"):
         return "body"
     # painted handles and flaps move with the longest panel name they start with

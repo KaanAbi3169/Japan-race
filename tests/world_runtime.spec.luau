@@ -202,6 +202,7 @@ end)
 
 -- Generated modules: contract, names of the design sheets, wheel room against the bump stops of the physics.
 local FOUR_DOORS = { kobune_hiyori_1600 = true, kaltenrode_markgraf_v8 = true }
+local OPEN = { shiranami_isoshigi = true } -- no doors, no roof, front wheels in the open
 for _, id in
 	{
 		"tsurugane_yoiyami_rs",
@@ -210,6 +211,7 @@ for _, id in
 		"kaltenrode_markgraf_v8",
 		"ridgemark_saltpan_70",
 		"veltrani_falcetta",
+		"shiranami_isoshigi",
 	}
 do
 	T.test(`{id}: mesh modules fit the car`, function()
@@ -220,10 +222,14 @@ do
 		for _, part in manifest.parts do
 			names[part.name] = part
 		end
-		for _, name in
-			{ "body", "door_R", "door_L", "hood", "trunk", "bumper_front", "bumper_rear", "glass", "steering_wheel" }
-		do
+		for _, name in { "body", "hood", "trunk", "bumper_front", "bumper_rear", "glass", "steering_wheel" } do
 			T.truthy(names[name], name)
+		end
+		for _, name in { "door_R", "door_L" } do
+			T.equal(names[name] ~= nil, not OPEN[id], name)
+		end
+		for _, name in { "side_R", "side_L", "caliper_FR_wing", "caliper_FL_wing" } do
+			T.equal(names[name] ~= nil, OPEN[id] == true, name)
 		end
 		T.equal(names.door_rear_R ~= nil, FOUR_DOORS[id] == true)
 		for name, part in names do
@@ -242,6 +248,10 @@ do
 		end
 		for i, axle in { "front", "rear" } do
 			local rows = manifest.wheelRoom[axle]
+			if OPEN[id] and i == 1 then
+				T.equal(rows, nil) -- nothing above the wheel that it could touch
+				continue
+			end
 			local suspension = if i == 1 then car.frontSuspension else car.rearSuspension
 			local share = if i == 1 then car.frontWeight else 1 - car.frontWeight
 			local bump = suspension.travel - car.mass * 9.81 * share / 2 / suspension.springRate
@@ -261,6 +271,7 @@ T.test("every car but the hero brings the first colour of its design", function(
 		kaltenrode_markgraf_v8 = "89 98 106", -- Gauge Grey, #59626A
 		ridgemark_saltpan_70 = "185 119 46", -- Dry Lake Ochre, #B9772E
 		veltrani_falcetta = "169 129 47", -- Brass Reed, #A9812F
+		shiranami_isoshigi = "233 236 234", -- Foam White, #E9ECEA
 	}
 	for id, paint in paints do
 		local manifest = (require :: any)("../src/roblox/meshes/" .. id)

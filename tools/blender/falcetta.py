@@ -147,6 +147,17 @@ def chassis(c):
     return join(out)
 
 
+def corners(c):
+    """Angle strips in the foot wells. The front and the inner side of a wheel well are two sheets each, 2 mm apart, and stood open where they meet."""
+    d = c.d
+    a = np.radians(np.linspace(135, 185, 12))
+    r = kit.arch_radius(a, *d.ARCH_FRONT[1:]) + details.LINER
+    y, z = d.AXLE + r * np.cos(a), d.ARCH_FRONT[0] + r * np.sin(a)
+    x = details.liner_wall(d, True) - 0.004
+    y, z = np.append(y, y[-1]), np.append(z, 0.235)
+    return loft([[(x, p + 0.030, q), (x, p - 0.004, q), (x + 0.020, p - 0.004, q)] for p, q in zip(y, z)], False, False, 60, (-1, -1, 0)).both()
+
+
 def extra(c, lod):
     out = {**barbs(c), **feathers(c), **pipes_cutout(c)}
     if Quality.far:
@@ -159,7 +170,7 @@ def extra(c, lod):
     # inner side of the lid, with the pane left out
     dom = c.lids["tail"]
     lid = c.cut(c.flat("trunk", dom), c.flat("glass_engine", dom), 0.075 if Quality.rolled_edges else 0.150, dom, offset=-0.024, flange=0, gap=-0.003, max_error=40).flip()
-    out["interior_wall"] = ("interior_dark", ZERO, join([*dark, side, sill, lid.both()]))
+    out["interior_wall"] = ("interior_dark", ZERO, join([*dark, side, sill, lid.both(), corners(c)]))
     out["glass_wall"] = ("glass", ZERO, pane)
     for material, meshes in engine().items():
         out["engine_" + material.split("_")[-1]] = (material, ZERO, join(meshes))

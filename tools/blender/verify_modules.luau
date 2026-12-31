@@ -37,6 +37,7 @@ for _, id in
 		"kaltenrode_markgraf_v8",
 		"ridgemark_saltpan_70",
 		"veltrani_falcetta",
+		"shiranami_isoshigi",
 	}
 do
 	verify(id)
