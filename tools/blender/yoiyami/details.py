@@ -3,11 +3,11 @@
 import numpy as np
 
 from carkit.mesh import Mesh, Quality, join, segments_for, lathe, loft, panel, plate, rbox, rsection, shade, torus, tube, unit
-from details import caliper, disc, text  # noqa: F401
+from details import INSET, LINER, blinds, caliper, disc, liner_wall, text, trays  # noqa: F401
 from yoiyami.exterior import (
-    FRONT_C, REAR_C, INTAKE, PLATE_Z, SIDE_INTAKE, SILL_Z, SKIN, belt, body_shell, centre_panel, gap, poly, ring_bar, ring_panel, side,
+    CAR, FRONT_C, REAR_C, INTAKE, PLATE_Z, SIDE_INTAKE, SKIN, belt, body_shell, centre_panel, gap, poly, ring_bar, ring_panel, side,
 )
-from designs.tsurugane_yoiyami_rs import ARCH_Z, AXLE, TIRE_R, TIRE_W
+from designs.tsurugane_yoiyami_rs import ARCH_R, ARCH_Z, AXLE, SILL_Z, TIRE_R, TIRE_W, UNDER
 
 DRIVER = 0.36  # right-hand drive
 
@@ -145,22 +145,28 @@ def skirt_strip(t0, t1, z0, z1, out, inset, n=40):
         rings.append([c - m * inset + e * z0, c + m * (o - 0.006) + e * z0, c + m * o + e * (z0 + 0.005), c + m * (o - 0.002) + e * (z0 + 0.010), c + m * 0.002 + e * z1, c - m * inset + e * z1])
         if not Quality.rolled_edges:
             rings[-1] = [rings[-1][q] for q in (0, 2, 3, 4)]
-    m = loft(rings, True, True, 30)
+    m = loft(rings, Quality.rolled_edges, True, 30)  # in the game without the side inside the car
+    if not Quality.rolled_edges:  # but closed at the ends, which stand in the wheel openings
+        ends = [loft([[r[0], r[1]], [r[3], r[2]]], False, False, 30, p[i] - p[j]) for r, i, j in ((rings[0], 0, 1), (rings[-1], -1, -2))]
     if np.sum((m.n[:, 2]) * (m.v[:, 2] - (z0 + z1) / 2)) < 0:
         m = m.flip()
-    return m
+    return m if Quality.rolled_edges else join([m, *ends])
+
+
+DIFFUSER = [(-1.72, 0.165), (-1.90, 0.185), (-2.06, 0.235), (-2.155, 0.300)]  # y, z
+DIFFUSER_W = 0.47
 
 
 def aero(k, h):
     out = []
     front_end = k["arch_f_front"][-1][1]
-    out.append(skirt_strip(front_end + 0.01, FRONT_C, 0.112, 0.152, 0.030, 0.10).both())
-    out.append(skirt_strip(AXLE - 0.325, -AXLE + 0.325, 0.118, 0.158, (0.004, 0.022), 0.06, 40 if Quality.rolled_edges else 24).both())
+    out.append(skirt_strip(front_end + 0.012, FRONT_C, 0.112, 0.152, 0.030, 0.10).both())
+    out.append(skirt_strip(AXLE - 0.336, -AXLE + 0.336, 0.118, 0.158, (0.004, 0.022), 0.06, 40 if Quality.rolled_edges else 24).both())
     # canards / winglets at the splitter ends
     # diffuser: tray, side walls and fins
     rings = []
-    for y, z in ((-1.72, 0.165), (-1.90, 0.185), (-2.06, 0.235), (-2.155, 0.300)):
-        w = 0.47
+    for y, z in DIFFUSER:
+        w = DIFFUSER_W
         rings.append([(-w, y, z), (w, y, z)])
     tray = loft(rings, False, False, 60, (0, 0, -1))
     out.append(tray)
@@ -210,7 +216,7 @@ def grille(k, h):
     metal.append(rbox((0.60, 0.05, 0.20), (0, c[1] - 0.125, 0.325), 0.01))
     for i in range(9):
         metal.append(rbox((0.58, 0.008, 0.006), (0, c[1] - 0.098, 0.245 + i * 0.020), 0.002))
-    return join(dark), join(metal)
+    return join(dark), join(shown(metal, (0, -1, 0)))
 
 
 def rear_vent_liner():
@@ -288,16 +294,16 @@ def wipers():
 
 
 def exhaust():
+    """Four tail pipes. They reach forward until the diffuser has swallowed them; the dark end wall has as many corners as the pipe."""
     tips, inner = [], []
-    for x in (0.405,):
-        prof = [(-0.10, 0.036), (0.0, 0.044), (0.022, 0.0455), (0.026, 0.0435), (0.022, 0.0405), (-0.08, 0.034)]
+    for x, z, r in CAR.d.EXHAUST:
+        prof = [(-0.255, 0.037), (-0.10, 0.037), (0.0, 0.044), (0.022, r), (0.026, 0.0435), (0.022, 0.0405), (-0.08, 0.034)]
         if not Quality.rolled_edges:
-            prof = [(-0.08, 0.037), (0.024, 0.0455), (0.024, 0.0410), (-0.06, 0.036)]
-        for dx in (-0.052, 0.052):
-            m = lathe(prof, 26, "y", 35).rotate((0, 0, 1), 180)
-            tips.append(m.move(x + dx, -2.185, 0.235))
-            inner.append(lathe([(-0.02, 0.036), (-0.02, 0.0)], 12, "y").rotate((0, 0, 1), 180).move(x + dx, -2.13, 0.235))
-    return join(tips).both(), join(inner).both()
+            prof = [(-0.255, 0.037), (-0.08, 0.037), (0.024, r), (0.024, 0.0410), (-0.06, 0.036)]
+        tips.append(lathe(prof, 26, "y", 35).rotate((0, 0, 1), 180).move(x, -2.185, z))
+        end = prof[-1]
+        inner.append(lathe([(end[0] + 0.004, end[1] + 0.001), (end[0] + 0.004, 0.0)], 26, "y").rotate((0, 0, 1), 180).move(x, -2.185, z))
+    return join(tips), join(inner)
 
 
 def spoiler():
@@ -369,60 +375,94 @@ def bell_emblem():
 
 
 # -- hidden structure --------------------------------------------------------------------------------------------------------
-def wheel_wells(seg=22):
-    seg = segments_for(seg, 10)
-    out = []
-    for wy, inner in ((AXLE, 0.44), (-AXLE, 0.50)):
-        a = np.radians(np.linspace(-32, 212, seg))
-        r = 0.378
-        for s in (1,):
-            y, z = wy + r * np.cos(a), np.maximum(SILL_Z, ARCH_Z + r * np.sin(a))
-            outer = np.minimum(0.845, SKIN.side(y, z)[:, 0] - 0.010)  # stays behind the painted side
-            v = [(inner, *q) for q in zip(y, z)] + list(zip(outer, y, z))
-            n = len(a)
-            f = [(i, i + 1, n + i + 1) for i in range(n - 1)] + [(i, n + i + 1, n + i) for i in range(n - 1)]
-            c = len(v)
-            v.append((inner, wy, 0.25))
-            f += [(i, c, i + 1) for i in range(n - 1)]
-            m = shade(v, f, 40)
-            m = Mesh(m.v, m.f, m.n)
-            toward = np.array([0.66, wy, 0.32]) - m.v
-            bad = np.sum(m.n[m.f[:, 0]] * toward[m.f[:, 0]], 1) < 0
-            f2 = m.f.copy()
-            if bad.mean() > 0.5:
-                m = m.flip()
-            out.append(m)
+def wheel_wells(seg=24):
+    """Liners, hollow above the wheel, with a second sheet towards the cabin."""
+    seg, out = segments_for(seg, 11), []  # an odd number at LOD1: one corner stands above the tire, where it needs the room
+    for wy, inner in ((AXLE, liner_wall(CAR.d, True)), (-AXLE, liner_wall(CAR.d, False))):
+        r = ARCH_R + LINER
+        low = np.arcsin((ARCH_Z - SILL_Z) / r)  # ends at the lower edge of the body, not folded in along it
+        a = np.linspace(-low, np.pi + low, seg)
+        y, z = wy + r * np.cos(a), ARCH_Z + r * np.sin(a)
+        outer = np.minimum(0.845, SKIN.side(y, z)[:, 0] - 0.010)  # stays behind the painted side
+        n = len(a)
+        v = [(inner, *q) for q in zip(y, z)] + list(zip(outer, y, z)) + [(inner, wy, 0.25)]
+        f = [(i, i + 1, n + i + 1) for i in range(n - 1)] + [(i, n + i + 1, n + i) for i in range(n - 1)] + [(i, 2 * n, i + 1) for i in range(n - 1)]
+        m = shade(v, f, 40)
+        out += [m, m.copy().flip().offset(0.002)]  # apart, else they count as one sheet folded over
     return join(out).both()
 
 
+def shown(meshes, away):
+    """The meshes without the triangles that face `away`, for parts that stand on something: nobody sees those."""
+    m = join(meshes)
+    a, b, c = m.v[m.f].transpose(1, 0, 2)
+    m.f = m.f[unit(np.cross(b - a, c - a)) @ np.array(away, float) < 0.5]
+    return [m]
+
+
+def rear_cover():
+    """Cover below the tail: beside the diffuser at the height of the lower edge of the bumper, with a step up to it, behind it up into the bumper."""
+    u, q = np.array(sorted(UNDER)), np.array(DIFFUSER[::-1])
+    blade = lambda y: np.interp(y, *q.T) + 0.003  # hidden above the blade itself
+    low = lambda y: np.minimum(np.interp(y, *u.T) + 0.022, blade(y))
+    x = np.linspace(0, 1.0, 1001)
+
+    def half(y, z):
+        free = SKIN.F(x, 0 * x + y, 0 * x + z) < -INSET
+        return x[free].max() if free.any() else 0.02
+
+    start, wall = -(AXLE + ARCH_R + 0.012), liner_wall(CAR.d, False) + 0.004
+    rows = [(wall, -AXLE + ARCH_R + 0.03, 0.160), (wall, start + 0.004, float(low(start)))]
+    even = np.linspace(start, -2.155, 5 if Quality.far else 9)
+    rows += [(half(y, float(low(y))), y, float(low(y))) for y in even]
+    side = [[(DIFFUSER_W - 0.002, y, z), (max(w, DIFFUSER_W), y, z)] for w, y, z in rows]
+    step = [[(DIFFUSER_W - 0.002, y, float(blade(y)) if y < -1.72 else z), (DIFFUSER_W - 0.002, y, z)] for w, y, z in rows if y < -1.70]
+    across = [[(0.0, y, z), (DIFFUSER_W, y, z)] for w, y, z in rows if y > -1.72]
+    out = [loft(side, False, False, 30, (0, 0, -1)), loft(step, False, False, 30, (-1, 0, 0)), loft([*across, [(0.0, -1.73, 0.168), (DIFFUSER_W, -1.73, 0.168)]], False, False, 30, (0, 0, -1))]
+    # from the end of the diffuser into the bumper
+    a = np.linspace(0, DIFFUSER_W, 4 if Quality.far else 7)
+    end = SKIN.tail(a, 0 * a + 0.313)[:, 1] + INSET
+    out.append(loft([[(p, -2.150, 0.299) for p in a], [(p, e, 0.313) for p, e in zip(a, end)]], False, False, 30, (0, 0, -1)))
+    return [m.both() for m in out]
+
+
 def underbody():
-    out = [
-        rbox((0.86, 3.70, 0.016), (0, 0.10, 0.158), 0.004),
-        rbox((1.58, 1.84, 0.016), (0, 0.0, 0.156), 0.004),
-        rbox((0.10, 1.55, 0.030), (0.62, 0.0, 0.148), 0.008),
-        rbox((0.10, 1.55, 0.030), (-0.62, 0.0, 0.148), 0.008),
-        rbox((1.00, 0.36, 0.012), (0, 1.80, 0.170), 0.003),
-    ]
+    floor, nose, over = trays(CAR.d, (1,))
+    # the only upper side to be seen: through the intakes, behind their lower edge. From side to side, without the row of corners in the middle
+    y = np.unique(over.v[:, 1].round(4))
+    y = y[y > AXLE + ARCH_R + 0.010]
+    y = y if Quality.rolled_edges else y[:9:2]  # few rows: a dent splits every edge longer than 25 cm, which takes time
+    rows = [over.v[np.abs(over.v[:, 1] - u) < 1e-4] for u in y]
+    over = loft([[q[q[:, 0].argmin()], q[q[:, 0].argmax()]] for q in rows], False, False, 40, (0, 0, 1))
+    out = [floor, nose, *rear_cover(), rbox((1.61, 1.84, 0.016), (0, 0.0, 0.156), 0.004)]
+    if not Quality.far:
+        edge, wall = CAR.d.TRAY - 0.002, liner_wall(CAR.d, True)  # from the floor up to the foot of the front liners, which stand further out
+        out += [loft([[(edge, y, 0.151), (wall, y, 0.255)] for y in (AXLE - 0.36, AXLE + 0.36)], False, False, 30, (1, 0, 0)).both()]
+        out += [rbox((0.10, 1.55, 0.030), (s * 0.62, 0.0, 0.148), 0.008) for s in (1, -1)]
     metal = [
-        tube([(0.05, 0.9, 0.150), (0.05, -0.9, 0.150), (0.10, -1.45, 0.175), (0.30, -1.75, 0.225)], 0.032, 8),
-        tube([(-0.50, -2.12, 0.235), (0.50, -2.12, 0.235)], 0.030, 8),
-        rbox((0.52, 0.20, 0.11), (0, -1.965, 0.245), 0.03),
+        # below the floor, up through the cover behind the axle, silencer, one pipe across to the tails
+        tube([(0.05, 0.9, 0.150), (0.05, -1.62, 0.150), (0.05, -1.78, 0.185), (0.05, -1.90, 0.290)], 0.032, 8),
+        rbox((0.52, 0.16, 0.11), (0, -1.945, 0.290), 0.03),
+        tube([(-0.47, -1.945, 0.262), (0.47, -1.945, 0.262)], 0.030, 8),
     ]
     for y, z in ((AXLE, 0.20), (-AXLE, 0.21)):
         for s in (1, -1):
-            metal.append(tube([(0.30 * s, y + 0.13, z), (0.66 * s, y, z - 0.01), (0.30 * s, y - 0.14, z)], 0.018, 6))
-            metal.append(tube([(0.58 * s, y - 0.03, z), (0.54 * s, y - 0.03, 0.62)], 0.030, 8))
+            end = 0.53 if y > 0 else 0.66  # the front ones stop short of the turned wheel
+            metal.append(tube([(0.30 * s, y + 0.13, z), (end * s, y, z - 0.01), (0.30 * s, y - 0.14, z)], 0.018, 6))
+            metal.append(tube([(0.495 * s, y - 0.03, z), (0.495 * s, y - 0.03, 0.62)], 0.030, 8))  # clear of the wheel at full lock
     for s in (1, -1):
         metal.append(tube([(0.10 * s, -AXLE, 0.316), (0.66 * s, -AXLE, 0.316)], 0.018, 8))
     metal.append(rbox((0.20, 0.26, 0.20), (0, -AXLE, 0.30), 0.03))
-    return join(out), join(metal)
+    up = lambda x, y, z: loft([[(a, b, z) for a in x] for b in y], False, False, 30, (0, 0, 1))
+    seen = [over, up((-0.36, 0.36), (1.12, 1.38), 0.171), up((0.47, 0.63), (-1.17, -1.08), 0.172).both()]  # and beside the rear liners
+    return join([*shown(out, (0, 0, 1)), *([] if Quality.far else [*seen, *blinds(CAR.d)])]), join(metal)
 
 
 def engine_bay():
     dark, metal, accent, chrome = [], [], [], []
     dark.append(rbox((1.30, 0.02, 0.52), (0, 0.800, 0.52), 0.004))  # bulkhead
-    dark.append(rbox((0.02, 0.90, 0.40), (0.50, 1.30, 0.46), 0.004))
-    dark.append(rbox((0.02, 0.90, 0.40), (-0.50, 1.30, 0.46), 0.004))
+    dark.append(rbox((0.02, 0.90, 0.40), (0.435, 1.30, 0.46), 0.004))  # inside the liners
+    dark.append(rbox((0.02, 0.90, 0.40), (-0.435, 1.30, 0.46), 0.004))
     metal.append(rbox((0.34, 0.52, 0.34), (0, 1.22, 0.45), 0.02))
     accent.append(rbox((0.225, 0.46, 0.070), (0, 1.20, 0.665), 0.018))
     for i in range(3):

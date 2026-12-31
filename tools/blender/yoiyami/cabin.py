@@ -3,11 +3,12 @@
 import numpy as np
 
 from carkit.mesh import Mesh, Quality, join, lathe, loft, panel, plate, rbox, rsection, segments_for, shade, torus, tube, unit
-from cabin import gauge
+from cabin import EDGE, flank, gauge
+from details import liner_foot, liner_top
 from details import text
-from yoiyami.details import DRIVER
-from yoiyami.exterior import BELT_F, SKIN, belt, body_shell, gap, poly, side
-from designs.tsurugane_yoiyami_rs import AXLE
+from yoiyami.details import DRIVER, shown
+from yoiyami.exterior import BELT_F, CAR, SKIN, belt, body_shell, gap, poly, side
+from designs.tsurugane_yoiyami_rs import ARCH_REAR, AXLE, CABIN
 
 WHEEL_HUB = np.array([DRIVER, 0.200, 0.772])
 COLUMN_TILT = 21.0  # degrees between the steering axis and the horizontal
@@ -132,7 +133,7 @@ def steering_wheel():
 
 def dashboard():
     dark, accent, black, chrome, white, red = [], [], [], [], [], []
-    prof = [(0.70, 0.846), (0.56, 0.868), (0.44, 0.862), (0.365, 0.838), (0.345, 0.815), (0.350, 0.795), (0.372, 0.770), (0.378, 0.725), (0.372, 0.700), (0.392, 0.640), (0.440, 0.560), (0.60, 0.500)]
+    prof = [(0.74, 0.852), (0.56, 0.868), (0.44, 0.862), (0.365, 0.838), (0.345, 0.815), (0.350, 0.795), (0.372, 0.770), (0.378, 0.725), (0.372, 0.700), (0.392, 0.640), (0.440, 0.560), (0.60, 0.500)]
     xs = np.array([-0.735, -0.68, -0.55, -0.36, -0.14, 0.0, 0.14, 0.36, 0.55, 0.68, 0.735])
     rings = []
     for x in xs:
@@ -259,9 +260,9 @@ def doors(k):
     s = []
     for yy in np.linspace(-0.62, 0.60, 10):
         a = SKIN.side(yy, 0.876)[0][0]
-        s.append([(a - 0.018, yy, 0.882), (a - 0.075, yy, 0.878), (a - 0.080, yy, 0.862)])
+        s.append([(a - 0.010, yy, 0.877), (a - 0.075, yy, 0.878), (SKIN.side(yy, 0.834)[0][0] - 0.0765, yy, 0.834)])  # down behind the accent, or daylight shows above it
     dark.append(loft(s, False, False, 40, (-0.5, 0, 1)))
-    return dark, accent, chrome
+    return dark, shown(accent, (1, 0, 0)), shown(chrome, (1, 0, 0))
 
 
 def shell(k):
@@ -272,20 +273,29 @@ def shell(k):
     keep &= liner.v[liner.f][:, :, 1].max(1) < 0.72
     keep &= liner.v[liner.f][:, :, 1].min(1) > -1.70
     dark.append(Mesh(liner.v, liner.f[keep], liner.n, liner.uv).both())
-    dark.append(rbox((1.52, 1.55, 0.02), (0, -0.05, 0.185), 0.004))
+    down = (0, 0, -1)
+    dark += shown([rbox((1.52, 1.55, 0.02), (0, -0.05, 0.185), 0.004)], down)
     s = [[(x, 0.90, 0.60), (x, 0.88, 0.42), (x, 0.80, 0.27), (x, 0.70, 0.197)] for x in (-0.76, 0.76)]
     dark.append(loft(s, False, False, 30, (0, -1, 0)))
+    # both go on to the skin: the floor at the sills, the bulkhead beside the foot wells, down to the liners of the wheels
+    toe = AXLE - liner_foot(ARCH_REAR, 0.195) + 0.010
+    y = np.linspace(-toe, toe, 9 if Quality.rolled_edges else 6)
+    dark.append(loft([[(0.74, u, 0.194), (q, u, 0.194)] for u, q in zip(y, SKIN.side(y, 0 * y + 0.194)[:, 0] - EDGE)], False, False, 30, (0, 0, 1)).both())
+    q = np.array([(0.905, 0.72), (0.90, 0.60), (0.89, 0.51), (0.88, 0.42), (0.853, 0.37)])
+    dark.append(loft([[(0.74, *p), (x, *p)] for p, x in zip(q, SKIN.side(*q.T)[:, 0] - EDGE)], False, False, 30, (0, -1, 0)).both())
+    dark.append(flank(CAR, 0.605, 0.93, 0.040, 0.780))
+    dark.append(flank(CAR, -0.86, -0.45, 0.040, 0.880))
     # inner sills and rear quarter trim
     for sg in (-1, 1):
-        dark.append(rbox((0.08, 1.60, 0.13), (sg * 0.745, 0.0, 0.225), 0.02))
+        dark += shown([rbox((0.08, 1.60, 0.13), (sg * 0.745, 0.0, 0.225), 0.02)], down)
         s = []
         for y in np.linspace(-0.62, -1.40, 7):
             p = SKIN.side(y, 0.886)[0]
-            s.append([(sg * (p[0] - 0.040), y, 0.874), (sg * (p[0] - 0.095), y, 0.868), (sg * (0.66 - 0.10 * (-0.62 - y)), y, 0.60), (sg * (0.66 - 0.10 * (-0.62 - y)), y, 0.20)])
+            s.append([(sg * (p[0] - EDGE), y, 0.876), (sg * (p[0] - 0.040), y, 0.874), (sg * (p[0] - 0.095), y, 0.868), (sg * (0.66 - 0.10 * (-0.62 - y)), y, 0.60), (sg * (0.66 - 0.10 * (-0.62 - y)), y, 0.20)])
         dark.append(loft(s, False, False, 40, (-sg, 0, 0.3)))
         dark.append(rbox((0.10, 0.05, 0.70), (sg * 0.710, -0.655, 0.515), 0.02))
     # rear bench
-    b = [(-0.70, 0.36), (-0.74, 0.40), (-1.02, 0.36), (-1.06, 0.42), (-1.20, 0.80), (-1.23, 0.855), (-1.28, 0.865), (-1.66, 0.900)]
+    b = [(-0.70, 0.36), (-0.74, 0.40), (-1.02, 0.36), (-1.06, 0.42), (-1.20, 0.80), (-1.23, 0.855), (-1.28, 0.865)]
     s = []
     for x in np.linspace(-0.60, 0.60, 13):
         u = abs(x)
@@ -293,6 +303,19 @@ def shell(k):
         lift = 0.03 * np.exp(-((u / 0.07) ** 2))
         s.append([(x, y, z + (dip + lift) * (0.42 < z + 0.1 and y > -1.21)) for y, z in b])
     cloth.append(loft(s, False, False, 40, (0, 0.3, 1)))
+    # from the dashboard up to the lower edge of the windscreen's border, else the camera of the game looks through there at the bonnet
+    foot = k["ws_base"][np.argsort(k["ws_base"][:, 0])]
+    x = np.array([-1.09, *np.linspace(-1, 1, 9), 1.09]) * foot[-1, 0]  # past the corners to the trim of the doors
+    y = np.interp(np.abs(x), *foot[:, :2].T) - np.where(np.abs(x) > foot[-1, 0] + 0.001, 0.050, 0.011)
+    dark.append(loft([[(a, b, 0.825), (a, b, c)] for a, b, c in zip(x, y, SKIN.top(np.abs(x), y)[:, 2] - 0.010)], False, False, 40, (0, -1, 0)))
+    # shelf behind it from skin to skin, its rear edge turned up to the strip between window and boot lid and to the haunches beside it
+    z = lambda y: 0.863 + (-1.27 - y) * 0.092
+    y = np.array([-1.27, -1.36, -1.45, -1.55, -1.645])
+    half = SKIN.side(y, z(y))[:, 0] - EDGE
+    cloth.append(loft([[(-x, u, z(u)), (x, u, z(u))] for u, x in zip(y, half)], False, False, 40, (0, 0, 1)))
+    x = np.linspace(-1, 1, 11) * half[-1]
+    top = np.minimum(SKIN.top(np.abs(x), 0 * x - 1.648)[:, 2] - 0.012, 0.96)
+    cloth.append(loft([[(a, -1.645, z(-1.645) - 0.002), (a, -1.648, max(b, z(-1.645)))] for a, b in zip(x, top)], False, False, 40, (0, 1, 0)))
     dark.append(rbox((0.205, 0.026, 0.056), (0, 0.120, 1.112), 0.010))  # mirror
     m = rbox((0.190, 0.004, 0.044), (0, 0.1055, 1.112), 0.002)
     dark.append(tube([(0, 0.130, 1.125), (0, 0.150, 1.160)], 0.008, 6))
@@ -311,22 +334,23 @@ def cabin(k):
     a = dashboard()
     dark += a[0]
     accent += a[1]
-    black += a[2]
-    chrome += a[3]
-    white += a[4]
-    red += a[5]
+    ahead = (0, 1, 0)
+    black += shown(a[2], ahead)
+    chrome += shown(a[3], ahead)
+    white += shown(a[4], ahead)
+    red += shown(a[5], ahead)
     a = console()
     dark += a[0]
-    accent += a[1]
-    black += a[2]
-    chrome += a[3]
+    accent += shown(a[1], (0, 0, -1))
+    black += shown(a[2], (0, 0, -1))
+    chrome += shown(a[3], (0, 0, -1))
     a = pedals()
-    chrome += a[0]
+    chrome += shown(a[0], ahead)
     dark += a[1]
     seats_dark = []
     for x in (DRIVER, -DRIVER):
         d, c, ac = seat(x)
-        seats_dark += d
+        seats_dark += shown(d, (0, 0, -1))
         cloth += c
         accent += ac
     return {
@@ -343,7 +367,7 @@ def cabin(k):
 
 def cabin_far():
     """Silhouettes behind the glass for the distant model."""
-    dark = [rbox((1.46, 1.90, 0.02), (0, -0.30, 0.30), 0.004), rbox((1.44, 0.34, 0.16), (0, 0.52, 0.77), 0.004), rbox((1.10, 0.06, 0.50), (0, -1.15, 0.60), 0.004)]
+    dark = [rbox((1.46, 1.55, 0.02), (0, -0.13, 0.30), 0.004), rbox((1.44, 0.34, 0.16), (0, 0.52, 0.77), 0.004), rbox((1.10, 0.06, 0.50), (0, -1.15, 0.60), 0.004)]
     for x in (-DRIVER, DRIVER):
         dark.append(rbox((0.46, 0.12, 0.62), (0, 0, 0), 0.004).rotate((1, 0, 0), 21).move(x, -0.52, 0.66))
         dark.append(rbox((0.26, 0.09, 0.18), (0, 0, 0), 0.004).rotate((1, 0, 0), 21).move(x, -0.66, 1.04))

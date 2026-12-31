@@ -21,7 +21,7 @@ TRUNK_HINGE = np.array([0.0, -1.640, 0.915])  # front edge, x axis
 
 
 FAR_DROP = (
-    "headlight_reflectors", "bumper_rear_trim", "headlight_housing", "intercooler", "plate_text", "badges", "exhaust_tips", "indicator_rear", "indicator_front",
+    "headlight_reflectors", "headlight_housing", "intercooler", "plate_text", "badges", "exhaust_tips", "indicator_rear", "indicator_front",
     *(f"{a}_{s}{b}" for s in "RL" for a, b in (("door", "_handle"), ("door", "_trim"), ("door", "_card"), ("door", "_card_accent"), ("door", "_card_metal"), ("mirror", "_arm"))),
 )
 # The bonnet does not open in the runtime model, so nothing below it is shipped there.
@@ -107,7 +107,7 @@ def build(lod=0):
 
     if far:
         add("interior", "interior_dark", cabin_far())
-        add("underbody", "black_trim", d.rbox((1.0, 3.9, 0.02), (0, 0, 0.17)))
+        add("underbody", "black_trim", d.underbody()[0])
         for name in FAR_DROP:
             out.pop(name)
         return {n: (mat, p, mesh.clean(n)) for n, (mat, p, mesh) in out.items()}

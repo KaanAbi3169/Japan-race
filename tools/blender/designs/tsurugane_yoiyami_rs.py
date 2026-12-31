@@ -122,48 +122,28 @@ HULLS = "yoiyami.collision"
 TIRE_FRONT = TIRE_REAR = (TIRE_R, TIRE_W)
 ARCH_FRONT = ARCH_REAR = (ARCH_Z, ARCH_R, ARCH_R, 2.0)
 SILL_Z = 0.150
-DRIVER = {"x": 0.36, "hip": (-0.42, 0.33), "eye": (-0.40, 1.10), "pedal": (0.62, 0.25), "steering_wheel": (0.200, 0.772)}
-CABIN = {"wheel": {"tilt": 21}}
+UNDER = [(2.20, 0.150), (-1.67, 0.155), (-2.075, 0.188), (-2.10, 0.208), (-2.16, 0.295), (-2.21, 0.300)]  # lower edge of the body, side view
+TRAY = 0.435  # half width of the covers beside the front wheels: clear of the inner wheel at full lock, 42.4 degrees
+EXHAUST = [(s * x, 0.235, 0.0455) for s in (-1, 1) for x in (0.353, 0.457)]  # x, z, radius
+# eye: 20 cm in front of the head rest and below the lining. The camera of the cockpit preview (studio.py) stands 11 cm further forward and higher.
+DRIVER = {"x": 0.36, "hip": (-0.42, 0.33), "eye": (-0.50, 1.045), "pedal": (0.62, 0.25), "steering_wheel": (0.200, 0.772)}
+CABIN = {"wheel": {"tilt": 21}, "floor": 0.195, "belt": 0.880, "bench": (-0.700, -1.060, 0.360, -1.230, 0.865)}  # bench as in the shared generator
 PIVOTS = {"door_R": (0.800, 0.640, 0.55), "hood": (0.0, 0.790, 0.860), "trunk": (0.0, -1.640, 0.915)}
 
-# --- for validate_asset.py: this car was modelled before the check for holes and stays byte for byte as accepted -------------
+
+# --- for validate_asset.py ---------------------------------------------------------------------------------------------------
 SAG = {0: 0.005, 1: 0.0105, 2: 0.065}  # m; the foot of the rear pillar is 10.2 mm flat at LOD1
-# The distant model was made before this check existed: its plain floor runs into the rear tires, 92 mm at most. Not loaded by the game yet.
-KNOWN_CONTACTS = (("LOD2", "interior", ("RL", "RR"), 0.095),)  # level, part, wheels, greatest depth in m
-# FLAWS found by later checks, not intended: level, low corner, high corner (x, y, z, right half, stands for both), most rays that may go through.
-# From below: there are no covers under nose and tail, so one looks past the bumpers, and under the rear of the cabin into it; LOD2 has no floor at the sills.
-KNOWN_BELOW = (
-    (0, (0.0, 1.69, 0.1), (0.75, 2.05, 0.2), 38000),
-    (0, (0.42, -2.09, 0.1), (0.81, -0.92, 0.2), 168000),
-    (1, (0.0, 1.69, 0.1), (0.75, 2.05, 0.2), 41000),
-    (1, (0.0, -2.11, 0.1), (0.81, -0.92, 0.2), 178000),
-    (1, (0.79, -0.85, 0.1), (0.80, -0.81, 0.2), 30),  # 6 mm beside the sill
-    (2, (0.0, 1.69, 0.1), (0.75, 2.05, 0.2), 56000),
-    (2, (0.0, -2.11, 0.1), (0.81, -1.18, 0.2), 106000),
-    (2, (0.50, -0.85, 0.1), (0.80, 0.85, 0.2), 118000),
-)
-# From the driver's eye out through painted sheet
-KNOWN_INSIDE = (
-    (0, (0.80, 0.70, 0.17), (0.86, 0.96, 0.37), 360),  # side of the foot well in front of the door
-    (0, (0.86, -1.07, 0.63), (0.88, -0.69, 0.78), 90),  # flank behind the door
-    (0, (0.80, 0.08, 0.82), (0.82, 0.46, 0.84), 66),  # upper edge of the left door
-    (1, (0.80, 0.70, 0.17), (0.86, 0.96, 0.37), 380),
-    (1, (0.84, -1.07, 0.63), (0.88, -0.69, 0.81), 405),
-    (1, (0.80, 0.08, 0.82), (0.82, 0.46, 0.84), 66),
-    (1, (2.35, -1.72, 0.48), (2.37, -1.66, 0.86), 28),  # slit beside the rear pillar that meets no sheet at all, so its place is 2 m away
-)
-# The same places in the finer look at the foot wells, whose rays lie 0.75 mm apart
-KNOWN_WELLS = (
-    (0, (0.0, 0.70, 0.15), (0.86, 0.96, 0.39), 16600),
-    (1, (0.0, 0.70, 0.15), (0.86, 0.97, 0.39), 16800),
-)
-# Boxes (low corner, high corner; x, y, z, right half) where one looks deep into the car
-KNOWN_GAPS = (
-    ((0.0, 1.70, 0.0), (0.95, 2.30, 0.62)),  # grille, ducts and lip of the front bumper
-    ((0.0, -2.30, 0.0), (0.95, -1.88, 0.66)),  # outlets, diffuser and exhaust in the rear bumper
-    ((0.0, -2.30, 0.66), (0.90, -2.00, 0.96)),  # sunk panel between the tail lamps
-    ((0.0, -1.72, 0.88), (0.62, -1.48, 1.02)),  # NOT intended: gap between rear window and boot lid, the seats show through
-    ((0.0, 0.68, 0.82), (0.72, 0.80, 0.92)),  # slit between bonnet and windscreen
-    ((0.50, 0.40, 0.84), (0.80, 0.80, 0.98)),  # black sail at the mirror, 12 mm deep
-    ((0.50, -1.40, 0.98), (0.72, -0.90, 1.14)),  # louvres of the rear pillar, end of the side window at LOD2
-)
+# Openings and sunk black panels of the hand-made shapes, right half: a lamp or black trim may lie 35 mm below the skin in them.
+FEATURES = [
+    ("intake", "black_trim", "nose", [(0.0, 0.205), (0.525, 0.205), (0.405, 0.455), (0.0, 0.455)], ""),
+    ("side_intake", "black_trim", "nose", [(0.571, 0.215), (0.776, 0.235), (0.740, 0.470), (0.700, 0.470)], ""),
+    ("slit", "black_trim", "nose", [(0.0, 0.535), (0.391, 0.535), (0.356, 0.575), (0.0, 0.575)], ""),
+    ("tail_panel", "black_trim", "tail", [(0.0, 0.690), (0.793, 0.700), (0.793, 0.796), (0.0, 0.800)], ""),
+    ("tail_corner", "black_trim", "side", [(-2.019, 0.700), (-1.996, 0.700), (-2.019, 0.796)], ""),
+    ("plate_recess", "black_trim", "tail", [(0.0, 0.455), (0.235, 0.455), (0.235, 0.640), (0.0, 0.640)], ""),
+    ("vents", "black_trim", "side", [(-1.886, 0.330), (-1.961, 0.505), (-2.016, 0.505), (-2.077, 0.386)], ""),
+]
+# Openings that really are deeper: blades, intercooler and a dark sheet 105 mm behind the skin, seen at a slant at the corner.
+DEPTHS = {"intake": 0.112, "side_intake": 0.127, "slit": 0.112}
+COWL = [(0.0, 0.800), (0.668, 0.738), (0.701, 0.620), (0.0, 0.743)]
+BLINDS = [("side", (1.725, 1.87), (0.185, 0.51))]  # the far panel seen from behind through the front intakes

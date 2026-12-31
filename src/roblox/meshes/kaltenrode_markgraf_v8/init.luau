@@ -100,8 +100,8 @@ return {
 			name = "trim",
 			material = "black_trim",
 			pivot = { x = 0, y = 0, z = 0 },
-			vertices = 4080,
-			triangles = 2908,
+			vertices = 4410,
+			triangles = 3222,
 			chunks = { "trim_1" },
 		},
 		{

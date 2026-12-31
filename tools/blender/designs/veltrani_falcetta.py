@@ -151,6 +151,7 @@ LINES = {
 OVERLAYS = ("sill", "handle", "badge", "plate_front", "plate_rear", "cutout")  # on the skin, nothing is cut out below; the cut-out is falcetta.py's
 IN_LIDS = ("glass_engine",)
 COWL = [*arc(0.490, 1.206, 1.140)[::-1], (0.540, 1.128), (0.552, 1.080), (0.505, 1.000), *arc(0.505, 1.120, 1.012)]  # overlaps bonnet and screen, both win
+BLINDS = [("tail", (0.0, 0.66), (0.73, 0.82))]  # the far panel seen from behind through the cabin and the engine bay
 ROWS = []
 # One soft surface without edges. Rows along the shoulder all the same, else its highlight ripples in the game: wing crest, door, haunch
 FOLDS = [

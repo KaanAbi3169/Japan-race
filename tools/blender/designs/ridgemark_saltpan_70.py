@@ -127,6 +127,15 @@ FEATURES = [
 ]
 MIRROR = (1.005, 0.520, 1.045, (0.090, 0.055, 0.075))
 EXHAUST = [(-0.62, 0.342, 0.046), (0.62, 0.342, 0.046)]
+# Pipes between the engine and the tails, LOD0 only: below the floor, up through the cover behind the axle, silencer, one pipe to each tail.
+PIPES_BELOW = (
+    [
+        ([(0.12, 0.80, 0.168), (0.12, -1.72, 0.182), (0.12, -1.86, 0.225), (0.12, -2.00, 0.330)], 0.036),
+        ([(-0.20, -2.08, 0.340), (-0.50, -2.12, 0.345), (-0.62, -2.19, 0.352), (-0.62, -2.275, 0.375)], 0.036),
+        ([(0.20, -2.08, 0.340), (0.50, -2.12, 0.345), (0.62, -2.19, 0.352), (0.62, -2.275, 0.375)], 0.036),
+    ],
+    ((0.50, 0.26, 0.13), (0.0, -2.08, 0.345)),
+)
 WHEEL = {"rim": 0.665, "spokes": 5, "width": (0.40, 0.33), "pair": 0.0, "reach": (0.25, 0.86), "nuts": 6, "rings": (0.90, 0.95)}
 DRIVER = {"x": 0.390, "hip": (-0.340, 0.390), "eye": (-0.460, 1.095), "pedal": (0.600, 0.250), "steering_wheel": (0.070, 0.800)}
 COLORS = [("Dry Lake Ochre", "#B9772E"), ("Barn Blue", "#2E4A66"), ("Primer Black", "#25272A")]
@@ -135,6 +144,7 @@ PIVOTS = {"door_R": (0.885, 0.670, 0.60), "hood": (0, 0.735, 0.995), "trunk": (0
 
 # --- modelling data, read by exterior.py, details.py, cabin.py and saltpan.py ---------------------------------------------------
 SEAL, FRIT = 0.010, 0.024  # m, rubber around the side windows, printed border of the screens
+FRIT_UNDER = 0.012  # m the border goes on below the sheet at LOD1 and LOD2
 EXTRA = "saltpan"  # lamp boxes, bar in the gap, tow hooks
 # The door line stops at the belt; these points close it around the window.
 DOOR_TOPS = {"door_R": [(-0.690, 1.334, 0.02), (0.180, 1.322, 0.06), (0.525, 1.056, 0.03), (0.590, 0.985, 0.04)]}
@@ -147,6 +157,7 @@ LINES = {
 }
 OVERLAYS = ("handle", "plate_front", "plate_rear")  # on the skin, nothing is cut out below
 COWL = [(0.0, 0.764), (0.787, 0.764), (0.787, 0.720), (0.690, 0.594), (0.600, 0.600), (0.0, 0.606)]  # overlaps bonnet and screen, both win
+BLINDS = [("side", (1.83, 2.14), (0.25, 0.84)), ("side", (-2.38, -2.24), (0.30, 0.40))]  # the far panel seen from behind through grille, lamps and tow eyes
 _h = np.linspace(2.20, 0.80, 30)
 # lines that become mesh edges: view, points, offsets (up in the side view, outwards in the top view)
 ROWS = [

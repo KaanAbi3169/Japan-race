@@ -1,13 +1,17 @@
 """Body panels, glass, lamps and trim of the Yoiyami RS, all cut from the skin defined in designs/tsurugane_yoiyami_rs."""
 
+from types import SimpleNamespace
+
 import numpy as np
 
-from exterior import path, poly
+import designs.tsurugane_yoiyami_rs as design
+from exterior import INNER, path, poly
 from carkit.mesh import Quality, TiltDomain, join, lathe, loft, panel, plate, rbox, resample, tube, unit
 from designs.tsurugane_yoiyami_rs import ARCH_R, ARCH_Z, AXLE, BELT_W, SKIN, STROKE_A, STROKE_B, dome_x, screen_y
 
 FRONT_C = SKIN.front + SKIN.R * np.pi / 2 + SKIN.cx  # unrolled position of the centre line, nose
 REAR_C = SKIN.rear - SKIN.R * np.pi / 2 - SKIN.cx
+CAR = SimpleNamespace(d=design, skin=SKIN)  # what the shared liners, flanks and covers ask for
 HOOD = TiltDomain(SKIN, 0.55)
 LID = TiltDomain(SKIN, -0.70)
 
@@ -34,10 +38,15 @@ def top(points, step=0.01):
     return SKIN.top(q[:, 0], q[:, 1])
 
 
+ARCH_FOOT = 0.322  # m: the last 3 cm of the lip run straight down, else a hanging wheel touches the lower corners
+
+
 def arch(wy, a0, a1, r=ARCH_R):
     """Arch lip between two angles (degrees, 0 = forward, 90 = up)."""
     a = np.radians(np.linspace(a0, a1, 40))
-    return SKIN.side(wy + r * np.cos(a), ARCH_Z + r * np.sin(a))
+    along = r * np.cos(a)
+    along = np.where(np.sin(a) < 0, np.sign(along) * np.maximum(np.abs(along), ARCH_FOOT), along)
+    return SKIN.side(wy + along, ARCH_Z + r * np.sin(a))
 
 
 def smooth(points, n=60):
@@ -78,7 +87,7 @@ def build_lines():
     k["arch_f_rear"] = arch(AXLE, BUMPER_F_A, 209.2)
     k["arch_r_front"] = arch(-AXLE, -29.2, BUMPER_R_A)
     k["arch_r_rear"] = arch(-AXLE, 209.2, BUMPER_R_A)
-    k["sill"] = side([(AXLE - 0.3073, SILL_Z), (-AXLE + 0.3073, SILL_Z)])
+    k["sill"] = side([(AXLE - ARCH_FOOT, SILL_Z), (-AXLE + ARCH_FOOT, SILL_Z)])
     k["lamp_low"] = ring([L_IN_LO, (2.10, 0.592), L_OUT_LO])
     k["lamp_in"] = ring([L_IN_LO, L_IN_HI])
     k["lamp_hi_in"] = ring([L_IN_HI, L_SPLIT])
@@ -172,7 +181,13 @@ def body_shell(k, h, trim=False):
             y, z = wy + r * np.cos(a), ARCH_Z + r * np.sin(a)
             ok = (z > SILL_Z + 0.02) & (z < 0.76)
             lines.append(SKIN.side(y[ok], z[ok]))
-    return panel(SKIN, [outer, door], h, lines, body_uv=uv, flange=0.022, max_error=MAX_ERROR)
+    if not Quality.far:
+        return panel(SKIN, [outer, door], h, lines, body_uv=uv, flange=0.022, max_error=MAX_ERROR)
+    Quality.far = False  # the distant model has no rows of edges but this one, else the corner of the tail is cut off by 9 cm
+    try:
+        return panel(SKIN, [outer, door], h, quarter_lip()[2:3], body_uv=uv, flange=0.022)
+    finally:
+        Quality.far = True
 
 
 def quarter_lip():
@@ -229,7 +244,7 @@ def shoulder_rows():
     rows = turn_rows(t, low, crest, 4 if fine else 3)
     rows.append(SKIN.lift(np.stack([t, crest], 1)))
     m = t < -1.10
-    return rows + turn_rows(t[m], crest[m], crest[m] + 0.11, 5 if fine else 3)
+    return rows + turn_rows(t[m], crest[m], crest[m] + 0.11, 5 if fine else 4)
 
 
 def wing_rows(k):
@@ -365,9 +380,15 @@ def glazing(k, h):
     edge = 0.010 if Quality.rolled_edges else 0.0
     rim = "gap" if Quality.rolled_edges else "open"
     belt_line, window = [(k["dlo_rear_belt"], "gap")], [(k["dlo"], rim)]
-    surround = panel(SKIN, [[*belt_line, *window, *gap(rev(k["door_belt"]))], [(dl, rim)], [(ql, rim)]], h, offset=-0.003, flange=0.008 if Quality.rolled_edges else 0.014)
+    q_front = np.linspace(0.60, 0.25, 12)  # along the middle of the corner at the mirror, where the skin turns from the shoulder into the pillar
+    corner = [SKIN.side(q_front, np.interp(q_front, [0.235, 0.485, 0.62], [1.062, 0.922, 0.881]))]
+    surround = panel(SKIN, [[*belt_line, *window, *gap(rev(k["door_belt"]))], [(dl, rim)], [(ql, rim)]], h, corner, offset=-0.003, flange=0.008 if Quality.rolled_edges else 0.014)
+    inner_h = h / 1.3 * INNER  # second sheets that only the cabin sees, else rubber and printed borders are see-through from there
+    if not Quality.far:
+        lines = [(k["dlo_rear_belt"], "open"), (k["dlo"], "open"), (rev(k["door_belt"]), "open")]
+        surround = join([surround, panel(SKIN, [lines, [(dl, "open")], [(ql, "open")]], inner_h, offset=-0.0125, flange=0.0, gap=-0.008).flip()])
     door_glass = panel(SKIN, [gap(dl)], h * 1.5, offset=-0.008, flange=0.003, gap=-0.003)
-    quarter = panel(SKIN, [gap(ql)], h * 1.5, offset=-0.008, flange=0.003, gap=-0.003)
+    quarter = panel(SKIN, [gap(ql)], h * 1.5, offset=-0.008, flange=0.003, gap=-0.012 if Quality.far else -0.003)
     out = {"surround": surround, "door": door_glass, "quarter": quarter}
     for name, tilt, a, sides, b, c in (
         ("screen", 0.55, k["ws_base"], k["ws_side"], k["ws_top"], 0.034),
@@ -391,7 +412,10 @@ def glazing(k, h):
         out[name] = panel(SKIN, [inner], h * 1.5, [], dom, gap=-0.002, flange=0.0, offset=-0.004).both()
         base = "gap" if name == "screen" else rim
         frame = [(a, base), (sides, rim), (b, rim), sym(b[-1], b3[-1]), (rev(b3), "raw"), (rev(s3), "raw"), (rev(a3), "raw"), sym(a3[0], a[0])]
-        out[name + "_border"] = panel(SKIN, [frame], h, [], dom, offset=-0.003, flange=0.010 if base == "gap" else edge).both()
+        border = [panel(SKIN, [frame], h, [], dom, offset=-0.003, flange=0.010 if base == "gap" else edge, gap=0.0028 if Quality.rolled_edges else 0.0012)]
+        if not Quality.far:
+            border.append(panel(SKIN, [[(p, "sym" if kind == "sym" else "raw") for p, kind in frame]], inner_h, [], dom, offset=-0.009, flange=0.0).flip())
+        out[name + "_border"] = join(border).both()
     return out
 
 
@@ -401,7 +425,16 @@ def cowl(k, h):
         *gap(rev(k["hood_rear"]), np.array([k["hood_side"][-1], k["ws_side"][0]]), rev(k["ws_base"])),
         sym(k["ws_base"][0], k["hood_rear"][-1]),
     ]
-    return panel(SKIN, [outer], h, [], TiltDomain(SKIN, 0.2), offset=-0.010, flange=0.012).both()
+    return panel(SKIN, [outer], h, [], TiltDomain(SKIN, 0.2), offset=-0.010, flange=0.0, gap=-0.010).both()  # reaches under bonnet and glass
+
+
+def rear_scuttle(k, h):
+    """The same between rear window and boot lid, almost flush."""
+    outer = [
+        *gap(rev(k["lid_front"]), np.array([k["lid_front"][0], k["bl_base"][0]]), k["bl_base"]),
+        sym(k["bl_base"][-1], k["lid_front"][-1]),
+    ]
+    return panel(SKIN, [outer], h, [], TiltDomain(SKIN, -0.4), offset=-0.0055, flange=0.0, gap=-0.012).both()
 
 
 def ring_panel(points, h, offset, flange=0.004, kind="gap", mirror=True, gap_=0.0):
@@ -450,7 +483,7 @@ def exterior(h=0.032):
     add("door_R", "paint", d)
     add("door_L", "paint", d.mirror())
     add("hood", "paint", hood(k, h * 1.1))
-    add("trunk", "paint", lid(k, h if Quality.far else min(h, 0.045)))
+    add("trunk", "paint", lid(k, h * 0.6 if Quality.far else min(h, 0.045)))
     add("bumper_front", "paint", bumper_front(k, h))
     add("bumper_rear", "paint", bumper_rear(k, h))
     g = glazing(k, h * 1.3)
@@ -459,7 +492,7 @@ def exterior(h=0.032):
     add("glass_door_R", "glass", g["door"])
     add("glass_door_L", "glass", g["door"].mirror())
     add("glass_quarter", "glass", g["quarter"].both())
-    add("body_trim", "black_trim", g["surround"].both(), g["screen_border"], g["rear_border"], cowl(k, h * 1.3))
+    add("body_trim", "black_trim", g["surround"].both(), g["screen_border"], g["rear_border"], cowl(k, h * 1.3), rear_scuttle(k, h * 1.3))
     lamp = [*gap(rev(k["lamp_in"]), k["lamp_low"], rev(k["lamp_out"]), rev(k["lamp_hi_out"]), rev(k["lamp_hi_in"]))]
     add("headlight_glass", "glass", panel(SKIN, [lamp], h, offset=-0.002, flange=0.004, gap=0.0025).both())
     add("headlight_housing", "black_trim", panel(SKIN, [lamp], h, offset=-0.075, flange=0, gap=0.002).both())

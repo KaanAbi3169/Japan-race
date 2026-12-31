@@ -32,8 +32,8 @@
    "level": 0,
    "file": "assets/exported/kobune_tomari_LOD0.glb",
    "parts": 75,
-   "triangles": 74906,
-   "vertices": 59381,
+   "triangles": 75488,
+   "vertices": 59960,
    "largest_part_triangles": 12586,
    "body_dimensions_m": {
     "length": 3.6812,
@@ -50,8 +50,8 @@
    "level": 1,
    "file": "assets/exported/kobune_tomari_LOD1.glb",
    "parts": 34,
-   "triangles": 23286,
-   "vertices": 21459,
+   "triangles": 23584,
+   "vertices": 21757,
    "largest_part_triangles": 4580,
    "body_dimensions_m": {
     "length": 3.6798,
@@ -87,10 +87,10 @@
   "lod": 1,
   "modules": "src/roblox/meshes/kobune_tomari",
   "parts": 25,
-  "stored_triangles": 20238,
-  "stored_vertices": 18384,
-  "drawn_triangles_four_wheels": 23286,
-  "base64_characters": 480588,
+  "stored_triangles": 20536,
+  "stored_vertices": 18682,
+  "drawn_triangles_four_wheels": 23584,
+  "base64_characters": 488136,
   "note": "wheel_tire, wheel_rim and wheel_disc are one shared right-hand wheel around its hub; the loader places it at every corner"
  },
  "wheel_positions": {
@@ -579,8 +579,8 @@
   ]
  },
  "sha256": {
-  "assets/exported/kobune_tomari_LOD0.glb": "e197f9d19b6a229b4130b41c4980b61656b45561a1000771d9eed60543d74712",
-  "assets/exported/kobune_tomari_LOD1.glb": "7f62b3a42fc972f4a9b95dd4e69d0c3ec65622892682d429e416b6060d213226",
+  "assets/exported/kobune_tomari_LOD0.glb": "4a5af1d94ae56779db55e295cdbdd13dcffef5eabae25c604785de97663e8d97",
+  "assets/exported/kobune_tomari_LOD1.glb": "7b74cf04ed9889751132e86d1675db7f3d9cfe871f2ff5a96c0aa2eb2211d604",
   "assets/exported/kobune_tomari_LOD2.glb": "875c7a6ab6628baec9f5fe7009e8375952f9af08c4c1ea899a4a393f6d9dac1e",
   "src/roblox/meshes/kobune_tomari/body_1.luau": "4de258ccb443338c38224ccfe57f7930a264cd055b144797970c4c021ee86ce7",
   "src/roblox/meshes/kobune_tomari/bumper_front_1.luau": "22a4469a4e9b3fd8e6cfbd340f83d17d9caa1bacf76612b7387bb01a1327a98f",
@@ -594,7 +594,7 @@
   "src/roblox/meshes/kobune_tomari/door_R_1.luau": "59e527c3cd459b987612bc79cdbd2831728054b90cd403d0cafd140d27485c01",
   "src/roblox/meshes/kobune_tomari/glass_1.luau": "5eb3d769f31e5632b5ec16b12d1dcf73d8a266f7dfa55748e3c614351a5fbe77",
   "src/roblox/meshes/kobune_tomari/hood_1.luau": "5623064f464be766b0168c49eebca5e8bc91e01ad37b2b70f9e7a610b5310df9",
-  "src/roblox/meshes/kobune_tomari/init.luau": "af794a7ee944a40d5d72ce9e9d071d2c073e8bffa0a9fd52b894a3e6f46d88b4",
+  "src/roblox/meshes/kobune_tomari/init.luau": "ec394c4421ad63e8c87a76000f77f8f45ce5e2d146f199e78f53f65ea56dcb38",
   "src/roblox/meshes/kobune_tomari/interior_1.luau": "9cae54f798cda7bbe5ce0907a0407df7d97a1a4c9aca2e5c79c6d317e19dec8d",
   "src/roblox/meshes/kobune_tomari/interior_accent_1.luau": "42338137dea6ae4f41a045aa56791ddc27e75e9bf375150bf43b16b6af7ce636",
   "src/roblox/meshes/kobune_tomari/light_front_1.luau": "6258cd17ac5ff3435bd1954a0631278cef2d8d05897001db42af5bd42907f8e9",
@@ -603,10 +603,10 @@
   "src/roblox/meshes/kobune_tomari/plates_1.luau": "53ef8931dd080237cf37a7bf290db4e3aefbec8b174ac45a7d4fdb344839904d",
   "src/roblox/meshes/kobune_tomari/seats_1.luau": "f8928eaf2401671e77698463495b1f597455eba08047f2d12ac97f06ae24a201",
   "src/roblox/meshes/kobune_tomari/steering_wheel_1.luau": "52fc8f2eee2119c979adf787a287dba2bd1899e37cac31b9adc8aa4436c61dab",
-  "src/roblox/meshes/kobune_tomari/trim_1.luau": "d6d066766b7ccee3fcf39a407385c8a8b4370d7e3239f500c848a1adafc885f1",
+  "src/roblox/meshes/kobune_tomari/trim_1.luau": "884b678dedef895a4c0d5a4f5f31d274d19f19017d3376b127a8d09909bfc1a5",
   "src/roblox/meshes/kobune_tomari/trunk_1.luau": "f70ac4e0a7ac9e69db9b7034f13f3603cd032f2b63ad3f199e99b51e9468598d",
   "src/roblox/meshes/kobune_tomari/wheel_disc_1.luau": "efe2448ca77793a37d9cfd3269ebeced4d2c2f4465696febf395be057478c6e4",
-  "src/roblox/meshes/kobune_tomari/wheel_rim_1.luau": "c8d3898d90d737da7424f7a9fcaf58924d54b151adb645b4abcf78d17df5ffb4",
+  "src/roblox/meshes/kobune_tomari/wheel_rim_1.luau": "3874d91789db4f4d36cd161f3773682959d1f934034e43b6cc414cbf07f9e886",
   "src/roblox/meshes/kobune_tomari/wheel_tire_1.luau": "69356ef8069127d56f329553d574a22d17cc7896a4d8fdcecb1c0bb1ab3b067b"
  }
 }

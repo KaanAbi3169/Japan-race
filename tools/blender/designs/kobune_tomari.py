@@ -141,6 +141,7 @@ HATCHES = ("trunk",)
 ROOF_PANEL = (0.440, 0.420, -1.480)  # y, half width, y of the middle of the roof, cut in the plan view
 OVERLAYS = ("waterline", "handle", "badge", "plate_front", "plate_rear")  # on the skin, nothing is cut out below
 COWL = [(0.0, 1.158), (0.662, 1.158), (0.662, 1.120), (0.592, 0.940), (0.500, 0.985), (0.0, 1.034)]  # overlaps bonnet and screen, both win
+BLINDS = [("side", (-1.30, -0.76), (0.64, 0.84), 0.010)]  # the far panel seen from behind through the windscreen, beside the rear seat
 _w = np.linspace(0.93, -0.88, 50)
 # lines that become mesh edges: view, points, offsets (up in the side view, outwards in the top view)
 ROWS = [

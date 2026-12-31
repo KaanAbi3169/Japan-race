@@ -107,10 +107,12 @@ def holed_disc(profile, outer, holes, ring, size, seg):
     return join(parts)
 
 
-def barrel(rim, half, seg):
-    """Lip and inside of the rim, seen from outside."""
+def barrel(rim, half, seg, through):
+    """Lip and inside of the rim, seen from outside. through: down to the inner edge, for spokes one looks between; else the far side of the tire, which
+    is turned away there, shows the road."""
     if not Quality.rolled_edges:
-        return [lathe([(half + 0.001, rim), (half - 0.004, rim - 0.009), (half * 0.42, rim - 0.013)], 44, "x", 50)]
+        end = (-half * 0.9, rim - 0.018) if through else (half * 0.42, rim - 0.013)
+        return [lathe([(half + 0.001, rim), (half - 0.004, rim - 0.009), end], 44, "x", 50)]
     lip = [(half - 0.004, rim + 0.0015), (half + 0.001, rim), (half + 0.001, rim - 0.005), (half - 0.006, rim - 0.010), (half - 0.022, rim - 0.016), (-half * 0.9, rim - 0.022)]
     out = [lathe(lip, seg, "x", 45)]
     if Quality.rolled_edges:
@@ -125,13 +127,13 @@ def nuts(count, radius, x, size=0.0085):
     return out
 
 
-def wheel(tire_size, w, seg=48):
-    """(tire, rim, disc or None) around the hub, outside at +x. w: WHEEL of the design, lengths as shares of the rim radius."""
+def wheel(tire_size, w, seg=48, through=False):
+    """(tire, rim, disc or None) around the hub, outside at +x. w: WHEEL of the design, lengths as shares of the rim radius. through: see barrel."""
     radius, width = tire_size
     half = width * 0.42
     rim = w["rim"] * radius
     share = np.array(w.get("rings", ()))
-    parts = barrel(rim, half, seg)
+    parts = barrel(rim, half, seg, through and bool(w.get("spokes")) and not Quality.far)
     outer = rim - 0.012
     if w.get("spokes"):
         parts += arms(w, rim, half)
@@ -513,14 +515,16 @@ def wheel_wells(c, seg=22):
     return join(out).both()
 
 
-def trays(d):
-    """Covers below nose and tail, up to the folded lower edge of the body, and a floor between the wheels."""
+def trays(d, ends=(1, -1)):
+    """Covers below nose (1) and tail (-1), up to the folded lower edge of the body, and a floor between the wheels."""
     out, u = [], np.array(sorted(d.UNDER))
     inner = min(d.TRACK_F / 2 - d.TIRE_FRONT[1] / 2 - 0.14, d.TRACK_R / 2 - d.TIRE_REAR[1] / 2 - 0.05)
     inner = getattr(d, "TRAY", inner)  # narrower where the front wheels turn far under the car
     low = min(u[:, 1])
     out.append(rbox((2 * inner, 2 * d.AXLE + 0.20, 0.016), (0, 0, low), 0.004))
     for s, arch, view in ((1, d.ARCH_FRONT, d.SKIN.nose), (-1, d.ARCH_REAR, d.SKIN.tail)):
+        if s not in ends:
+            continue
         start = s * (d.AXLE + arch[1] + 0.012)
         z = lambda y: np.interp(y, u[:, 0], u[:, 1]) + 0.022  # not to be seen below the edge of the bumper
         across = np.array([-1.0, 0.0, 1.0])
@@ -541,12 +545,29 @@ def trays(d):
     return out
 
 
+def blinds(d):
+    """Black sheets close behind the skin, facing into the car: where one looks through an opening of the design at the far panel from behind, which the
+    game leaves out. BLINDS of the design: (view of the skin, (from, to) along its first axis, (from, to) along its second[, m below the skin]), right half."""
+    out = []
+    for view, a, b, *deep in getattr(d, "BLINDS", ()):
+        rows = []
+        for u in np.linspace(*a, max(3, int(np.ceil(np.ptp(a) / 0.11)) if deep else 0)):
+            p = getattr(d.SKIN, view)(np.full(3, u), np.linspace(*b, 3))
+            rows.append(p - d.SKIN.normal(p) * (deep[0] if deep else 0.016))
+        m = loft(rows, False, False, 40)
+        m = m if np.sum(m.n * d.SKIN.normal(m.v)) < 0 else m.flip()
+        out.append(m.both())
+    return out
+
+
 def underbody(d):
     """Closed floor, exhaust pipe, axles: (black, metal)."""
     z = min(q[1] for q in d.UNDER) - 0.012
     half = d.HALF_WIDTH(0.0) if hasattr(d, "HALF_WIDTH") else d.WIDTH / 2
     a = d.AXLE
     black = [rbox((2 * half - 0.10, 2 * a - 2 * (d.ARCH_FRONT or (0, d.TIRE_FRONT[0] + 0.05))[1] - 0.02, 0.016), (0, 0, z + 0.010), 0.004), *trays(d)]
+    if not Quality.far:
+        black += blinds(d)
     if d.ARCH_FRONT:  # from the floor to the folded lower edge of the sills
         u = np.array(sorted(d.UNDER))
         y = np.linspace(-a + d.ARCH_REAR[1] + 0.012, a - d.ARCH_FRONT[1] - 0.012, 5 if Quality.far else 9)
@@ -560,7 +581,10 @@ def underbody(d):
         for s in (-1, 1):
             foot, head = getattr(d, "STRUTS", (0.05, 0.09))
             metal.append(tube([(s * (x - foot), sign * a, size[0]), (s * (x - head), sign * a, 0.66)], 0.028, 8))
-    if d.EXHAUST:
+    if hasattr(d, "PIPES_BELOW"):  # [(points, radius)] and one silencer (size, middle)
+        lines, silencer = d.PIPES_BELOW
+        metal += [*(tube(p, r, 8) for p, r in lines), rbox(*silencer, 0.03)]
+    elif d.EXHAUST:
         x, h, r = d.EXHAUST[0]
         metal.append(tube([(0.12, 0.8, z), (0.12, -a, z + 0.02), (x, d.TAIL + 0.45, h), (x, d.TAIL + 0.20, h + 0.01)], r, 8))
         metal.append(rbox((0.24, 0.46, 0.10), (x * 0.8, d.TAIL + 0.52, h + 0.04), 0.03))

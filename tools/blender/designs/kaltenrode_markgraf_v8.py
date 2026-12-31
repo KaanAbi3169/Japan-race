@@ -109,6 +109,7 @@ PIVOTS = {"door_R": (0.880, 0.955, 0.60), "door_rear_R": (0.880, -0.340, 0.60), 
 
 # --- modelling data, read by exterior.py, details.py and cabin.py ------------------------------------------------------------
 SEAL, FRIT = 0.010, 0.024  # m, rubber around the side windows, printed border of the screens
+FRIT_INSIDE = 0.015  # m the border goes on below the sheet as seen from the cabin: covers the ends of the strip below the windscreen
 # The door lines stop at the belt; these points close them around the windows. The fixed window stays in the body.
 DOOR_TOPS = {
     "door_R": [(-0.340, 1.411, 0.01), (0.378, 1.373, 0.14), (0.880, 1.046, 0.03), (0.912, 0.985, 0.04)],
@@ -129,6 +130,7 @@ LINES = {
 }
 OVERLAYS = ("sill", "vent_front", "badge", "plate_front", "plate_rear")  # on the skin, nothing is cut out below
 COWL = [(0.0, 1.082), (0.752, 1.082), (0.752, 1.040), (0.680, 0.840), (0.600, 0.880), (0.300, 0.932), (0.0, 0.954)]  # overlaps bonnet and screen, both win
+BLINDS = [("side", (2.10, 2.26), (0.68, 0.87))]  # the far panel seen from behind through the headlamps
 _y = np.linspace(1.22, -2.34, 40)
 _h = np.linspace(2.18, 1.12, 24)
 # lines that become mesh edges: view, points, offsets (up in the side view, outwards in the top view)

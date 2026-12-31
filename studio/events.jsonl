@@ -164,3 +164,8 @@
 {"time": "2026-12-31T12:59:45Z", "agent": "blender-automation-engineer", "roles": ["RJ-029"], "task": "T-04-11", "event": "handed_over", "note": "review findings of the Isoshigi fixed"}
 {"time": "2026-12-31T12:59:45Z", "agent": "asset-topology-inspector", "roles": ["RJ-087"], "task": "T-04-11", "event": "reviewed", "note": "Isoshigi and Falcetta repair accepted; all six bodies built"}
 {"time": "2026-12-31T18:23:09Z", "agent": "main-session", "roles": ["RJ-005"], "task": "T-00-02", "event": "progress", "note": "usage measured; model tiers per role, waits of at most 4 minutes, ship.py start/check/land, skill feature"}
+{"time": "2026-12-31T13:00:46Z", "agent": "blender-automation-engineer", "roles": ["RJ-029"], "task": "T-04-11", "event": "started", "note": "repair of the Yoiyami, window rubber seen from inside, small faults of the Saltpan"}
+{"time": "2026-12-31T15:27:18Z", "agent": "blender-automation-engineer", "roles": ["RJ-029"], "task": "T-04-11", "event": "handed_over", "note": "Yoiyami repaired, all exemption lists removed, window rubber closed from inside"}
+{"time": "2026-12-31T15:27:18Z", "agent": "asset-topology-inspector", "roles": ["RJ-087"], "task": "T-04-11", "event": "rejected", "note": "front intake of the Yoiyami lost its floor, the validator misses it"}
+{"time": "2026-12-31T18:40:20Z", "agent": "blender-automation-engineer", "roles": ["RJ-029"], "task": "T-04-11", "event": "handed_over", "note": "intake floor of the Yoiyami back, new check from outside with back faces culled, faults it found on other cars fixed"}
+{"time": "2026-12-31T19:06:23Z", "agent": "asset-topology-inspector", "roles": ["RJ-087"], "task": "T-04-11", "event": "reviewed", "note": "Yoiyami repair and the view from outside accepted"}

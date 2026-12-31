@@ -46,8 +46,8 @@ LOD2 is not used by the loader yet. The loader draws the whole car at LOD1 at ev
 7. `car.py` sets materials, pivots, levels of detail and the merge rules for the runtime parts. LOD1 and LOD2 are generated with coarser
    settings, not decimated.
 
-The hero was modelled by hand before this existed. Its shapes live in `yoiyami/` and are reached through `SPECIAL` in its design file. Its chunk
-modules are byte for byte the ones from before the generator was shared.
+The hero was modelled by hand before this existed. Its shapes live in `yoiyami/` and are reached through `SPECIAL` in its design file. Flanks, covers
+and numbers of the liners come from the shared modules, through `CAR` in `yoiyami/exterior.py`.
 
 Modelling frame: x right, y forward, z up. The export converts to the contract frame (x right, y up, -z forward).
 
@@ -80,6 +80,10 @@ Read this section, the design sheet of the car and `designs/kobune_hiyori_1600.p
 | `CABIN` | belt and floor height, dashboard shelf, instrument box, dials, steering wheel, seats, bench (leave out for two-seaters), tunnel, gear lever. `dash`, `seats`, `cards` choose from `cabin_styles.py`, `rear_seats` replaces the bench by two seats. Without a bench `back` is the y where floor and tunnel end, `visors` the place and width of the sun visors; `wheel.flat` cuts the steering wheel below the hub |
 | `LINED` | y where the lining of the roof ends at the tail; without it the lining stops behind the seats |
 | `BLACK_DEPTH` | how deep the hole check lets a black opening be, 0.035 m without it. Only for a depth the sheet asks for (Saltpan: front gap 6 cm) |
+| `DEPTHS` | `{name: depth}`: openings of `FEATURES` whose black trim and dark metal lie deeper than 35 mm (hero: intakes and slit, 11 to 13 cm) |
+| `FRIT_UNDER` | how far the printed border goes on below the sheet at LOD1, none without it. Where the coarse border cuts the corner of the opening (Saltpan 12 mm). `FRIT_INSIDE`: the same for its side towards the cabin, all levels (Markgraf 15 mm) |
+| `PIPES_BELOW` | pipes and silencer below the car, LOD0 only, if the shared pipe would miss the tails: `([(points, radius), ...], (size, middle))` |
+| `BLINDS` | black sheets 16 mm behind the skin that face into the car, LOD0 and LOD1: `(view, (from, to), (from, to)[, m below the skin])`. For panels seen from behind through a grille, a lamp or the windows on the other side |
 | `EDGE_ROOM` | room between the drawn tire and the edge of its opening at full bump, 0.003 m without it. More where the sheet leans and its fold hangs into the opening (Falcetta, wing crests) |
 | `TRAY`, `STRUTS` | half width of the covers beside the front wheels; how far foot and head of the suspension struts stand inside the hub. For cars whose wheels touch them at full lock |
 | `LINER_FOOT` | lower edge of the inner wall of a wheel well, 0.25 m without it. For a car without a frame beside the wheel the floor cover, else one sees up into the body |
@@ -138,6 +142,10 @@ Read this section, the design sheet of the car and `designs/kobune_hiyori_1600.p
 * The cabin is closed by single sheets that only exist towards the eye: `flank` (side of the foot well, posts behind the door edges), `rear_wall`, `parcel_shelf`,
   sills and wings of the bulkhead in `cabin.shell`. They end `EDGE` (8 mm) inside the skin. Numbers come from the skin and `CABIN`, nothing to set per car.
   A shelf or trim over a place where the shoulder drops (Hiyori, y -1.18 to -1.36) needs a row every 3 to 4 cm, else it cuts through the sheet.
+* **Rubber and printed borders** have a second sheet towards the cabin (`INNER`), 11 and 6 mm behind the outer one. It overlaps the edges by 4 mm: the coarse outlines
+  of both do not agree better than that at LOD1. Its mesh is twice as coarse; it costs about 150 to 280 triangles per car at LOD1 and 340 to 570 at LOD0.
+* A wheel at full droop reaches further out at the height of the sill than at rest. The lower corners of an opening have to stand 32 cm from the middle of a 316 mm tire (`ARCH_FOOT`).
+* Faces of small parts that stand on something are never seen: `shown` in `yoiyami/details.py` drops them, about 400 triangles at LOD1.
 * A liner is widest at the height of the wheel's middle and draws back below. Floors and sills reach under it by `liner_foot`.
 * The lining keeps every triangle that reaches above belt and shelf. The old rule (lowest corner within 5 cm of the belt) left teeth with daylight between
   them, and any new row in `ROWS` or `FOLDS` moved the teeth.
@@ -167,6 +175,7 @@ The inner wall of a front liner leaves room for 40 degrees of lock, the largest 
 the lift: the tires of the Tomari touch nothing (at LOD1, with its coarser liner, the rear ones graze the liner at full bump). Those of the Markgraf touch only the hidden suspension struts (`chassis_metal`, LOD0 only) at full lock.
 Saltpan and Falcetta touch nothing, at both levels, at rest, over the whole lock, at full bump and at full droop. Smallest gaps: Saltpan 4 mm (wheel opening at full bump) and 10 mm (struts,
 lock and droop); Falcetta 3 mm (front opening at full bump) and 7 mm (lower corner of the rear bumper at full droop).
+Hero, LOD0 and LOD1: the tires touch nothing at rest, over the whole lock up to the 42.5 degrees of the inner wheel, at the drawn bump and hanging down by 100 mm.
 Those of the Hiyori touch the top of the liners at full bump, front and rear, and there the foot of the rear side trim. `drawn_lift()` only looks at what is
 visible from outside, the edge of the opening and the painted sheet.
 
@@ -192,12 +201,12 @@ upright to caliper 8.9 mm, to the rim 21.5 and 18.9 mm.
 
 | Car | LOD0 | LOD1 drawn | LOD1 stored | LOD2 | Modules |
 |---|---|---|---|---|---|
-| Tsurugane Yoiyami RS | 88 607 | 31 514 | 26 894 | 6 856 | 619 KiB |
-| Kobune Hiyori 1600 | 78 908 | 26 878 | 23 590 | 7 160 | 518 KiB |
-| Kobune Tomari 1.2 | 74 906 | 23 286 | 20 238 | 6 442 | 474 KiB |
-| Kaltenrode Markgraf V8 | 78 475 | 25 843 | 23 367 | 7 820 | 563 KiB |
-| Ridgemark Saltpan 7.0 | 85 408 | 30 322 | 28 122 | 7 064 | 632 KiB |
-| Veltrani Falcetta | 78 244 | 27 223 | 25 227 | 7 145 | 590 KiB |
+| Tsurugane Yoiyami RS | 88 675 | 31 954 | 27 334 | 7 162 | 626 KiB |
+| Kobune Hiyori 1600 | 79 448 | 27 136 | 23 848 | 7 160 | 524 KiB |
+| Kobune Tomari 1.2 | 75 488 | 23 584 | 20 536 | 6 442 | 482 KiB |
+| Kaltenrode Markgraf V8 | 79 101 | 26 157 | 23 681 | 7 820 | 571 KiB |
+| Ridgemark Saltpan 7.0 | 85 904 | 30 526 | 28 326 | 7 088 | 637 KiB |
+| Veltrani Falcetta | 78 640 | 27 437 | 25 441 | 7 145 | 596 KiB |
 | Shiranami Isoshigi | 70 204 | 25 391 | 23 011 | 6 843 | 554 KiB |
 
 The validator allows 25 MB in `assets/` for one car and 60 MB for all.
@@ -231,22 +240,22 @@ have to exist and to be painted. These checks compare the mesh with the styling 
   scalloped outline. A design can set its own `SAG`; the hero needs 10.5 mm at LOD1.
 * **Holes** (all levels, both sides, `skin_rays.py`): the car is looked at from ten directions with a ray every 3 mm. Fails where the first hit lies too
   deep below the skin: cabin 12 mm, paint and black trim 8 to 10 mm (35 mm inside lamps and black openings), over a patch of about 12 x 15 mm or more,
-  so shut lines do not count. Wheel openings and the underside are left out, wheels and calipers may be seen through anything (by part name, not by material). `KNOWN_GAPS` in a design excludes boxes; the hero has seven, one of them for
-  a real flaw, a gap between rear window and boot lid through which the seats show.
+  so shut lines do not count. Wheel openings and the underside are left out, wheels and calipers may be seen through anything (by part name, not by material). `DEPTHS` allows more in a named opening.
 * **Winding** (all levels): no triangle of a painted panel faces against its normals or its neighbour.
 * **Penetration** (all levels): cabin, arch liners, engine and lamp housings stay inside the skin, 0.5 mm tolerance.
 * **Contact** (all levels and the modules): no part of the cabin stands in a tire at rest, no tail pipe of `EXHAUST` goes through a bumper or painted sheet.
-  `KNOWN_CONTACTS` in a design names exceptions as (level, part, wheels, greatest depth); only the hero has one, the plain floor of its LOD2 in the two rear
-  tires, 92 mm deep, 95 allowed. The hero has no `EXHAUST`, so its pipes are not checked.
+* **From outside** (LOD0 and the modules, `skin_rays.from_outside`): 30 eyes of players around the car, 1.1, 1.6 and 2.2 m high, back faces culled as in the game, rays every 3 mm.
+  Fails where the first sheet is turned away and the road (more than 40 rays, 3.6 cm2) or another part (110 rays, 10 cm2) shows instead, per part and picture. What lies below that
+  is printed as `NOTE`. Left out: dark parts instead of dark ones, and the cabin side of the rubber behind its own pane. **Holes** does not cull and cannot see this kind of fault.
+  Before dropping "hidden" faces (`shown`), run it: the floor below the front intakes of the Yoiyami went missing that way.
 * **From below** (all levels and the modules, `skin_rays.from_below`): rays every 3 mm, straight up and leaning 27 degrees to four sides, back faces culled. Each one that
   crosses the lower edge of the body inside its outline has to meet a surface at most 16 cm above that edge. Left out are the outer 20 mm, the wheel openings and slits up to 6 mm.
-* **From inside** (LOD0 and the modules, `skin_rays.from_inside`): six pictures around the driver's eye and around an eye on the rear seat, one ray every 0.29 degrees or less.
-  A ray that ends in nothing or on a wheel must have gone through a window. Tolerance: slits seen less than 0.7 degrees wide, and 8 rays per eye in all.
-  The rubber of the windows, a sheet that only faces outwards, is not counted, so from inside a pane looks 10 to 24 mm larger than it is.
-* `KNOWN_BELOW` and `KNOWN_INSIDE` in a design name accepted places as box and greatest number of rays. Only the hero has them, and they are flaws: it has no covers under nose
-  and tail (about 215 000 rays at LOD1, all five views together) and gaps beside the foot well, behind the doors and at the upper edge of the left door (about 860 rays at LOD1).
+* **From inside** (LOD0 and the modules, `skin_rays.from_inside`): six pictures around the driver's eye, the cockpit camera of the game (`CameraRig.luau`, closed cars) and an eye on the rear seat, one ray every 0.29 degrees or less.
+  A ray that ends in nothing or on a wheel must have gone through a window, and not through the back of rubber or printed border, window or not.
+  Tolerance: slits seen less than 0.7 degrees wide, and 8 rays per eye in all.
+* `KNOWN_GAPS`, `KNOWN_BELOW`, `KNOWN_INSIDE`, `KNOWN_WELLS` and `KNOWN_CONTACTS` in a design name accepted places as box and greatest number of rays. No car has any.
 * **Foot wells** (LOD0 and the modules, `skin_rays.foot_wells`): ten pictures from the driver's eye at the plane of the pedals, door to door, rays 0.75 mm apart, so a slit 3 mm wide
-  counts. Tolerance: 40 of these rays in all. `KNOWN_WELLS` names accepted places; only the hero has them, the gaps listed under `KNOWN_INSIDE`.
+  counts. Tolerance: 40 of these rays in all.
 * **Open cars** (`OPEN` in the design): inside the rim, and only there, one may see the parts named, to the depth given; nothing at all behind the opening is a hole as before. From the eye
   a ray may leave over the rim, not through the body. In addition no sheet may be seen from behind (`skin_rays.turned`, LOD0 and the modules): 20 directions from the
   side and above, five from below, one eye. A sheet turned away must have its other face within 35 mm behind it. Glass is left out, tolerance 16 rays (1.5 cm2) in all views.

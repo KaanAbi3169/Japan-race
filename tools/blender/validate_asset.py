@@ -264,10 +264,15 @@ def look_through(job):
     return skin_rays.from_inside(parts, materials, design, eye, level)
 
 
+def look_around(job):
+    vehicle, parts, materials = job
+    return skin_rays.from_outside(parts, materials, importlib.import_module("designs." + vehicle), everything=True)
+
+
 def check_open(vehicle, design, levels, runtime):
-    """Nothing to look through: from the road into the car (all levels), from two eyes in the cabin out of it and, finer, at the foot wells (LOD0 and
+    """Nothing to look through: from the cameras of players around the car (LOD0 and the modules), from the road into the car (all levels), from two eyes in the cabin out of it and, finer, at the foot wells (LOD0 and
     the modules). An open car shows no sheet from behind either."""
-    jobs, names, glb = [], [], {q[1]: q for q in levels if q[0] != "modules"}
+    jobs, names, around, glb = [], [], [], {q[1]: q for q in levels if q[0] != "modules"}
     for where, level, parts, materials in levels:
         if where == "modules":  # its wheels lie at the origin, the GLB of the same level has them in place
             own = {k: v for k, v in parts.items() if not k.startswith("wheel_")}
@@ -279,6 +284,7 @@ def check_open(vehicle, design, levels, runtime):
             jobs.append((vehicle, seen, materials, level, eye))
             names.append(f"{where} {name}" if eye is None else f"{where} from the eye of the {name}")
         if level < 2:
+            around.append((where, (vehicle, seen, materials)))
             jobs.append((vehicle, seen, materials, level, "wells"))
             names.append(f"{where} foot wells")
             if hasattr(design, "OPEN"):
@@ -288,6 +294,14 @@ def check_open(vehicle, design, levels, runtime):
         for name, found in zip(names, pool.map(look_through, jobs)):
             text = "; ".join(f"{n} {part} x {a[0]} to {b[0]}, y {a[1]} to {b[1]}, z {a[2]} to {b[2]}" for part, n, a, b in found[:5])
             check(not found, f"{name}: {sum(q[1] for q in found)} rays go through the car, {text}")
+        for (where, _), found in zip(around, pool.map(look_around, [job for _, job in around])):
+            for part, instead, rays, most, eye, low, high in found:
+                text = f"{where} from {eye}: {instead} shows instead of {part}, {most} rays (all pictures {rays}) x {low[0]} to {high[0]}, y {low[1]} to {high[1]}, z {low[2]} to {high[2]}"
+                small = most <= (skin_rays.ROAD if instead == "the road" else skin_rays.OTHER)
+                check(small, text)
+                if small:
+                    print("NOTE below the tolerance,", text)
+            check(True, f"{where} from outside")
 
 
 def check_skin(where, parts, design, shading, paint):

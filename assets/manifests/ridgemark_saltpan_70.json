@@ -32,8 +32,8 @@
    "level": 0,
    "file": "assets/exported/ridgemark_saltpan_70_LOD0.glb",
    "parts": 78,
-   "triangles": 85408,
-   "vertices": 64066,
+   "triangles": 85904,
+   "vertices": 64577,
    "largest_part_triangles": 17146,
    "body_dimensions_m": {
     "length": 4.8236,
@@ -50,8 +50,8 @@
    "level": 1,
    "file": "assets/exported/ridgemark_saltpan_70_LOD1.glb",
    "parts": 35,
-   "triangles": 30322,
-   "vertices": 26271,
+   "triangles": 30526,
+   "vertices": 26495,
    "largest_part_triangles": 6730,
    "body_dimensions_m": {
     "length": 4.8235,
@@ -68,8 +68,8 @@
    "level": 2,
    "file": "assets/exported/ridgemark_saltpan_70_LOD2.glb",
    "parts": 24,
-   "triangles": 7064,
-   "vertices": 5675,
+   "triangles": 7088,
+   "vertices": 5715,
    "largest_part_triangles": 2364,
    "body_dimensions_m": {
     "length": 4.8235,
@@ -87,10 +87,10 @@
   "lod": 1,
   "modules": "src/roblox/meshes/ridgemark_saltpan_70",
   "parts": 29,
-  "stored_triangles": 28122,
-  "stored_vertices": 23997,
-  "drawn_triangles_four_wheels": 30322,
-  "base64_characters": 640964,
+  "stored_triangles": 28326,
+  "stored_vertices": 24221,
+  "drawn_triangles_four_wheels": 30526,
+  "base64_characters": 646480,
   "note": "wheel_front_* and wheel_rear_* are one shared right-hand wheel per axle around its hub"
  },
  "wheel_positions": {
@@ -579,9 +579,9 @@
   ]
  },
  "sha256": {
-  "assets/exported/ridgemark_saltpan_70_LOD0.glb": "f86186bc3ffadb03218c3e1f439482cbd5331a2112115af1679800128303e913",
-  "assets/exported/ridgemark_saltpan_70_LOD1.glb": "1a87e1a56b3e7079dcbea7b5d524a694451a075e8f9ba828795f8810bafe60da",
-  "assets/exported/ridgemark_saltpan_70_LOD2.glb": "b993febd2bee363b770d761035b4c8e8774007cdf7277477f0c09273c0cdf99d",
+  "assets/exported/ridgemark_saltpan_70_LOD0.glb": "f5b4d3accdc5e6eddadbbcded89c466518ceeed0330cad355304086d5fcf992a",
+  "assets/exported/ridgemark_saltpan_70_LOD1.glb": "74e4ab856afa84f4ee31697aa90a6880e898a19b1f1c686f49428ea93b478bab",
+  "assets/exported/ridgemark_saltpan_70_LOD2.glb": "caf3931515cde500ad0cfdfaa0c2d0201d70d51fdc401835f205b124bed7221e",
   "src/roblox/meshes/ridgemark_saltpan_70/body_1.luau": "68eb4336005fce62201197ddecae1005542bac5c96f8c9df6d0215fc2ff37c25",
   "src/roblox/meshes/ridgemark_saltpan_70/bumper_front_1.luau": "897ab908f8b7de31f710cf2e8a75baf4906a5211e5cf73e32581d83c63ee0c44",
   "src/roblox/meshes/ridgemark_saltpan_70/bumper_rear_1.luau": "e4609366770ebe13cfa7b60558502a6e9ea67ae25f1ca3f9431c94dbc9482680",
@@ -594,7 +594,7 @@
   "src/roblox/meshes/ridgemark_saltpan_70/door_R_1.luau": "aa63aadf80add5c209eebb61373b88f127aaf59ac6d552644268d7041e44f869",
   "src/roblox/meshes/ridgemark_saltpan_70/glass_1.luau": "3f7b714d3acdaea50a6428c10ee22f8e2ac00cf1e5d62bb6ce8d1f06742c8029",
   "src/roblox/meshes/ridgemark_saltpan_70/hood_1.luau": "c539c4fc7c3392b6317cc8802b5064ce1235a422aa641d01a3b150a44bcbb42d",
-  "src/roblox/meshes/ridgemark_saltpan_70/init.luau": "eaa9ddf1d241527c4bf7a89272ce7d177c4a1f8eaabb0a9ce7f039d53ea145a4",
+  "src/roblox/meshes/ridgemark_saltpan_70/init.luau": "f4437cd380cdb8071b2857b628acbb1d47bdeb2e8a6488ff49cd5529ea1eaf42",
   "src/roblox/meshes/ridgemark_saltpan_70/interior_1.luau": "7c22b1bb4d9ef8b663b663fbcdad1873830e055473ccb9244e9a579ca7c4222a",
   "src/roblox/meshes/ridgemark_saltpan_70/interior_accent_1.luau": "c3edad98a936865033db73df2bc9c5a6ae97ecfeae36482951360a3893450e1e",
   "src/roblox/meshes/ridgemark_saltpan_70/light_front_1.luau": "a97bc1605c6fae3c4f991248916369d510c7efe0f6039ec2e4e27b4bb69237c5",
@@ -604,13 +604,13 @@
   "src/roblox/meshes/ridgemark_saltpan_70/plates_1.luau": "c6200b963beb4890a187f1f0eae7e36e5074744ffe3412338fa49bebb109d3aa",
   "src/roblox/meshes/ridgemark_saltpan_70/seats_1.luau": "1e13f4e693f6193013814d8e7cdbdd1c2016063bbe7ac27041c4dd20611de592",
   "src/roblox/meshes/ridgemark_saltpan_70/steering_wheel_1.luau": "dcd1fde3525ede4eccfe9917fad3e9d0bb377d2df20154b6bcc7481d0c61dabe",
-  "src/roblox/meshes/ridgemark_saltpan_70/trim_1.luau": "4c9d281788bc6e99ab0810284d6672658cf6d3867bf54df574d37ed6e070a658",
+  "src/roblox/meshes/ridgemark_saltpan_70/trim_1.luau": "1e971860c3b7c94fe399d1c37118a2a66ce71de3400af81c831c188315dce12f",
   "src/roblox/meshes/ridgemark_saltpan_70/trunk_1.luau": "1fd84f42a6eb9cbbe79624be8b7109f8a0562ba990d0c29c817bab70ead55e09",
   "src/roblox/meshes/ridgemark_saltpan_70/wheel_front_disc_1.luau": "fbf1eaf16cb3788bc306ad2f6e836f52812f27c85ff5b60efd62f80aa7568531",
-  "src/roblox/meshes/ridgemark_saltpan_70/wheel_front_rim_1.luau": "b9bff921cba7dd5a2fef4a51f5169290d021805bf9fc206a2c073deadd2e0275",
+  "src/roblox/meshes/ridgemark_saltpan_70/wheel_front_rim_1.luau": "e40730eb1d25176766ddf079c205ee45a0cd9c532dfebed9986e5dddaca0f95c",
   "src/roblox/meshes/ridgemark_saltpan_70/wheel_front_tire_1.luau": "14682c6770b479bf3e2201b9cde6bd89ba7f84e75c5196626dda8a682cc38283",
   "src/roblox/meshes/ridgemark_saltpan_70/wheel_rear_disc_1.luau": "fbf1eaf16cb3788bc306ad2f6e836f52812f27c85ff5b60efd62f80aa7568531",
-  "src/roblox/meshes/ridgemark_saltpan_70/wheel_rear_rim_1.luau": "55ff240c1e1905ef7723f87646c7eac4e679d5ab5ad3560bcb0770d3d0d76cdf",
+  "src/roblox/meshes/ridgemark_saltpan_70/wheel_rear_rim_1.luau": "d19072c96553df87da3905a70e0a9471b1857e88016288afaca64db94845133c",
   "src/roblox/meshes/ridgemark_saltpan_70/wheel_rear_tire_1.luau": "c228ff2af3dc7d58b6b2df0fdcc24eaaee34983aee970e5ec6c2913747bf43cc"
  }
 }

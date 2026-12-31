@@ -127,32 +127,33 @@ time of that are unknown. See `docs/world-design/streaming.md`.
 
 ## Car bodies (NOT RUN IN STUDIO)
 
-* Yoiyami: a gap between rear window and boot lid near (0.24, -1.63, 0.95) shows the seats, and at LOD1 one can look through the
-  outlets of the rear bumper far into the car. The hole check skips these places (`KNOWN_GAPS`). **Next:** close them, then remove
-  the box of the rear window and tighten the three boxes of the bumpers.
+* Yoiyami: `designs/check.py` reports one failure, and it is meant to: at the full bump of the physics (90 mm) a front tire would reach 49 mm beyond the accepted wheel opening.
+  The game draws at most 40 to 42 mm (`wheelRoom`), so it is not seen. Only a larger opening or a shorter travel would change it.
+* Yoiyami: the three slots of the rear bumper end 28 mm deep on a dark sheet; no air passes through them.
 * Tomari, distant model (LOD2, not used by the loader yet): the brow is a plain slab whose side ends stand open.
 * Tires against hidden parts: Hiyori at full bump the top of all liners and, at the rear, the foot of the side trim; Markgraf at full lock the
   suspension struts (LOD0 only). Tomari at full bump the rear liners, LOD1 only.
-* Yoiyami, distant model (LOD2, not used by the loader yet): the floor of the cabin runs up to 92 mm into the rear tires (`KNOWN_CONTACTS`).
-  **Next:** narrow it with the next rebuild.
-* Yoiyami, all levels: there are no covers under nose and tail. From close to the road one looks past the bumpers into the car and through it (`KNOWN_BELOW`).
-  From the driver's eye daylight shows beside the foot well, on the flanks behind the doors and as a line along the upper edge of the left door (`KNOWN_INSIDE`, `KNOWN_WELLS`).
-  **Next:** use `details.trays` and `cabin.flank` of the generator with the next rebuild, then remove these lists.
 * Tomari, Markgraf, Hiyori: the covers under nose and tail were missing altogether (this list called it "a visible step" in the undertray, which was wrong). Fixed;
   the validator looks from below now.
-* Tomari, Markgraf, Hiyori: from inside, the rubber around the windows is see-through, a pane looks 10 to 24 mm larger than from outside.
 * Tomari: the upper shut line of the tail door still meets in a slight peak on the centre line; the glass below it is level now.
 * Markgraf, distant model (LOD2, not used by the loader yet): an open slit of 3.1 cm2 in all is left.
 * Hiyori, LOD1: the brown panel of the door cards was sunk into the card. The generator follows the card now; about two thirds of the panel lie free (1 039 of 1 567 cm2 seen
   square on from the cabin, 135 before), the rest is still behind the card or its armrest. Markgraf, same place: 120 of 227 cm2, 4 before.
-* Saltpan, Falcetta, LOD1: the rubber around the windows is see-through from inside too. Highlights along the Falcetta's rear shoulder and lower door ripple slightly, and the seam
+* Falcetta, Saltpan, LOD1: highlights along the Falcetta's rear shoulder and lower door ripple slightly, and the seam
   between boot lid and rear pillar of the Saltpan looks a little wider than at LOD0.
 * Falcetta: the drawn front wheel stops 17 mm, the rear 34 mm before the bump stop of the physics (`EDGE_ROOM`). The three lamp barbs are lit surfaces in the preview only; whether
   they can be told apart at night in the game is not checked.
 * Falcetta: from straight ahead a barb (lamp and indicator together) measures 28 to 39 mm in an upright cut through its middle, but only 10 to 25 mm over the third nearest the
   middle of the car, where it runs out. LOD1: 25 to 30 mm in the middle of the upper two.
-* Saltpan, LOD0 only: the exhaust pipe under the floor runs into the rear cover and does not meet the tail pipes.
-* Saltpan, LOD1: slit of up to 9 mm between the roof edge and the window rubber near (0.6, 0.27, 1.29).
+* All closed cars, distant model (LOD2, not used by the loader yet): the rubber around the windows is still see-through from inside.
+* Seen from the cameras of players (`from_outside`, LOD0 and the game mesh, back faces culled; 100 rays are 9 cm2), below the tolerance and left as it is; the validator prints
+  every place as `NOTE`. The road shows: Yoiyami 31 to 34 rays through the headlamps, 21 to 28 behind the mirrors, 13 at the front liner (LOD1); Falcetta 18 to 24 at the tail edge through the cabin, 9 at a
+  door slot (LOD0); Markgraf 10 in the headlamp. Another part shows: Saltpan and Tomari the brake disc through the rim at the upper edge (102 and 29), Hiyori 71 at the dashboard
+  (LOD0), Markgraf 58 at the door cards (LOD0). LOD2 is not checked this way: its panels have one side only, and the loader does not use it yet.
+  Harmless: chrome of the engine through the cover (Falcetta, 61 rays) and in the headlamp (Yoiyami, 24). The Saltpan rims reach 102 of the 110 allowed rays.
+* Yoiyami: at both ends of the dashboard, near (0.69, 0.60, 0.86), the folded edge of the red body shows in a spot of under 1 cm2 seen from the cockpit camera. No daylight.
+* Yoiyami, LOD1: 46 triangles are left of the 32 000. Edges longer than 25 cm near nose or tail make a dent slower to build (`Deformation.refine`): with a finer floor
+  below the intakes the headless scenario "dents in a pile-up" failed.
 * Validator: a hole within 30 mm of the edge of a wheel opening is not reported. `BLACK_DEPTH` of the Saltpan (66 mm) applies to all its black trim, not only to the gap in the nose.
 * Markgraf, LOD1: a tiny slit at the rear window corner near (0.62, -1.93, 1.10), under one pixel wide from 3 m, not seen from the chase view.
 * Tomari, Markgraf, Hiyori, LOD1: at full lock and full droop a front wheel overlaps the hidden underbody trim by 18 to 37 mm; Hiyori rear at full bump the cabin sheet by up to 25 mm.

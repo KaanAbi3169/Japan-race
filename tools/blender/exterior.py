@@ -17,6 +17,9 @@ PILLAR = 0.015  # m of painted metal between a door line and a screen
 TURN = (8.0, 18.0)  # degrees between two mesh rows in a fold, LOD0 and below
 
 
+INNER = 2.2  # mesh spacing of the inner side of rubber and printed borders, times that of the skin
+
+
 def path(points, step=0.01):
     """2D polyline with optional corner radii: (a, b) or (a, b, r)."""
     pts = [np.array(p[:2], float) for p in points]
@@ -523,13 +526,15 @@ class Cutter:
         return m
 
     def windows(self):
-        """{name: (glass, seal)} of the side windows, right side."""
+        """{name: (glass, seal)} of the side windows, right side. The seal has a second sheet that only the cabin sees, else its inside is see-through."""
         out = {}
         for name in self.names("glass"):
             if name in self.closed:
                 q = self.flat(name)
                 wide = [grow(p, self.d.SEAL + 0.0015) for p in q]
                 seal = None if Quality.far else self.cut(wide, q, self.h * 1.4, offset=-0.0015, flange=0.010, gap=0.0, kind=("open", "gap"))
+                if seal:
+                    seal = join([seal, self.cut(wide, q, self.h * INNER, offset=-0.0125, flange=0.0, gap=-0.004, kind="open").flip()])
                 out[name] = (self.cut(wide if Quality.far else q, (), self.h * 1.8, offset=-0.008, flange=0.0, gap=-0.004), seal)
         return out
 
@@ -544,8 +549,19 @@ class Cutter:
                 small = grow(both, -self.d.FRIT)
                 inner = self.cut([dense(q)], [], self.h * 1.8, dom, offset=-0.005, flange=0.0, gap=0.004)
                 right = region([dense(q), small], lambda p: inside(dense(q), p) & ~inside(small, p))
-                loops = [self.segments(dom.lift(k), "gap") for k in right[0]]
-                border = panel(self.skin, loops, self.h * 1.4, (), dom, offset=-0.003, flange=0.010)
+
+                def frame(under):  # the coarse print cuts the corners of the opening more than the sheet around it: with `under` it goes on below that
+                    if not under:
+                        return [self.segments(dom.lift(k), "gap") for k in right[0]]
+                    wide, half = grow(both, under), np.array([(0.0, -9.0), (9.0, -9.0), (9.0, 9.0), (0.0, 9.0)])
+                    more = region([wide, small, half], lambda p: inside(wide, p) & inside(half, p) & ~inside(small, p))
+                    return [self.segments(dom.lift(k), "gap") for k in more[0]]
+
+                under = 0.0 if Quality.rolled_edges else getattr(self.d, "FRIT_UNDER", 0.0)
+                border = panel(self.skin, frame(under), self.h * 1.4, (), dom, offset=-0.003, flange=0.010)
+                if not Quality.far:  # the same print seen from the cabin, below the glass
+                    under = max(under, getattr(self.d, "FRIT_INSIDE", 0.0))
+                    border = join([border, panel(self.skin, frame(under), self.h * INNER, (), dom, offset=-0.009, flange=0.0, gap=-0.004).flip()])
                 out[name] = (inner.both(), border.both())
         return out
 
@@ -555,7 +571,10 @@ class Cutter:
         q = dom.to_domain(self.lift("top", kit.path(self.d.COWL), "cowl"))
         q[[0, -1], 0] = 0.0
         drop = [self._lid(n, dom) for n in ("hood", "glass_windshield")]
-        return self.cut([dense(q)], [dense(k) for k in drop], self.h, dom, offset=-0.010, flange=0.0, gap=-0.012).both()
+        sheet = lambda h, offset: self.cut([dense(q)], [dense(k) for k in drop], h, dom, offset=offset, flange=0.0, gap=-0.012).both()
+        if Quality.far:
+            return sheet(self.h, -0.010)
+        return join([sheet(self.h, -0.010), sheet(self.h * INNER, -0.013).flip()])  # the second one is seen through rear window and windscreen
 
     def lining(self, h):
         """Inner side of roof, pillars and window frames, above the belt."""

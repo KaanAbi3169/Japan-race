@@ -19,7 +19,9 @@ NEAR = 0.02  # m, what is closer to the eye is cut away
 HALF = 0.6  # half the width of a picture from inside; with STEP that makes 400 pixels for 90 degrees
 WELL = 0.30  # m, side of one square of the foot wells; 400 rays across it, 0.75 mm apart
 WELL_SPECKS = 40  # of these fine rays, about 0.2 square centimetres in all
+ROAD, OTHER = 40, 110  # rays of one picture from outside that may show the road (3.6 square centimetres), or another part, instead of a sheet
 OVER = 0.035  # m, thickness of a wall made of two sheets: behind a sheet turned away its other face has to follow within that
+DARK = ("black_trim", "interior_dark", "metal_dark", "seat_fabric", "rubber")  # look the same inside the car, where no light falls
 WHEELS = ("wheel_", "caliper_")  # names of parts that may be seen through the wheel openings from any side; engine and chassis metal may not
 
 
@@ -107,6 +109,9 @@ def holes(parts, materials, design, side, level):
         black, sheet = kinds[part] == "black_trim", np.isin(kinds[part], ("paint", "black_trim"))
         limit[sheet & inside(boxes, on)] = max(OPENING, SHEET[level])
         limit[black] = np.maximum(limit[black], getattr(design, "BLACK_DEPTH", 0))
+        for name, depth in getattr(design, "DEPTHS", {}).items():
+            here = inside(recesses(design, name), on) & np.isin(kinds[part], ("black_trim", "metal_dark"))
+            limit[here] = np.maximum(limit[here], depth)
         if hasattr(design, "OPEN"):  # through the opening one sees the parts named for it, and nothing else
             shown = np.array([k.startswith(design.OPEN["parts"]) for k in names] + [False])[part]
             shown &= in_opening(design, on) & (design.OPEN["hull"].F(*on.T) < -0.01)
@@ -190,6 +195,69 @@ def turned(parts, materials, design):
         add(core_of((back > 0) & (far(back) < far(near) - OVER)), hit, lambda n, m: (np.c_[at(n)[:, :2] / HALF, np.ones(len(n))] / back[m][:, None]) @ turn.T + eye)
     left = summary(found, getattr(design, "KNOWN_TURNED", ()), None)
     return left if sum(q[1] for q in left) > 2 * ENOUGH else []
+
+
+def cameras(design):
+    """Eyes of players around the car: behind another car (1.1 m), standing (1.6 m) and the camera that follows a car (2.2 m), front, corners, sides, tail."""
+    far, out = design.LENGTH / 2, []
+    for x, y in ((0.0, far + 2.7), (3.2, far + 2.3), (3.9, 0.9), (3.9, -0.9), (3.2, -far - 2.3), (0.0, -far - 2.7)):
+        for z in (1.1, 1.6, 2.2):
+            out += [(s * x, y, z) for s in ((1, -1) if x else (1,))]
+    return np.array(out)
+
+
+def from_outside(parts, materials, design, everything=False):
+    """The car as players see it, back faces culled as in the game. If the first sheet on a ray is turned away and none that faces the eye follows
+    within OVER, the game leaves a sheet out and shows what lies further behind: "the road", or another part of the car. A dark part instead of
+    another dark one (DARK) cannot be told apart and does not count.
+
+    Glass is left out, so this looks through the windows as well. Black trim turned away right behind a pane is no fault: that is the side of the
+    rubber and of the printed border meant for the cabin. One ray every STEP at the middle of the car; only rays whose eight neighbours
+    fail as well count. Tolerance: ROAD or OTHER of them on one part in one picture; everything=True returns what lies below it as well.
+    Returns [(sheet left out, seen instead, rays in all pictures, the most in one, that camera, low corner, high corner)], most rays first.
+    """
+    names = [n for n in parts if materials[n] != "glass"]
+    tri = np.concatenate([parts[n][0][parts[n][1]] for n in names])
+    who = np.concatenate([np.full(len(parts[n][1]), i) for i, n in enumerate(names)])
+    black, dark = (np.array([materials[n] in q for n in names]) for q in (("black_trim",), DARK))
+    panes = np.concatenate([parts[n][0][parts[n][1]] for n in parts if materials[n] == "glass"])
+    middle = np.array([0.0, 0.0, design.HEIGHT / 2])
+    found = {}
+    for eye in cameras(design):
+        look = middle - eye
+        reach = np.linalg.norm(look)
+        look /= reach
+        right = np.cross(look, Z)
+        right /= np.linalg.norm(right)
+        turn = np.stack([right, np.cross(right, look), look], 1)
+        local = tri - eye
+        flat = lambda t: np.concatenate([t[:, :, :2] / t[:, :, 2:] * reach, 1 / t[:, :, 2:]], 2)  # the whole car lies in front of the eye
+        t = flat(local @ turn)
+        p = flat((panes - eye) @ turn)
+        both = np.concatenate([t, p])[:, :, :2]
+        low, high = np.append(both.min((0, 1)), 0), np.append(both.max((0, 1)), 0)
+        frame = np.array([[low] * 3, [high] * 3])  # both pictures cover the same pixels
+        front = seen_from(local)
+        (at, near, seen), (_, back, sheet) = (picture(np.concatenate([t[m], frame]), np.concatenate([who[m], [-1, -1]]), Z) for m in (front, ~front))
+        away = lambda q: 1 / np.maximum(q, 1e-9)
+        _, pane, _ = picture(np.concatenate([p[seen_from(panes - eye)], frame]), np.full(len(p) + 2, -1), Z)
+        rubber = black[sheet] & (pane > 0) & (np.abs(away(back) - away(pane)) < OVER)
+        bad = core_of((back > 0) & (away(back) < away(near) - OVER) & ~rubber)
+        n = np.argwhere(bad)
+        p = (np.c_[at(n)[:, :2] / reach, np.ones(len(n))] / back[bad][:, None]) @ turn.T + eye
+        a, b = sheet[bad], seen[bad]
+        for i in np.unique(a):
+            for j in np.unique(b[a == i]):
+                m = (a == i) & (b == j)
+                if m.sum() >= ENOUGH and not (j >= 0 and dark[i] and dark[j]):
+                    found.setdefault((names[i], names[j] if j >= 0 else "the road"), []).append((int(m.sum()), eye, p[m]))
+    out = []
+    for (name, behind), views in found.items():
+        most = max(views, key=lambda q: q[0])
+        if not everything and most[0] <= (ROAD if behind == "the road" else OTHER):
+            continue
+        out.append((name, behind, sum(q[0] for q in views), most[0], most[1].round(1).tolist(), most[2].min(0).round(2).tolist(), most[2].max(0).round(2).tolist()))
+    return sorted(out, key=lambda q: -q[2])
 
 
 def under(design, y):
@@ -282,8 +350,10 @@ def clipped(tri, who):
 
 
 def eyes(design):
-    """{name: point}. The camera of the game sits in the driver's eye and can look back; the other eye belongs to somebody on the rear seat."""
+    """{name: point}. The driver, the cockpit camera of the game, which can look back, and somebody on the rear seat."""
     out = {"driver": np.array([design.DRIVER["x"], *design.DRIVER["eye"]])}
+    if not hasattr(design, "OPEN"):
+        out["cockpit camera"] = np.array([design.WIDTH * 0.20, -design.LENGTH * 0.03, design.HEIGHT * 0.84])  # as in src/client/CameraRig.luau
     bench = design.CABIN.get("bench")
     if bench:
         x, y = design.CABIN["rear_seats"][:2] if "rear_seats" in design.CABIN else (0.32, bench[1] + 0.12)
@@ -315,8 +385,8 @@ def from_inside(parts, materials, design, eye, level):
     """Six square pictures around an eye in the cabin, back faces culled as in the game. A ray must not leave the car without having met a surface.
 
     A ray leaves if it ends in nothing or on a wheel, and has not gone through a window (glass above the belt). It is listed under the first
-    painted panel that it went through from behind, else under the part, else as "a gap". Not counted: rubber and border of the windows above the
-    belt, single sheets that only face outwards; there the pane looks 10 to 24 mm larger than it is.
+    painted panel that it went through from behind, else under the part, else as "a gap". It leaves as well, window or not, if black trim is the first
+    sheet it goes through from behind: rubber and printed border of the windows need a side towards the cabin, else the pane looks larger than it is.
     Tolerance: one ray every 0.29 degrees or less; only rays whose eight neighbours leave as well count, so a slit seen up to 0.7 degrees wide
     (12 mm at 1 m) passes, and up to SPECKS of them in all six pictures together: corners where three sheets meet.
     Returns [(panel, rays, low corner, high corner of the places where they cross it)]; KNOWN_INSIDE of a design names accepted places.
@@ -329,7 +399,10 @@ def from_inside(parts, materials, design, eye, level):
         view = lambda use: window_view(tri[use], who[use], turn)
         at, _, first = view(front & ~glass)
         _, pane, _ = view(window)
-        leaves = core_of(((first < 0) | wheels[first]) & (open_hull | (pane <= 0)))
+        _, skin, sheet = view(~front & ~glass)
+        out = (first < 0) | wheels[first]
+        rubber = core_of(out & (sheet >= 0) & (kinds[sheet] == "black_trim")) & (not open_hull)
+        leaves = core_of(out & (open_hull | (pane <= 0))) | rubber
         if not leaves.any():
             continue
         if open_hull:  # over the rim one sees the road, the wheels and the sky; what goes through the body is a hole
@@ -337,15 +410,15 @@ def from_inside(parts, materials, design, eye, level):
             leaves[tuple(n.T)] = through_hull(design, eye, np.c_[at(n)[:, :2] / HALF, np.ones(len(n))] @ turn.T)
             if not leaves.any():
                 continue
-        _, skin, sheet = view(~front & ~glass)
         _, paint, panel = view(~front & (kinds[who] == "paint"))
+        panel = np.where(rubber, -1, panel)
         n = np.argwhere(leaves)
         q = at(n) / HALF
         q[:, 2] = 1
         k = np.where(panel >= 0, panel, sheet)[tuple(n.T)]
         far = np.where(panel >= 0, paint, np.where(sheet >= 0, skin, 0.5))[tuple(n.T)]
         p = (q / far[:, None]) @ turn.T + eye
-        keep = (panel[tuple(n.T)] >= 0) | (p[:, 2] < belt) | open_hull
+        keep = (panel[tuple(n.T)] >= 0) | rubber[tuple(n.T)] | (p[:, 2] < belt) | open_hull
         k, p = k[keep], p[keep]
         for i in np.unique(k):
             found.setdefault(names[i] if i >= 0 else "a gap", []).append(p[k == i])

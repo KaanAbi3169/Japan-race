@@ -338,7 +338,7 @@ def parcel_shelf(c, y0, top):
     tail = skin.tail(x, 0 * x + top)[:, 1]
     q = np.sin(np.linspace(-np.pi / 2, np.pi / 2, 17)) * x[np.abs(tail - tail[0]) < 0.12].max()  # not round the corner, there is the side trim
     lip = np.stack([q, np.interp(np.abs(q), x[~np.isnan(tail)], tail[~np.isnan(tail)]) + EDGE + 0.004, 0 * q + top - 0.002], 1)
-    strip, window = [lip], c.chains["glass_rear"][:, 2].min() - 0.004
+    strip, window = [lip], c.chains["glass_rear"][:, 2].min() - 0.012  # below the inner side of the printed border
     for _ in range(3):
         lip = lip.copy()
         for _ in range(2):

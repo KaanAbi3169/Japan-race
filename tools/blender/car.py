@@ -133,8 +133,8 @@ def assemble(design, lod, h):
 
     # wheels
     sizes = tire_sizes(design)
-    sets = [d.wheel(sizes[0], design.WHEEL, 72 if far else 48)]
-    sets.append(sets[0] if same_wheels(design) else d.wheel(sizes[1], getattr(design, "WHEEL_REAR", None) or design.WHEEL, 72 if far else 48))
+    sets = [d.wheel(sizes[0], design.WHEEL, 72 if far else 48, True)]
+    sets.append(sets[0] if same_wheels(design) else d.wheel(sizes[1], getattr(design, "WHEEL_REAR", None) or design.WHEEL, 72 if far else 48, True))
     for name, hub in hubs(design).items():
         for stem, material, mesh in zip(("tire", "rim", "disc"), ("rubber", "rim", "brake_disc" if design.WHEEL.get("spokes") else "metal_dark"), sets[name[0] == "R"]):
             if mesh is not None:
