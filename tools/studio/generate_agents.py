@@ -16,6 +16,8 @@ MARKER = "<!-- Generated from studio/agents.json by tools/studio/generate_agents
 KINDS = ("owner", "qa", "reviewer")
 KNOWN_TOOLS = {"Read", "Grep", "Glob", "Edit", "Write", "Bash", "WebFetch", "WebSearch"}
 TEXT = ("name", "department", "mission", "testDuty", "documentationDuty", "improvementDuty")
+# deep = model of the main session (physics, network, saving, money, security, geometry reviews); the others run cheaper
+TIERS = {"deep": [], "standard": ["model: sonnet", "effort: medium"], "small": ["model: haiku"]}
 SOURCE = ("src/", "assets/source/", "data/")
 
 
@@ -62,6 +64,8 @@ def validate(agents):
             unique(field, agent.get(field), rid)
         if agent.get("kind") not in KINDS:
             problems.append(f"{rid}: kind must be one of {KINDS}")
+        if agent.get("tier") not in TIERS:
+            problems.append(f"{rid}: tier must be one of {tuple(TIERS)}")
         if len(agent.get("acceptance", [])) < 2:
             problems.append(f"{rid}: needs at least two acceptance criteria")
         tools = agent.get("tools", [])
@@ -121,11 +125,14 @@ def render_agent(agent, agents):
     subject = ", ".join(agent["ownedPaths"][:3]) or ", ".join(names[r] for r in agent["reviews"]) + " output"
     description = f"{lead}: {subject}. {agent['mission']}"
     lines = ["---", f"name: {agent['slug']}", f"description: {json.dumps(description, ensure_ascii=False)}",
-             f"tools: {', '.join(agent['tools'])}", "---", MARKER, "",
+             f"tools: {', '.join(agent['tools'])}", *TIERS[agent["tier"]], "---", MARKER, "",
              f"You are the {agent['name']} ({agent['id']}, {agent['department']}) of REDLINE: JAPAN.", "",
              agent["mission"], "",
              "Read `ARCHITECTURE.md` and the brief you were given before you start, other files only when you need them. "
              "Keep command output short, and hand over in at most 40 lines.", "",
+             "No command may take longer than 4 minutes: start long ones with `tools/studio/job.sh start <name> <command>` and call "
+             "`tools/studio/job.sh wait <name>` until it is finished. Put several independent steps into one call. Look at one small "
+             "picture instead of many large ones. The full `tools/check.sh` is run by the main session, not by you.", "",
              "## Scope", "", scope_text(agent), ""]
     lines += [f"* `{p}`" for p in agent["ownedPaths"]]
     if agent["ownedPaths"]:

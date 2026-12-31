@@ -31,7 +31,8 @@
     "Bash",
     "WebFetch",
     "WebSearch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-002",
@@ -65,7 +66,8 @@
     "Bash",
     "WebFetch",
     "WebSearch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-003",
@@ -99,7 +101,8 @@
     "Bash",
     "WebFetch",
     "WebSearch"
-   ]
+   ],
+   "tier": "deep"
   },
   {
    "id": "RJ-004",
@@ -133,7 +136,8 @@
     "Bash",
     "WebFetch",
     "WebSearch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-005",
@@ -171,7 +175,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "deep"
   },
   {
    "id": "RJ-006",
@@ -211,7 +216,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "small"
   },
   {
    "id": "RJ-007",
@@ -245,7 +251,8 @@
     "Bash",
     "WebFetch",
     "WebSearch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-008",
@@ -284,7 +291,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-009",
@@ -319,7 +327,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "deep"
   },
   {
    "id": "RJ-010",
@@ -353,7 +362,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "deep"
   },
   {
    "id": "RJ-011",
@@ -386,7 +396,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "deep"
   },
   {
    "id": "RJ-012",
@@ -420,7 +431,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "deep"
   },
   {
    "id": "RJ-013",
@@ -453,7 +465,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "deep"
   },
   {
    "id": "RJ-014",
@@ -487,7 +500,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "deep"
   },
   {
    "id": "RJ-015",
@@ -520,7 +534,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "deep"
   },
   {
    "id": "RJ-016",
@@ -555,7 +570,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "deep"
   },
   {
    "id": "RJ-017",
@@ -591,7 +607,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "deep"
   },
   {
    "id": "RJ-018",
@@ -625,7 +642,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-019",
@@ -658,7 +676,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-020",
@@ -692,7 +711,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-021",
@@ -725,7 +745,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-022",
@@ -759,7 +780,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-023",
@@ -794,7 +816,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-024",
@@ -830,7 +853,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "deep"
   },
   {
    "id": "RJ-025",
@@ -864,7 +888,8 @@
     "Bash",
     "WebFetch",
     "WebSearch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-026",
@@ -896,7 +921,8 @@
     "Edit",
     "Write",
     "Bash"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-027",
@@ -928,7 +954,8 @@
     "Edit",
     "Write",
     "Bash"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-028",
@@ -960,7 +987,8 @@
     "Edit",
     "Write",
     "Bash"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-029",
@@ -996,7 +1024,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-030",
@@ -1030,7 +1059,8 @@
     "Edit",
     "Write",
     "Bash"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-031",
@@ -1065,7 +1095,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-032",
@@ -1100,7 +1131,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-033",
@@ -1133,7 +1165,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-034",
@@ -1166,7 +1199,8 @@
     "Edit",
     "Write",
     "Bash"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-035",
@@ -1200,7 +1234,8 @@
     "Bash",
     "WebFetch",
     "WebSearch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-036",
@@ -1234,7 +1269,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-037",
@@ -1267,7 +1303,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-038",
@@ -1301,7 +1338,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-039",
@@ -1336,7 +1374,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-040",
@@ -1371,7 +1410,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-041",
@@ -1406,7 +1446,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-042",
@@ -1440,7 +1481,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-043",
@@ -1473,7 +1515,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-044",
@@ -1508,7 +1551,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-045",
@@ -1541,7 +1585,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-046",
@@ -1575,7 +1620,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-047",
@@ -1610,7 +1656,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-048",
@@ -1643,7 +1690,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-049",
@@ -1678,7 +1726,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-050",
@@ -1713,7 +1762,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-051",
@@ -1747,7 +1797,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-052",
@@ -1783,7 +1834,8 @@
     "Bash",
     "WebFetch",
     "WebSearch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-053",
@@ -1817,7 +1869,8 @@
     "Bash",
     "WebFetch",
     "WebSearch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-054",
@@ -1852,7 +1905,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-055",
@@ -1887,7 +1941,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-056",
@@ -1922,7 +1977,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-057",
@@ -1957,7 +2013,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "deep"
   },
   {
    "id": "RJ-058",
@@ -1992,7 +2049,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "deep"
   },
   {
    "id": "RJ-059",
@@ -2026,7 +2084,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "deep"
   },
   {
    "id": "RJ-060",
@@ -2059,7 +2118,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-061",
@@ -2093,7 +2153,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-062",
@@ -2128,7 +2189,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "deep"
   },
   {
    "id": "RJ-063",
@@ -2163,7 +2225,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "deep"
   },
   {
    "id": "RJ-064",
@@ -2197,7 +2260,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "deep"
   },
   {
    "id": "RJ-065",
@@ -2232,7 +2296,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-066",
@@ -2266,7 +2331,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-067",
@@ -2299,7 +2365,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-068",
@@ -2334,7 +2401,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-069",
@@ -2368,7 +2436,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-070",
@@ -2402,7 +2471,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-071",
@@ -2437,7 +2507,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-072",
@@ -2471,7 +2542,8 @@
     "Bash",
     "WebFetch",
     "WebSearch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-073",
@@ -2506,7 +2578,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-074",
@@ -2546,7 +2619,8 @@
     "Edit",
     "Write",
     "Bash"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-075",
@@ -2586,7 +2660,8 @@
     "Edit",
     "Write",
     "Bash"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-076",
@@ -2626,7 +2701,8 @@
     "Edit",
     "Write",
     "Bash"
-   ]
+   ],
+   "tier": "deep"
   },
   {
    "id": "RJ-077",
@@ -2661,7 +2737,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-078",
@@ -2698,7 +2775,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "small"
   },
   {
    "id": "RJ-079",
@@ -2733,7 +2811,8 @@
     "Write",
     "Bash",
     "WebFetch"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-080",
@@ -2769,7 +2848,8 @@
     "Grep",
     "Glob",
     "Bash"
-   ]
+   ],
+   "tier": "deep"
   },
   {
    "id": "RJ-081",
@@ -2804,7 +2884,8 @@
     "Grep",
     "Glob",
     "Bash"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-082",
@@ -2836,7 +2917,8 @@
     "Grep",
     "Glob",
     "Bash"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-083",
@@ -2870,7 +2952,8 @@
     "Grep",
     "Glob",
     "Bash"
-   ]
+   ],
+   "tier": "deep"
   },
   {
    "id": "RJ-084",
@@ -2898,7 +2981,8 @@
     "Grep",
     "Glob",
     "Bash"
-   ]
+   ],
+   "tier": "deep"
   },
   {
    "id": "RJ-085",
@@ -2926,7 +3010,8 @@
     "Grep",
     "Glob",
     "Bash"
-   ]
+   ],
+   "tier": "deep"
   },
   {
    "id": "RJ-086",
@@ -2957,7 +3042,8 @@
     "Grep",
     "Glob",
     "Bash"
-   ]
+   ],
+   "tier": "deep"
   },
   {
    "id": "RJ-087",
@@ -2988,7 +3074,8 @@
     "Grep",
     "Glob",
     "Bash"
-   ]
+   ],
+   "tier": "deep"
   },
   {
    "id": "RJ-088",
@@ -3019,7 +3106,8 @@
     "Grep",
     "Glob",
     "Bash"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-089",
@@ -3047,7 +3135,8 @@
     "Grep",
     "Glob",
     "Bash"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-090",
@@ -3075,7 +3164,8 @@
     "Grep",
     "Glob",
     "Bash"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-091",
@@ -3105,7 +3195,8 @@
     "Grep",
     "Glob",
     "Bash"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-092",
@@ -3136,7 +3227,8 @@
     "Grep",
     "Glob",
     "Bash"
-   ]
+   ],
+   "tier": "deep"
   },
   {
    "id": "RJ-093",
@@ -3164,7 +3256,8 @@
     "Grep",
     "Glob",
     "Bash"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-094",
@@ -3194,7 +3287,8 @@
     "Grep",
     "Glob",
     "Bash"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-095",
@@ -3222,7 +3316,8 @@
     "Grep",
     "Glob",
     "Bash"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-096",
@@ -3250,7 +3345,8 @@
     "Grep",
     "Glob",
     "Bash"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-097",
@@ -3280,7 +3376,8 @@
     "Grep",
     "Glob",
     "Bash"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-098",
@@ -3308,7 +3405,8 @@
     "Grep",
     "Glob",
     "Bash"
-   ]
+   ],
+   "tier": "deep"
   },
   {
    "id": "RJ-099",
@@ -3341,7 +3439,8 @@
     "Grep",
     "Glob",
     "Bash"
-   ]
+   ],
+   "tier": "standard"
   },
   {
    "id": "RJ-100",
@@ -3371,7 +3470,8 @@
     "Grep",
     "Glob",
     "Bash"
-   ]
+   ],
+   "tier": "standard"
   }
  ]
 }

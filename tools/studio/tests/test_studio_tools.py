@@ -87,7 +87,8 @@ class Agents(Workspace):
         self.assertEqual(len(list(folder.glob("*.md"))), 100)
         for path in folder.glob("*.md"):
             head = path.read_text(encoding="utf-8").split("---\n")[1].splitlines()
-            self.assertEqual([line.split(":")[0] for line in head], ["name", "description", "tools"])
+            self.assertEqual([line.split(":")[0] for line in head[:3]], ["name", "description", "tools"])
+            self.assertIn(head[3:], list(generate_agents.TIERS.values()))
             json.loads(head[1].split(":", 1)[1])  # quoted scalar that YAML reads as well
         stale, own = folder / "old-role.md", folder / "handwritten.md"
         stale.write_text(generate_agents.MARKER)
@@ -308,6 +309,81 @@ class Dashboard(Workspace):
         self.assertIn("| **Total** | **5** |", changed)
         with self.assertRaises(SystemExit):
             ship.with_numbers(report, {"unknown": 1}, 0)
+
+    def test_feature_comes_back_from_the_work_copy(self):
+        repo, folder = self.root / "repo", self.root / "feature"
+        repo.mkdir()
+
+        def git(*command):
+            subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", *command], check=True, stdout=subprocess.DEVNULL)
+
+        for name in ("keep", "change", "gone"):
+            (repo / name).write_text(name)
+        git("init", "-q")
+        git("add", "-A")
+        git("commit", "-qm", "a")
+        finished = []
+        saved = ship.ROOT, ship.finish
+        ship.ROOT, ship.finish = repo, lambda clean: finished.append(clean) or 0
+        self.addCleanup(lambda: (setattr(ship, "ROOT", saved[0]), setattr(ship, "finish", saved[1])))
+        quiet(lambda: ship.start(folder))
+        (folder / "work/change").write_text("new")
+        (folder / "work/gone").unlink()
+        (folder / "work/src").mkdir()
+        (folder / "work/src/added").write_text("x")
+        (folder / "work/build").mkdir()
+        (folder / "work/build/junk").write_text("x")
+
+        def fake(result):
+            def full_check(clean):
+                (clean / "check.log").write_text(f"PASS\nexit {result}\n")
+                return result
+            return full_check
+
+        full_check = ship.full_check
+        self.addCleanup(lambda: setattr(ship, "full_check", full_check))
+        ship.full_check = fake(1)
+        ship.check(folder)
+        with self.assertRaisesRegex(SystemExit, "did not pass"):
+            ship.land(folder)
+        ship.full_check = fake(0)
+        ship.check(folder)
+        (folder / "work/keep").write_text("late")
+        with self.assertRaisesRegex(SystemExit, "after the check"):
+            ship.land(folder)
+        (folder / "work/keep").write_text("keep")
+        (repo / "change").write_text("other work")
+        with self.assertRaisesRegex(SystemExit, "merge by hand: change"):
+            ship.land(folder)
+        self.assertTrue((repo / "gone").exists())
+        (repo / "change").write_text("change")
+        quiet(lambda: ship.land(folder))
+        self.assertEqual({p.name for p in repo.iterdir()}, {".git", "keep", "change", "src"})
+        self.assertEqual((repo / "change").read_text(), "new")
+        self.assertEqual(finished, [folder / "clean"])
+
+    def test_jobs_never_block_for_long(self):
+        def job(*command, wait="1"):
+            done = subprocess.run([str(ROOT / "tools/studio/job.sh"), *command], text=True, capture_output=True,
+                                  env={"PATH": "/usr/bin:/bin", "JOBS_DIR": str(self.root / "jobs"), "JOB_WAIT": wait})
+            return done.returncode, done.stdout
+
+        self.assertEqual(job("start", "slow", "bash", "-c", "sleep 3; echo 'a  b'; exit 7")[0], 0)
+        self.assertEqual(job("start", "slow", "true")[0], 1)
+        self.assertEqual(job("wait", "slow")[0], 75)
+        code, text = job("wait", "slow", wait="20")
+        self.assertEqual(code, 7)
+        self.assertIn("a  b", text)
+        self.assertEqual(job("wait", "missing")[0], 2)
+        self.assertEqual(job("start", "../x", "true")[0], 2)
+
+    def test_tiers(self):
+        agents = load(AGENTS)["agents"]
+        self.assertIn("model: sonnet", generate_agents.render_agent(next(a for a in agents if a["tier"] == "standard"), agents))
+        self.assertNotIn("model:", generate_agents.render_agent(next(a for a in agents if a["tier"] == "deep"), agents))
+        broken = copy.deepcopy(agents)
+        broken[0]["tier"] = "huge"
+        self.assertTrue(any("tier" in p for p in generate_agents.validate(broken)))
 
     def test_checks_and_github_files(self):
         folder = self.root / "build/check"
